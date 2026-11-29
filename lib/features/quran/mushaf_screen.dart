@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'logic/mushaf_controller.dart';
 import 'logic/quran_audio_controller.dart';
 import 'widgets/quran_page_widget.dart';
+import 'tasmee_screen.dart';
 import '../../core/constants/app_colors.dart';
 import '../../shared/widgets/glass_container.dart';
 import '../../core/services/sleep_timer_service.dart';
@@ -72,6 +73,17 @@ class _MushafScreenState extends State<MushafScreen> {
         )),
         centerTitle: true,
         actions: [
+          IconButton(
+            tooltip: 'تسميع',
+            icon: const Icon(Icons.mic),
+            onPressed: () {
+              final page = controller.currentPage.value;
+              if (page < 1) return;
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => TasmeeScreen(pageNumber: page),
+              ));
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () => _showSettings(context, controller),

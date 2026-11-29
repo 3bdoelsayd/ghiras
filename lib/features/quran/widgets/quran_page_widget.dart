@@ -8,11 +8,15 @@ import '../logic/quran_audio_controller.dart';
 import '../data/quran_database_service.dart';
 import '../../../core/utils/font_service.dart';
 import '../../../core/constants/app_colors.dart';
+import '../logic/tasmee_controller.dart';
 import 'ayah_options_sheet.dart';
 
 class QuranPageWidget extends StatefulWidget {
   final int pageNumber;
-  const QuranPageWidget({super.key, required this.pageNumber});
+
+  /// وضع التسميع: لو موجود، الكلمات بتتخفي لحد ما القارئ يقرأها.
+  final TasmeeController? tasmee;
+  const QuranPageWidget({super.key, required this.pageNumber, this.tasmee});
 
   @override
   State<QuranPageWidget> createState() => _QuranPageWidgetState();
@@ -271,7 +275,8 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
 
       spans.add(TextSpan(
         text: i == 0 ? word.text : ' ${word.text}',
-        style: TextStyle(
+        style: tasmee?.styleFor(word.surah, word.ayah, word.wordIndex, isDark) ??
+            TextStyle(
           color: isDark ? Colors.white : Colors.black,
           backgroundColor: isSelected
               ? AppColors.primary.withOpacity(0.2)
