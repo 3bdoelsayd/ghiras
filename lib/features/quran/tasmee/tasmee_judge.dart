@@ -41,9 +41,9 @@ class TasmeeJudge {
   /// Judged words, indexed by word in the passage.
   List<AlignedWord> get words => last?.words ?? const [];
 
-  /// كام كلمة قدام المؤشر بنطابق فيها. واسعة كفاية إن القارئ يكمل، وضيقة
-  /// كفاية إن المطابقة ما تقفزش لحتة تانية في الصفحة.
-  static const int windowWords = 45;
+  /// أقصى كلمة نقدر نطابق فيها قدام المؤشر. النافذة نفسها بتتوسّع حسب طول
+  /// اللي اتسمع (كل كلمة ≈ 3 وحدات)، فمطابقة قصيرة ما تقدرش تقفز لآخر الصفحة.
+  static const int maxWindowWords = 60;
 
   /// كام كلمة ورا المؤشر، عشان لو رجع صحّح كلمة.
   static const int windowBackWords = 2;
@@ -58,7 +58,7 @@ class TasmeeJudge {
     // المرساة: آخر كلمة وصلها المؤشر. من غيرها المطابقة بتقفز.
     var anchor = previous?.cursorWord ?? -1;
     if (anchor < 0) anchor = anchorWord;
-    final (startUnit, endUnit) = windowAround(anchor);
+    final (startUnit, endUnit) = windowAround(anchor, heard.length);
     var result = aligner.align(
       passage,
       heard,
@@ -88,14 +88,20 @@ class TasmeeJudge {
   }
 
   /// حدود النافذة (فهرس أول وحدة، وفهرس ما بعد آخر وحدة) حول [anchorWord].
-  (int, int) windowAround(int anchorWord) {
+  ///
+  /// قدّام المؤشر بنسمح بعدد كلمات على قد اللي المحرك سمعه: [heardUnits] وحدة
+  /// ≈ heardUnits/3 كلمة، وزوّدنا هامش. المطابقة القصيرة (5-10 وحدات) ما ينفعش
+  /// معاها نافذة بتغطي صفحة كاملة، وإلا الـ DP بيرمي المطابقة في آخر الصفحة.
+  (int, int) windowAround(int anchorWord, [int heardUnits = 0]) {
     if (anchorWord < 0) return (0, passage.units.length);
     final lastWord = passage.wordCount - 1;
     final firstWord = anchorWord - windowBackWords > 0
         ? anchorWord - windowBackWords
         : 0;
+    var forwardWords = 4 + heardUnits ~/ 2;
+    if (forwardWords > maxWindowWords) forwardWords = maxWindowWords;
     final endWord =
-        anchorWord + windowWords < lastWord ? anchorWord + windowWords : lastWord;
+        anchorWord + forwardWords < lastWord ? anchorWord + forwardWords : lastWord;
     final startUnit = passage.firstUnitOf(firstWord);
     final endUnit = endWord >= lastWord
         ? passage.units.length

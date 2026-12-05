@@ -396,6 +396,13 @@ class TasmeeAligner {
     var currX = List<double>.filled(stride, inf);
     var currY = List<double>.filled(stride, inf);
 
+    // النهاية مش لازم تكون آخر الصفحة: بنختار أرخص نقطة يكون عندها الكلام
+    // المسموع كله اتفسّر. من غير ده الـ DP بيفضّل يحط المطابقة في آخر الصفحة
+    // (مفيش فراغ بعده)، فالمؤشر كان بيثبت على آخر كلمة مهما اتسمع.
+    var bestEnd = inf;
+    var bestI = 0;
+    var endState = _fromM;
+
     prevM[0] = 0;
     for (var j = 1; j <= m; j++) {
       prevY[j] = config.gapOpen + (j - 1) * config.gapExtend;
@@ -486,25 +493,29 @@ class TasmeeAligner {
         }
       }
 
+      if (currM[m] < bestEnd) {
+        bestEnd = currM[m];
+        bestI = i;
+        endState = _fromM;
+      }
+      if (currX[m] < bestEnd) {
+        bestEnd = currX[m];
+        bestI = i;
+        endState = _fromX;
+      }
+      if (currY[m] < bestEnd) {
+        bestEnd = currY[m];
+        bestI = i;
+        endState = _fromY;
+      }
+
       prevM = currM;
       prevX = currX;
       prevY = currY;
     }
 
-    // Best end state.
-    var endState = _fromM;
-    var bestEnd = prevM[m];
-    if (prevX[m] < bestEnd) {
-      bestEnd = prevX[m];
-      endState = _fromX;
-    }
-    if (prevY[m] < bestEnd) {
-      bestEnd = prevY[m];
-      endState = _fromY;
-    }
-
     final ops = <_Op>[];
-    var i = n;
+    var i = bestI;
     var j = m;
     var state = endState;
     var touchedBandEdge = false;

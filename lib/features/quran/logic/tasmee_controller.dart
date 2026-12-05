@@ -477,9 +477,10 @@ class TasmeeController {
   void _apply(AlignmentResult result, {required bool finalChunk}) {
     if (result.cursorWord > cursor.value) {
       // قفزة كبيرة من غير وحدات مطابقة كفاية = صوت مش من الآية، مش تقدم.
+      // قدّام بحد أقصى 3 كلمات في الجزء، وأكتر من كده لازم الوحدات المطابقة
+      // تسنده (3 وحدات على الأقل لكل كلمة زيادة).
       final advance = result.cursorWord - cursor.value;
-      final perWord = result.matchedUnits / (result.cursorWord + 1);
-      if (advance <= 2 || perWord >= 1.0) {
+      if (advance <= 3 || result.matchedUnits >= advance * 3) {
         cursor.value = result.cursorWord;
         done.value = result.cursorWord;
       }

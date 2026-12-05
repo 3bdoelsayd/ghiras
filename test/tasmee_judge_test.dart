@@ -216,7 +216,9 @@ void main() {
       const HeardUnit(31, 1.0),
       const HeardUnit(34, 1.0),
     ];
-    expect(aligner.align(passage, far).cursorWord, greaterThan(50));
+    // بعد إصلاح نهاية المطابقة (بتخلص عند آخر حاجة اتسمعت، مش آخر الصفحة)
+    // حتى من غير نافذة المؤشر مش بيطير.
+    expect(aligner.align(passage, far).cursorWord, lessThan(5));
 
     final judge = TasmeeJudge.fromAyahs(ayat);
     final (startUnit, endUnit) = judge.windowAround(0);
@@ -229,5 +231,21 @@ void main() {
     final near = aligner.align(passage, far, startUnit: s2, endUnit: e2);
     expect(near.cursorWord, greaterThanOrEqualTo(86));
     expect(near.cursorWord, lessThanOrEqualTo(99));
+  });
+
+  test('الصفحة ما تتكتبش كلها من أول البسملة', () {
+    // نفس اللي في اللوج: الفاتحة، المحرك سمع 1-11 وحدة، والمؤشر كان بيثبت
+    // على آخر كلمة (28) فالصفحة كانت بتتكتب كلها.
+    final judge = judgeFor(fatiha);
+    for (final heardCount in [1, 3, 5, 7, 11]) {
+      final heard = hear(fatihaWords).take(heardCount).toList();
+      final (startUnit, endUnit) = judge.windowAround(0, heard.length);
+      final result = const TasmeeAligner()
+          .align(judge.passage, heard, startUnit: startUnit, endUnit: endUnit);
+      expect(result.cursorWord, lessThan(5),
+          reason: 'heard=$heardCount put the cursor on ${result.cursorWord}');
+      expect(result.flagged, isEmpty,
+          reason: 'heard=$heardCount flagged words ahead of the reader');
+    }
   });
 }
