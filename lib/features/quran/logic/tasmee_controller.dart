@@ -84,6 +84,9 @@ class TasmeeController {
   /// ويحسبه تسميع.
   bool _holdForAudio = false;
 
+  /// طلب إعادة الآية بصوت القارئ، بينفذ بعد ما الجلسة تقفل وتسيب المايك.
+  int? _replayPos;
+
   int _speechChunks = 0;
 
   /// آخر مطابقة، عشان «خلصت» تتأكد إن الصفحة اتقرأت فعلاً مش بس المؤشر وصل.
@@ -377,6 +380,12 @@ class TasmeeController {
   Future<void> _runTakes() async {
     try {
       while (_active) {
+        final replay = _replayPos;
+        if (replay != null) {
+          _replayPos = null;
+          await _playCorrectAyah(replay);
+          continue;
+        }
         if (_holdForAudio) {
           await Future.delayed(const Duration(milliseconds: 250));
           continue;
@@ -563,6 +572,7 @@ class TasmeeController {
   /// جلسات جديدة لحد ما الصوت يخلص (عشان المايك ما يسمعش القارئ).
   Future<void> _playCorrectAyah(int pos) async {
     if (pos < 0 || pos >= _recited.length) return;
+    if (_holdForAudio) return;
     final w = _recited[pos];
     final player = Get.isRegistered<ReciterAudioController>()
         ? Get.find<ReciterAudioController>()
@@ -575,11 +585,18 @@ class TasmeeController {
     _holdForAudio = true;
     try {
       await player.playAyah(w.surah, w.ayah, reciter: reciter);
-      // استنى لحد ما الصوت يخلص (بحد أقصى 30 ثانية).
-      final started = DateTime.now();
+      // استنى لحد ما التشغيل يبدأ فعلاً (3 ثواني أقصى)، وبعدين لحد ما يخلص
+      // (30 ثانية أقصى). من غير الاستنى الأول كنا بنفك قفل المايك والصوت لسه
+      // شغال، فالمايك كان بيسمع القارئ.
+      final start = DateTime.now();
+      while (!player.isPlaying.value &&
+          DateTime.now().difference(start) < const Duration(seconds: 3)) {
+        await Future.delayed(const Duration(milliseconds: 100));
+      }
+      final playing = DateTime.now();
       while (player.isPlaying.value &&
-          DateTime.now().difference(started) < const Duration(seconds: 30)) {
-        await Future.delayed(const Duration(milliseconds: 200));
+          DateTime.now().difference(playing) < const Duration(seconds: 30)) {
+        await Future.delayed(const Duration(milliseconds: 150));
       }
     } catch (_) {
       // مفيش نت أو مفيش ملف: بنكمل من غير الصوت.
@@ -604,7 +621,7 @@ class TasmeeController {
         'الكلمة الصحيحة: "$correctWordForError"\n\n'
         'اسمعها من القارئ وكرّرها:';
     _takeOver = true;
-    unawaited(_playCorrectAyah(pos));
+    _replayPos ??= pos;
   }
 
   void _clearError() {
@@ -635,22 +652,17 @@ class TasmeeController {
   }
 
   /// تخطي الكلمة الخاطئة والانتقال للكلمة التالية مباشرة
-  void skipMistake() {
+  /// إعادة الآية اللي فيها الخطأ بصوت القارئ، براحته كل مرة.
+  void replayErrorAyah() {
     final pos = errorPos.value;
     if (pos == null) return;
-    _skipWord(pos);
-  }
-
-  void _skipWord(int pos) {
-    _clearError();
-    _retryCount = 0;
-    final next = math.min(pos + 1, math.max(0, _recited.length - 1));
-    cursor.value = next;
-    done.value = next;
-    _base = next;
-    _takeOver = true;
-    message.value = 'تم التخطي، كمّل من الكلمة اللي بعدها';
-    _checkCompletion();
+    message.value = 'بسمّعك الآية تاني... كرّر بعدها';
+    if (_active) {
+      _replayPos = pos;
+      _takeOver = true;
+    } else {
+      unawaited(_playCorrectAyah(pos));
+    }
   }
 
   void stop() {

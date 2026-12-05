@@ -161,10 +161,10 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       children: [
                         if (hasError) ...[
                           FilledButton.icon(
-                            onPressed: _tasmee.skipMistake,
-                            icon: const Icon(Icons.arrow_forward_rounded),
+                            onPressed: _tasmee.replayErrorAyah,
+                            icon: const Icon(Icons.replay_rounded),
                             label: const Text(
-                              'تخطي ومتابعة التسميع',
+                              'إعادة الآية بصوت القارئ',
                               style: TextStyle(fontFamily: 'cairo', fontWeight: FontWeight.bold),
                             ),
                             style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
