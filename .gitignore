@@ -59,3 +59,5 @@ Runner.xcworkspace/xcuserdata/
 
 # Generated data file
 radios_all.json
+# Quran Lab apps key (never commit)
+quranlab.json
