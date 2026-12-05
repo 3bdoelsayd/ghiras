@@ -382,12 +382,31 @@ class TasmeeController {
           if (event is TajweedEnded) {
             ended = true;
             endCode = event.error?.code;
+          } else if (event is TajweedInterrupted) {
+            // مايك اتقفل من تطبيق تاني أو مسار الصوت اتغير: بنكمّل، بس بنقول
+            // للقارئ ليه الصوت وقف.
+            debugPrint('[tasmee] interrupted cause=${event.cause.name}');
+            if (listening.value && event.cause == TajweedInterruptionCause.interruption) {
+              message.value = 'المايك اتقفل من تطبيق تاني — بنكمل لما يرجع';
+            }
+          } else if (event is TajweedResumed) {
+            debugPrint('[tasmee] resumed');
+            if (listening.value) message.value = 'جاري الاستماع... اقرأ الآن';
+          } else if (event is TajweedSpeechEnded) {
+            debugPrint('[tasmee] silence ${event.silenceMs}ms at ${event.atMs}ms');
           }
         });
 
+        var chunkCount = 0;
+        var maxHeard = 0;
         try {
           await for (final chunk in session.chunks) {
             if (!_active) break;
+            chunkCount++;
+            final heardNow = chunk.decoded.tokens
+                .where((t) => t.id != 0 && t.id != 1)
+                .length;
+            if (heardNow > maxHeard) maxHeard = heardNow;
             _onChunk(chunk);
             if (_takeOver) break;
           }
@@ -396,6 +415,10 @@ class TasmeeController {
         } finally {
           await events.cancel();
         }
+
+        debugPrint('[tasmee] take end chunks=$chunkCount '
+            'speech=$_speechChunks maxHeard=$maxHeard cursor=${cursor.value} '
+            'code=$endCode');
 
         // الجلسة اللي خلصت لوحدها بيكون المحرك سابها، فمابنلغيهاش.
         if (!ended) {
