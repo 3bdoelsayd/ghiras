@@ -5,6 +5,7 @@ import 'logic/mushaf_controller.dart';
 import 'logic/quran_audio_controller.dart';
 import 'widgets/quran_page_widget.dart';
 import 'tasmee_screen.dart';
+import 'data/page_surah_map.dart';
 import '../../core/constants/app_colors.dart';
 import '../../shared/widgets/glass_container.dart';
 import '../../core/services/sleep_timer_service.dart';
@@ -75,7 +76,7 @@ class _MushafScreenState extends State<MushafScreen> {
         actions: [
           IconButton(
             tooltip: 'تسميع',
-            icon: const Icon(Icons.mic),
+            icon: const Icon(Icons.auto_stories_rounded),
             onPressed: () {
               final page = controller.currentPage.value;
               if (page < 1) return;
@@ -84,6 +85,42 @@ class _MushafScreenState extends State<MushafScreen> {
               ));
             },
           ),
+          Obx(() {
+            final bool isSaved = controller.hasFasil(controller.currentPage.value);
+            return IconButton(
+              tooltip: 'حفظ الفاصل',
+              icon: Icon(
+                isSaved ? Icons.bookmark_added_rounded : Icons.bookmark_add_outlined,
+                color: isSaved ? Colors.green : (controller.isDarkMode.value ? Colors.white : AppColors.textDark),
+              ),
+              onPressed: () {
+                final page = controller.currentPage.value;
+                if (page < 1) return;
+                final info = PageSurahMap.getPageInfo(page);
+                final surahName = info['surah'] ?? 'صفحة';
+                
+                if (isSaved) {
+                  controller.removeFasilByPage(page);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('تم إزالة الفاصل', textAlign: TextAlign.center),
+                      backgroundColor: Colors.redAccent,
+                      duration: Duration(seconds: 1),
+                    ),
+                  );
+                } else {
+                  controller.addFasil(page, 'سورة $surahName (ص $page)');
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('تم حفظ الفاصل بنجاح', textAlign: TextAlign.center),
+                      backgroundColor: Colors.green,
+                      duration: Duration(seconds: 1),
+                    ),
+                  );
+                }
+              },
+            );
+          }),
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () => _showSettings(context, controller),

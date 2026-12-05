@@ -219,7 +219,7 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
       child: FittedBox(
         fit: isCentered ? BoxFit.scaleDown : BoxFit.fitWidth,
         alignment: Alignment.center,
-        child: RichText(
+        child: Obx(() => RichText(
           textAlign: isCentered ? TextAlign.center : TextAlign.justify,
           textDirection: TextDirection.rtl,
           textWidthBasis: TextWidthBasis.parent,
@@ -240,7 +240,7 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
               isDark,
             ),
           ),
-        ),
+        )),
       ),
     );
   }
@@ -275,7 +275,7 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
 
       spans.add(TextSpan(
         text: i == 0 ? word.text : ' ${word.text}',
-        style: tasmee?.styleFor(word.surah, word.ayah, word.wordIndex, isDark) ??
+        style: widget.tasmee?.styleFor(word.surah, word.ayah, word.wordIndex, isDark) ??
             TextStyle(
           color: isDark ? Colors.white : Colors.black,
           backgroundColor: isSelected

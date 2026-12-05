@@ -1,14 +1,26 @@
-/// منطق مقارنة كلام القارئ بنص الآيات (بدون أي اعتماد على Flutter عشان يتختبر بسهولة).
+/// منطق مقارنة كلام القارئ بنص الآيات بدقة عالية ودعم التسميع كلمة بكلمة.
 
-/// يشيل التشكيل وعلامات الوقف والتطويل ويوحّد الألف والياء والتاء المربوطة.
+/// إزالة التشكيل ورسم عثماني وتوحيد الأحرف العربية للتعرف الصوتي.
 String normalizeArabic(String input) {
   var s = input
-      .replaceAll(RegExp('[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u08D3-\u08FF]'), '')
+      .replaceAll(RegExp('[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u08D3-\u08FF]'), '')
       .replaceAll(RegExp('[إأآٱ\u0671]'), 'ا')
       .replaceAll('ى', 'ي')
       .replaceAll('ة', 'ه')
       .replaceAll('ؤ', 'و')
-      .replaceAll('ئ', 'ي');
+      .replaceAll('ئ', 'ي')
+      .replaceAll('ء', '');
+
+  // توحيد الاختلافات الشائعة بين الكتابة العثمانية والإملاء القياسي للتعرف الصوتي
+  s = s
+      .replaceAll('باسم', 'بسم')
+      .replaceAll('الرحمان', 'الرحمن')
+      .replaceAll('صلوة', 'صلاة')
+      .replaceAll('زكوة', 'زكاة')
+      .replaceAll('سراط', 'صراط')
+      .replaceAll('هاذا', 'هذا')
+      .replaceAll('ذالك', 'ذلك');
+
   s = s.replaceAll(RegExp('[^\u0621-\u064A\\s]'), ' ');
   return s.replaceAll(RegExp(r'\s+'), ' ').trim();
 }
@@ -31,78 +43,222 @@ int _levenshtein(String a, String b) {
   return prev[n];
 }
 
-/// تشابه مقبول بين كلمة مسموعة وكلمة متوقعة (حد 70%).
-bool wordsSimilar(String heard, String expected, {double threshold = 0.7}) {
-  if (heard == expected) return true;
-  final longest = heard.length > expected.length ? heard.length : expected.length;
-  if (longest == 0) return false;
-  return 1 - _levenshtein(heard, expected) / longest >= threshold;
+/// مطابقة مرنة بين الكلمة المسموعة والكلمة المتوقعة، مع تشخيص الخطأ.
+(bool matched, String? errorType, String? errorHint) wordsSimilarWithDiagnosis(
+  String heard,
+  String expected, {
+  double threshold = 0.65,
+}) {
+  if (heard == expected) return (true, null, null);
+
+  final hNorm = normalizeArabic(heard);
+  final eNorm = normalizeArabic(expected);
+  if (hNorm == eNorm) return (true, null, null);
+  if (hNorm.isEmpty || eNorm.isEmpty) return (false, 'empty', null);
+
+  // كشف أخطاء التشكيل والنطق الشائعة
+
+  // 1. أخطاء المدود (مد زائد أو ناقص)
+  if (_containsMaddError(hNorm, eNorm)) {
+    if (hNorm.length > eNorm.length) {
+      return (false, 'madd_long', 'المد طويل زيادة عن اللازم');
+    } else {
+      return (false, 'madd_short', 'المد قصير - احرص على إطالة الحرف');
+    }
+  }
+
+  // 2. أخطاء الحروف المتشابهة (ض/ظ، س/ص، ت/ط، د/ذ، ح/هـ، ع/أ)
+  final confusedPairs = {
+    'ض': 'ظ', 'ظ': 'ض',
+    'س': 'ص', 'ص': 'س',
+    'ت': 'ط', 'ط': 'ت',
+    'د': 'ذ', 'ذ': 'د',
+    'ح': 'ه', 'ه': 'ح',
+    'ع': 'ا', 'ا': 'ع',
+  };
+
+  for (var i = 0; i < hNorm.length && i < eNorm.length; i++) {
+    if (hNorm[i] != eNorm[i]) {
+      final wrongChar = hNorm[i];
+      final correctChar = eNorm[i];
+      if (confusedPairs[wrongChar] == correctChar) {
+        return (false, 'makhraj', 'خطأ في مخرج الحرف: "$wrongChar" بدلاً من "$correctChar"');
+      }
+    }
+  }
+
+  // 3. مطابقة اللاحقات والسوابق للشواهد المركبة (مثل و، ف، ب، ل)
+  if (hNorm.length >= 3 && eNorm.length >= 3) {
+    if (hNorm.endsWith(eNorm) || eNorm.endsWith(hNorm)) {
+      return (true, null, null);
+    }
+    if (hNorm.startsWith(eNorm) || eNorm.startsWith(hNorm)) {
+      return (true, null, null);
+    }
+  }
+
+  final longest = hNorm.length > eNorm.length ? hNorm.length : eNorm.length;
+  if (longest == 0) return (false, 'empty', null);
+  final dist = _levenshtein(hNorm, eNorm);
+
+  if (longest <= 4 && dist <= 1) return (true, null, null);
+  if (longest > 4 && dist <= 2) return (true, null, null);
+
+  final similarity = 1 - dist / longest;
+  if (similarity >= threshold) {
+    return (true, null, null);
+  }
+
+  // إذا كان الخطأ كبير
+  return (false, 'pronunciation', 'خطأ في نطق الكلمة');
+}
+
+/// تحقق من وجود خطأ في المدود
+bool _containsMaddError(String heard, String expected) {
+  // حروف المد: ا، و، ي
+  final maddChars = {'ا', 'و', 'ي'};
+
+  int heardMadd = 0;
+  int expectedMadd = 0;
+
+  for (var c in heard.split('')) {
+    if (maddChars.contains(c)) heardMadd++;
+  }
+
+  for (var c in expected.split('')) {
+    if (maddChars.contains(c)) expectedMadd++;
+  }
+
+  // فرق كبير في عدد حروف المد = خطأ في المد
+  return (heardMadd - expectedMadd).abs() >= 2;
+}
+
+/// نسخة قديمة للتوافقية (بدون تشخيص)
+bool wordsSimilar(String heard, String expected, {double threshold = 0.65}) {
+  final result = wordsSimilarWithDiagnosis(heard, expected, threshold: threshold);
+  return result.$1;
 }
 
 class TasmeeResult {
-  /// عدد الكلمات الصح من بداية القائمة المتوقعة.
+  /// عدد الكلمات المقروءة صح.
   final int done;
 
-  /// ترتيب الكلمة الغلط في القائمة المتوقعة، أو null لو مفيش غلط.
+  /// ترتيب الكلمة الخطأ (إن وجد).
   final int? errorPos;
 
-  /// اللي سمعناه مكان الكلمة الغلط.
+  /// الكلمة المسموعة الخاطئة.
   final String heard;
 
-  const TasmeeResult(this.done, {this.errorPos, this.heard = ''});
+  /// نوع الخطأ (للملاحظات التصحيحية)
+  final String? errorType;
+
+  /// رسالة توضيحية عن الخطأ
+  final String? errorHint;
+
+  const TasmeeResult(
+    this.done, {
+    this.errorPos,
+    this.heard = '',
+    this.errorType,
+    this.errorHint,
+  });
 }
 
-/// [expected]: الكلمات الصح (مطبّعة) بالترتيب.
-/// [strictWords]: كلمات القارئ اللي اتثبتت (أي غلط فيها يتعلّم).
-/// [tentativeWords]: آخر كلمات لسه ممكن تتغير (الغلط فيها بيتأجل).
-///
-/// محركات التعرف على الصوت بتقسّم الكلمات أو تدمجها (مثلاً "يا ايها" بدل "يَٰٓأَيُّهَا")،
-/// فبنجرّب ندمج لحد 3 كلمات مسموعة، أو نطابق كلمة مسموعة بكلمتين متوقعتين.
+/// تقييم التلاوة كلمة بكلمة في الوقت الفعلي، مع تشخيص أخطاء النطق.
 TasmeeResult evaluateRecitation(
   List<String> expected,
-  List<String> strictWords,
-  List<String> tentativeWords,
-) {
-  var p = 0;
+  List<String> spokenWords, [
+  List<String>? tentativeWords,
+  bool isFinal = false,
+]) {
+  final strict = spokenWords;
+  final tentative = tentativeWords ?? [];
 
-  // returns new j, or -1 for "stop without error", or -2 for "mistake".
-  int step(List<String> h, int j) {
-    final e = expected[p];
-    if (wordsSimilar(h[j], e)) {
+  var p = 0;
+  var j = 0;
+
+  // 1. تقييم الكلمات المثبتة (strictWords)
+  while (j < strict.length && p < expected.length) {
+    final heardWord = strict[j];
+    final expWord = expected[p];
+
+    final diagnosis = wordsSimilarWithDiagnosis(heardWord, expWord);
+    if (diagnosis.$1) {
+      // مطابقة صحيحة
       p++;
-      return j + 1;
+      j++;
+      continue;
     }
-    for (var k = 2; k <= 3 && j + k <= h.length; k++) {
-      if (wordsSimilar(h.sublist(j, j + k).join(), e)) {
+
+    // محاولة دمج كلمتين مسموعتين
+    if (j + 1 < strict.length) {
+      final combined = '${strict[j]}${strict[j + 1]}';
+      final combinedDiagnosis = wordsSimilarWithDiagnosis(combined, expWord);
+      if (combinedDiagnosis.$1) {
         p++;
-        return j + k;
+        j += 2;
+        continue;
       }
     }
-    if (p + 1 < expected.length && wordsSimilar(h[j], e + expected[p + 1])) {
+
+    // محاولة مطابقة كلمة مسموعة مع كلمتين متوقعتين
+    if (p + 1 < expected.length) {
+      final expectedCombined = '$expWord${expected[p + 1]}';
+      final splitDiagnosis = wordsSimilarWithDiagnosis(heardWord, expectedCombined);
+      if (splitDiagnosis.$1) {
+        p += 2;
+        j++;
+        continue;
+      }
+    }
+
+    final isLastStrict = (j == strict.length - 1);
+    if (tentative.isNotEmpty || (!isFinal && isLastStrict)) {
+      final hNorm = normalizeArabic(heardWord);
+      final eNorm = normalizeArabic(expWord);
+      if (eNorm.startsWith(hNorm) || hNorm.length < 2) {
+        break;
+      }
+    }
+
+    // خطأ مع تشخيص
+    return TasmeeResult(
+      p,
+      errorPos: p,
+      heard: heardWord,
+      errorType: diagnosis.$2,
+      errorHint: diagnosis.$3,
+    );
+  }
+
+  // 2. تقييم الكلمات المؤقتة (tentativeWords) إن وجدت
+  var tj = 0;
+  while (tj < tentative.length && p < expected.length) {
+    final heardWord = tentative[tj];
+    final expWord = expected[p];
+
+    if (wordsSimilar(heardWord, expWord)) {
+      p++;
+      tj++;
+      continue;
+    }
+
+    if (tj + 1 < tentative.length &&
+        wordsSimilar('${tentative[tj]}${tentative[tj + 1]}', expWord)) {
+      p++;
+      tj += 2;
+      continue;
+    }
+
+    if (p + 1 < expected.length &&
+        wordsSimilar(heardWord, '$expWord${expected[p + 1]}')) {
       p += 2;
-      return j + 1;
+      tj++;
+      continue;
     }
-    final tail = h.sublist(j).join();
-    // آخر كلمة ناقصة لسه بتتنطق: مش غلط دلوقتي.
-    if (e.startsWith(tail) || tail.length < 2) return -1;
-    return -2;
+
+    break;
   }
 
-  var j = 0;
-  while (j < strictWords.length && p < expected.length) {
-    final r = step(strictWords, j);
-    if (r == -1) break;
-    if (r == -2) {
-      return TasmeeResult(p, errorPos: p, heard: strictWords[j]);
-    }
-    j = r;
-  }
-
-  j = 0;
-  while (j < tentativeWords.length && p < expected.length) {
-    final r = step(tentativeWords, j);
-    if (r < 0) break;
-    j = r;
-  }
   return TasmeeResult(p);
 }

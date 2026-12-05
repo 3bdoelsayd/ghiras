@@ -64,6 +64,7 @@ dependencies:
   sqflite: ^2.3.0
   path: ^1.9.0
   url_launcher: ^6.3.2
+  audioplayers: ^6.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -93,6 +94,7 @@ flutter:
     - assets/images/
     - assets/json/
     - assets/audio/
+    - assets/audio/reciters/
     - assets/db/
     - assets/data/
 
