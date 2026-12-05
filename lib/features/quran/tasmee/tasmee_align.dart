@@ -335,18 +335,29 @@ class TasmeeAligner {
 
   final TasmeeConfig config;
 
+  /// [startUnit] and [endUnit] restrict the alignment to a window of the
+  /// passage. The window is what keeps the cursor honest: with only a few heard
+  /// units the path costs about the same anywhere in a whole page, so an
+  /// unwindowed pass can drop the cursor on unit 700 after five matched units.
+  /// Indices in the result stay absolute (in the whole passage).
   AlignmentResult align(
     ExpectedPassage passage,
     List<HeardUnit> heard, {
     int? bandFromExpected,
     int? bandFromHeard,
     int? bandWidth,
+    int startUnit = 0,
+    int? endUnit,
   }) {
     final heardUnits = <HeardUnit>[
       for (final unit in heard)
         if (unit.id != UnitIds.blank && unit.id != UnitIds.wordBar) unit,
     ];
-    final n = passage.units.length;
+    final windowStart = startUnit < 0 ? 0 : startUnit;
+    final windowEnd = (endUnit ?? passage.units.length) > passage.units.length
+        ? passage.units.length
+        : (endUnit ?? passage.units.length);
+    final n = windowEnd - windowStart;
     final m = heardUnits.length;
 
     if (n == 0 || m == 0) {
@@ -396,7 +407,7 @@ class TasmeeAligner {
       currX = List<double>.filled(stride, inf);
       currY = List<double>.filled(stride, inf);
       final (lo, hi) = bounds(i);
-      final expectedId = passage.units[i - 1].id;
+      final expectedId = passage.units[windowStart + i - 1].id;
 
       for (var j = lo; j <= hi; j++) {
         final at = i * stride + j;
@@ -512,11 +523,11 @@ class TasmeeAligner {
         }
         final unit = heardUnits[j - 1];
         final cost = config.cost(
-          passage.units[i - 1].id,
+          passage.units[windowStart + i - 1].id,
           unit.id,
           heardUnknown: unit.confidence < config.unknownBelow,
         );
-        ops.add(_Op(_Op.match, i - 1, j - 1, cost, false));
+        ops.add(_Op(_Op.match, windowStart + i - 1, j - 1, cost, false));
         state = backM[at];
         i--;
         j--;
@@ -528,7 +539,7 @@ class TasmeeAligner {
         final opened = (backX[at] & _extend) == 0;
         ops.add(_Op(
           _Op.deleted,
-          i - 1,
+          windowStart + i - 1,
           j,
           opened ? config.gapOpen : config.gapExtend,
           opened,

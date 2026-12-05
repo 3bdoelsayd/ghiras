@@ -195,4 +195,39 @@ void main() {
       isFalse,
     );
   });
+
+  test('المطابقة ما تقفزش لآخر الصفحة من أول كلمة', () {
+    final ayat = [
+      [
+        for (var w = 0; w < 100; w++) ...[
+          2 + (w % 28),
+          2 + ((w ~/ 28) % 28),
+          31,
+          34,
+          1
+        ]
+      ]
+    ];
+    final passage = ExpectedPassage.fromAyahs(ayat);
+    const aligner = TasmeeAligner();
+    final far = [
+      const HeardUnit(2 + (90 % 28), 1.0),
+      const HeardUnit(2 + ((90 ~/ 28) % 28), 1.0),
+      const HeardUnit(31, 1.0),
+      const HeardUnit(34, 1.0),
+    ];
+    expect(aligner.align(passage, far).cursorWord, greaterThan(50));
+
+    final judge = TasmeeJudge.fromAyahs(ayat);
+    final (startUnit, endUnit) = judge.windowAround(0);
+    final windowed = aligner.align(passage, far,
+        startUnit: startUnit, endUnit: endUnit);
+    expect(windowed.cursorWord, lessThan(50));
+
+    // النافذة كمان بتحصر النتيجة جواها لما المؤشر يبقى قريب.
+    final (s2, e2) = judge.windowAround(88);
+    final near = aligner.align(passage, far, startUnit: s2, endUnit: e2);
+    expect(near.cursorWord, greaterThanOrEqualTo(86));
+    expect(near.cursorWord, lessThanOrEqualTo(99));
+  });
 }

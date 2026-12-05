@@ -41,12 +41,29 @@ class TasmeeJudge {
   /// Judged words, indexed by word in the passage.
   List<AlignedWord> get words => last?.words ?? const [];
 
-  AlignmentResult judge(TajweedDecoded decoded, {bool finalChunk = false}) {
+  /// كام كلمة قدام المؤشر بنطابق فيها. واسعة كفاية إن القارئ يكمل، وضيقة
+  /// كفاية إن المطابقة ما تقفزش لحتة تانية في الصفحة.
+  static const int windowWords = 45;
+
+  /// كام كلمة ورا المؤشر، عشان لو رجع صحّح كلمة.
+  static const int windowBackWords = 2;
+
+  AlignmentResult judge(
+    TajweedDecoded decoded, {
+    bool finalChunk = false,
+    int anchorWord = -1,
+  }) {
     final heard = heardUnitsOf(decoded);
     final previous = last;
+    // المرساة: آخر كلمة وصلها المؤشر. من غيرها المطابقة بتقفز.
+    var anchor = previous?.cursorWord ?? -1;
+    if (anchor < 0) anchor = anchorWord;
+    final (startUnit, endUnit) = windowAround(anchor);
     var result = aligner.align(
       passage,
       heard,
+      startUnit: startUnit,
+      endUnit: endUnit,
       bandFromExpected: finalChunk ||
               previous == null ||
               previous.lastMatchedExpected < 0
@@ -58,10 +75,32 @@ class TasmeeJudge {
               : previous.lastMatchedHeard,
     );
     if (result.touchedBandEdge) {
+      result = aligner.align(passage, heard,
+          startUnit: startUnit, endUnit: endUnit);
+    }
+    // ولا حاجة اتطابقت في النافذة والموديل سمع كلام كتير: يمكن القارئ سبق
+    // المؤشر بكتير، فنجرب الصفحة كلها مرة.
+    if (result.matchedUnits == 0 && heard.length >= 12) {
       result = aligner.align(passage, heard);
     }
     last = result;
     return result;
+  }
+
+  /// حدود النافذة (فهرس أول وحدة، وفهرس ما بعد آخر وحدة) حول [anchorWord].
+  (int, int) windowAround(int anchorWord) {
+    if (anchorWord < 0) return (0, passage.units.length);
+    final lastWord = passage.wordCount - 1;
+    final firstWord = anchorWord - windowBackWords > 0
+        ? anchorWord - windowBackWords
+        : 0;
+    final endWord =
+        anchorWord + windowWords < lastWord ? anchorWord + windowWords : lastWord;
+    final startUnit = passage.firstUnitOf(firstWord);
+    final endUnit = endWord >= lastWord
+        ? passage.units.length
+        : passage.firstUnitOf(endWord) + passage.wordUnitCount[endWord];
+    return (startUnit, endUnit);
   }
 
   /// Judges a plain list of heard units, for tests and for a take the app fed

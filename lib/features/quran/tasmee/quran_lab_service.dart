@@ -52,6 +52,22 @@ class QuranLabService {
     return model;
   }
 
+  /// نفس المسار بالظبط من غير مايك: جلسة مغذية بعيّنة صوت جاهزة من الـ SDK.
+  Future<TajweedSession> listenFromClip({
+    required TajweedModel model,
+    required TajweedClip clip,
+  }) =>
+      model.listenFrom(
+        clip,
+        options: const TajweedSessionOptions(
+          endOnSilenceMs: 1500,
+          backend: TajweedSessionBackend.cpu,
+        ),
+      );
+
+  /// العيّنات الصوتية اللي الـ SDK بينزّلها مع الموديل (بتتغذى للمحرك من غير مايك).
+  List<TajweedClip> get sampleClips => _model?.sampleClips ?? const [];
+
   /// ما على الجهاز من ملفات المحرك، ونبذة تشخيص من الـ SDK — نص واحد قصير
   /// يتعرض على الشاشة لما التحميل يفشل، عشان نعرف السبب من غير لوج.
   Future<String> diagnoseText() async {
@@ -81,7 +97,7 @@ class QuranLabService {
   /// itself; a refusal comes back as `microphone_denied`.
   Future<TajweedSession> listen({
     required TajweedModel model,
-    int endOnSilenceMs = 2000,
+    int endOnSilenceMs = 15000,
     bool cpuOnly = true,
   }) {
     return model.listen(

@@ -310,6 +310,47 @@ class TasmeeController {
     unawaited(_runTakes());
   }
 
+  /// فحص المحرك من غير المايك: عيّنة صوت جاهزة من الـ SDK بتمر على نفس
+  /// المحرك. لو العيّنة طلعت صوت ومطابقة يبقى المحرك سليم والمشكلة في التقاط
+  /// المايك؛ ولو العيّنة فاضية يبقى المشكلة في المحرك/الموديل نفسه.
+  Future<void> selfTest() async {
+    if (_active || listening.value || loading.value) return;
+    final model = _model;
+    if (model == null) {
+      message.value = 'شغّل التسميع مرة الأول عشان نحمّل المحرك';
+      return;
+    }
+    final clips = _service.sampleClips;
+    if (clips.isEmpty) {
+      message.value = 'مفيش عيّنة صوت على الجهاز للفحص';
+      return;
+    }
+    message.value = 'بنجرّب المحرك بعيّنة صوت (من غير مايك)...';
+    var chunks = 0, speech = 0, tokens = 0;
+    String? code;
+    try {
+      final session =
+          await _service.listenFromClip(model: model, clip: clips.first);
+      final sub = session.events.listen((event) {
+        if (event is TajweedEnded) code = event.error?.code;
+      });
+      await for (final chunk in session.chunks) {
+        chunks++;
+        if (chunk.speech) speech++;
+        tokens +=
+            chunk.decoded.tokens.where((t) => t.id != 0 && t.id != 1).length;
+        if (chunks >= 400) break;
+      }
+      await sub.cancel();
+    } catch (e) {
+      message.value = 'فحص المحرك فشل: $e';
+      return;
+    }
+    debugPrint('[tasmee] selftest chunks=$chunks speech=$speech tokens=$tokens code=$code');
+    message.value = 'فحص المحرك: أجزاء $chunks · صوت $speech · كلمات $tokens'
+        '${code != null ? ' · $code' : ''}';
+  }
+
   /// جلسة ورا جلسة: المحرك بيقفل الجلسة لو سكت القارئ أو حصل خطأ، فبنفتح
   /// واحدة جديدة من مكان المؤشر. الجلسة اللي خلصت لوحدها مش بنلغيها، ومفيش
   /// مكان تاني بيلغي غير اللوب ده — الإلغاء من مكانين كان بيوقّع التطبيق.
@@ -383,7 +424,8 @@ class TasmeeController {
     final judge = _judge;
     if (judge == null) return;
     final decoded = chunk.decoded;
-    final result = judge.judge(decoded, finalChunk: decoded.isFinal);
+    final result = judge.judge(decoded,
+        finalChunk: decoded.isFinal, anchorWord: cursor.value);
     _lastResult = result;
     _apply(result, finalChunk: decoded.isFinal);
 
