@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:quranlab_tajweedformer/quranlab_tajweedformer.dart';
 
+import '../../quran/data/reciters_data.dart';
+import '../../quran/logic/reciter_audio_controller.dart';
 import '../data/quran_database_service.dart';
 import '../data/quran_text.dart';
 import '../tasmee/quran_lab_service.dart';
@@ -77,6 +79,10 @@ class TasmeeController {
 
   /// الجلسة الحالية خلصت بسبب خطأ، فلازم نبدأ واحدة جديدة من موضع الخطأ.
   bool _takeOver = false;
+
+  /// بنوقف فتح جلسات جديدة طول ما صوت القارئ شغال، عشان المايك ما يسمعوش
+  /// ويحسبه تسميع.
+  bool _holdForAudio = false;
 
   int _speechChunks = 0;
 
@@ -255,6 +261,20 @@ class TasmeeController {
     return '';
   }
 
+  /// الآية كلها اللي فيها الكلمة الغلط، عشان تتعرض تحت الكلمة الصحيحة.
+  String get ayahTextAtError {
+    final pos = errorPos.value;
+    if (pos == null || pos < 0 || pos >= _recited.length) return '';
+    final w = _recited[pos];
+    final parts = <String>[];
+    for (final x in words) {
+      if (x.surah == w.surah && x.ayah == w.ayah && x.text.isNotEmpty) {
+        parts.add(x.text);
+      }
+    }
+    return parts.join(' ');
+  }
+
   /// الكلمة الصحيحة المتوقعة عند الخطأ
   String get expectedWordAtError {
     final pos = errorPos.value;
@@ -357,6 +377,10 @@ class TasmeeController {
   Future<void> _runTakes() async {
     try {
       while (_active) {
+        if (_holdForAudio) {
+          await Future.delayed(const Duration(milliseconds: 250));
+          continue;
+        }
         final model = _model;
         if (model == null) break;
         _base = cursor.value;
@@ -522,14 +546,46 @@ class TasmeeController {
     if (result.cursorWord <= pos && !finalChunk) return;
     // لسه غلط
     _retryCount++;
-    if (_retryCount >= _maxRetries) {
-      _skipWord(pos);
-      return;
-    }
-    message.value = 'لسه مش مظبوطة.\n'
-        'الكلمة الصحيحة: "$correctWordForError"\n\n'
-        'أعد قراءة الكلمة من مكان الخطأ:';
+    // مفيش تخطي تلقائي: بنمسكه على الكلمة لحد ما يقولها صح (وزرار التخطي
+    // موجود لو هو متأكد إنه صح).
+    message.value = _retryCount >= _maxRetries
+        ? 'لسه مش مظبوطة.\n'
+            'الكلمة الصحيحة: "$correctWordForError"\n\n'
+            'اسمعها من القارئ وكرّرها. لو متأكد إنك صح اضغط «تخطي».'
+        : 'لسه مش مظبوطة.\n'
+            'الكلمة الصحيحة: "$correctWordForError"\n\n'
+            'أعد قراءة الكلمة من مكان الخطأ:';
     _takeOver = true;
+    unawaited(_playCorrectAyah(pos));
+  }
+
+  /// بيشغّل الآية اللي فيها الكلمة الغلط بصوت القارئ المختار، ويمنع فتح
+  /// جلسات جديدة لحد ما الصوت يخلص (عشان المايك ما يسمعش القارئ).
+  Future<void> _playCorrectAyah(int pos) async {
+    if (pos < 0 || pos >= _recited.length) return;
+    final w = _recited[pos];
+    final player = Get.isRegistered<ReciterAudioController>()
+        ? Get.find<ReciterAudioController>()
+        : Get.put(ReciterAudioController());
+    final reciter = player.currentReciter.value ??
+        availableReciters.firstWhere(
+          (r) => r.id == 'alafasy',
+          orElse: () => availableReciters.first,
+        );
+    _holdForAudio = true;
+    try {
+      await player.playAyah(w.surah, w.ayah, reciter: reciter);
+      // استنى لحد ما الصوت يخلص (بحد أقصى 30 ثانية).
+      final started = DateTime.now();
+      while (player.isPlaying.value &&
+          DateTime.now().difference(started) < const Duration(seconds: 30)) {
+        await Future.delayed(const Duration(milliseconds: 200));
+      }
+    } catch (_) {
+      // مفيش نت أو مفيش ملف: بنكمل من غير الصوت.
+    } finally {
+      _holdForAudio = false;
+    }
   }
 
   void _onMistake(AlignedWord w) {
@@ -546,8 +602,9 @@ class TasmeeController {
         : 'راجع نطق الكلمة دي';
     message.value = 'خطأ ❌\n'
         'الكلمة الصحيحة: "$correctWordForError"\n\n'
-        'أعد قراءة الكلمة من مكان الخطأ:';
+        'اسمعها من القارئ وكرّرها:';
     _takeOver = true;
+    unawaited(_playCorrectAyah(pos));
   }
 
   void _clearError() {

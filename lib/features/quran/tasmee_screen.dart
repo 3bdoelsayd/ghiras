@@ -63,6 +63,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               final msg = _tasmee.message.value;
               final hasError = _tasmee.errorPos.value != null;
               final correctWord = _tasmee.correctWordForError;
+              final ayahText = _tasmee.ayahTextAtError;
               final heardWord = _tasmee.heard.value;
 
               return Container(
@@ -125,6 +126,18 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                                   ),
                               ],
                             ),
+                            if (ayahText.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                ayahText,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontFamily: 'AmiriQuran',
+                                  fontSize: 17,
+                                  color: dark ? Colors.white : Colors.black87,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
