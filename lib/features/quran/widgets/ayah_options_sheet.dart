@@ -9,6 +9,7 @@ import '../logic/mushaf_controller.dart';
 import 'share_ayah_dialog.dart';
 import 'bookmarks_dialog.dart';
 import 'tafseer_sheet.dart';
+import '../tasmee_screen.dart';
 
 class AyahOptionsSheet extends StatefulWidget {
   final int surahNumber;
@@ -167,6 +168,20 @@ class _AyahOptionsSheetState extends State<AyahOptionsSheet> {
               } else {
                 BookmarksDialog.show(context, widget.surahNumber, widget.ayahNumber);
               }
+            },
+          ),
+
+          _buildRowOption(
+            icon: Icons.auto_stories_rounded,
+            title: 'تسميع هذه الصفحة',
+            color: Colors.purple,
+            isDark: isDark,
+            onTap: () {
+              Navigator.pop(context);
+              final page = quran.getPageNumber(widget.surahNumber, widget.ayahNumber);
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => TasmeeScreen(pageNumber: page),
+              ));
             },
           ),
 

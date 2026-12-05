@@ -1,0 +1,186 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'logic/mushaf_controller.dart';
+import 'logic/tasmee_controller.dart';
+import 'widgets/quran_page_widget.dart';
+import '../../core/constants/app_colors.dart';
+
+/// شاشة التسميع: تعرض الآيات وأرقامها، وتكشف الكلمات فور نطقها كلمة بكلمة.
+class TasmeeScreen extends StatefulWidget {
+  final int pageNumber;
+  const TasmeeScreen({super.key, required this.pageNumber});
+
+  @override
+  State<TasmeeScreen> createState() => _TasmeeScreenState();
+}
+
+class _TasmeeScreenState extends State<TasmeeScreen> {
+  late final TasmeeController _tasmee;
+
+  @override
+  void initState() {
+    super.initState();
+    _tasmee = TasmeeController(widget.pageNumber)..load();
+  }
+
+  @override
+  void dispose() {
+    _tasmee.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mushaf = Get.find<MushafController>();
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFFEFBF6),
+        elevation: 0,
+        foregroundColor: Colors.black,
+        centerTitle: true,
+        title: Text(
+          'تسميع - صفحة ${widget.pageNumber}',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'cairo'),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'إعادة التسميع',
+            icon: const Icon(Icons.refresh),
+            onPressed: _tasmee.reset,
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: QuranPageWidget(pageNumber: widget.pageNumber, tasmee: _tasmee),
+            ),
+            Obx(() {
+              final dark = mushaf.isDarkMode.value;
+              final msg = _tasmee.message.value;
+              final hasError = _tasmee.errorPos.value != null;
+              final correctWord = _tasmee.correctWordForError;
+              final heardWord = _tasmee.heard.value;
+
+              return Container(
+                color: dark ? const Color(0xFF1A1A1A) : const Color(0xFFFEFBF6),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (hasError) ...[
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.redAccent.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.redAccent.withOpacity(0.3)),
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 20),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'تنبيه كلمة خاطئة',
+                                  style: TextStyle(
+                                    fontFamily: 'cairo',
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.redAccent[700],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 12,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  'الكلمة الصحيحة: $correctWord',
+                                  style: const TextStyle(
+                                    fontFamily: 'AmiriQuran',
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.green,
+                                  ),
+                                ),
+                                if (heardWord.isNotEmpty)
+                                  Text(
+                                    '| المسموع: $heardWord',
+                                    style: const TextStyle(
+                                      fontFamily: 'cairo',
+                                      fontSize: 14,
+                                      color: Colors.redAccent,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else if (msg.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          msg,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'cairo',
+                            fontSize: 13,
+                            color: dark ? Colors.white70 : Colors.black87,
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (hasError) ...[
+                          FilledButton.icon(
+                            onPressed: _tasmee.skipMistake,
+                            icon: const Icon(Icons.arrow_forward_rounded),
+                            label: const Text(
+                              'تخطي ومتابعة التسميع',
+                              style: TextStyle(fontFamily: 'cairo', fontWeight: FontWeight.bold),
+                            ),
+                            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+                          ),
+                        ] else ...[
+                          FilledButton.icon(
+                            onPressed: _tasmee.loading.value
+                                ? null
+                                : (_tasmee.listening.value ? _tasmee.stop : _tasmee.start),
+                            icon: Icon(_tasmee.listening.value ? Icons.stop : Icons.mic),
+                            label: Text(
+                              _tasmee.listening.value ? 'إيقاف الميكروفون' : 'ابدأ التسميع كلمة بكلمة',
+                              style: const TextStyle(fontFamily: 'cairo', fontWeight: FontWeight.bold),
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _tasmee.listening.value ? Colors.redAccent : AppColors.primary,
+                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+}

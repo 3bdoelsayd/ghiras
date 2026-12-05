@@ -52,6 +52,10 @@
 		</array>
 		<key>UIStatusBarHidden</key>
 		<false/>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>نستخدم المايك لسماع تلاوتك في صفحة التسميع</string>
+		<key>NSSpeechRecognitionUsageDescription</key>
+		<string>نستخدم التعرف على الصوت لمقارنة تلاوتك بنص المصحف</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>نحتاج إلى الوصول لموقعك لتحديد مواقيت الصلاة بدقة واتجاه القبلة.</string>
 		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

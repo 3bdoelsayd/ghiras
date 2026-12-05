@@ -7,6 +7,7 @@ import 'data/page_surah_map.dart';
 import 'widgets/quran_page_widget.dart';
 import 'logic/mushaf_controller.dart';
 import 'logic/quran_audio_controller.dart';
+import 'tasmee_screen.dart';
 import '../khatmah/logic/khatmah_controller.dart';
 import '../../core/services/sleep_timer_service.dart';
 import '../../shared/widgets/sleep_timer_dialog.dart';
@@ -294,6 +295,19 @@ class _MushafReaderState extends State<MushafReader> {
         iconTheme:
         IconThemeData(color: isDark ? Colors.white : AppColors.textDark, size: 20),
         actions: [
+          IconButton(
+            tooltip: 'تسميع',
+            icon: Icon(
+              Icons.auto_stories_rounded,
+              color: isDark ? Colors.white : AppColors.textDark,
+            ),
+            onPressed: () {
+              if (_currentPage < 1) return;
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => TasmeeScreen(pageNumber: _currentPage),
+              ));
+            },
+          ),
           Obx(() {
             final controller = Get.find<MushafController>();
             final bool isSaved = controller.hasFasil(_currentPage);
