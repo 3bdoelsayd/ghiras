@@ -248,4 +248,32 @@ void main() {
           reason: 'heard=$heardCount flagged words ahead of the reader');
     }
   });
+
+  test('التشكيل الغلط بيعلم على الكلمة، والمد مش تشكيل', () {
+    final judge = judgeFor(fatiha);
+    final heard = hear(fatihaWords);
+
+    // أول حركة قصيرة في أول كلمة: نحوّلها لحركة تانية (فتحة/ضمة/كسرة).
+    final at = heard.indexWhere(
+        (u) => u.id == UnitIds.shortA || u.id == UnitIds.shortI || u.id == UnitIds.shortU);
+    expect(at, greaterThanOrEqualTo(0));
+    final was = heard[at].id;
+    final other = was == UnitIds.shortU ? UnitIds.shortI : UnitIds.shortU;
+
+    final wrongVowel = [...heard]..[at] = HeardUnit(other, 1.0);
+    final flagged = const TasmeeAligner().align(judge.passage, wrongVowel);
+    expect(flagged.words.first.verdict, WordVerdict.different,
+        reason: 'حركة غلط في أول كلمة لازم تتعلم');
+    expect(flagged.flagged.length, 1,
+        reason: 'الكلمات التانية ما تتأثرش بحركة واحدة');
+
+    // نفس الحركة بس أطول (مد): مش غلط تشكيل.
+    final longVowel = [...heard]
+      ..[at] = HeardUnit(
+          was == UnitIds.shortA ? UnitIds.longAA : was == UnitIds.shortI ? UnitIds.longII : UnitIds.longUU,
+          1.0);
+    final lengthOnly = const TasmeeAligner().align(judge.passage, longVowel);
+    expect(lengthOnly.words.first.verdict, WordVerdict.ok,
+        reason: 'فرق الطول لوحده ما يتعلمش');
+  });
 }

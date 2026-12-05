@@ -66,6 +66,7 @@ class TasmeeConfig {
     this.unknownBelow = 0.5,
     this.wordWrongCost = 0.6,
     this.wordWrongFraction = 0.4,
+    this.vowelMismatchFlags = true,
     this.wordSkippedFraction = 0.8,
     this.band = 40,
   });
@@ -108,6 +109,10 @@ class TasmeeConfig {
 
   /// A word is "not recited" at or above this share of deleted units.
   final double wordSkippedFraction;
+
+  /// A wrong short vowel (fatha for damma, and so on) flags the word on its
+  /// own, however few units the word has. Length alone (a for aa) never does.
+  final bool vowelMismatchFlags;
 
   /// Default half-width, in units, of the banded alignment after the first pass.
   final int band;
@@ -576,7 +581,7 @@ class TasmeeAligner {
     }
 
     final ordered = ops.reversed.toList(growable: false);
-    return _judge(passage, ordered, bestEnd, touchedBandEdge);
+    return _judge(passage, ordered, bestEnd, touchedBandEdge, heardUnits);
   }
 
   AlignmentResult _judge(
@@ -584,6 +589,7 @@ class TasmeeAligner {
     List<_Op> ops,
     double totalCost,
     bool touchedBandEdge,
+    List<HeardUnit> heardUnits,
   ) {
     // Ops before the first match are the reader starting further in: they are
     // not words he skipped.
@@ -594,9 +600,12 @@ class TasmeeAligner {
     final unitCount = passage.wordUnitCount;
     final substituted = List<int>.filled(passage.wordCount, 0);
     final deleted = List<int>.filled(passage.wordCount, 0);
+    // كام وحدة من كل كلمة اتطابقت فعلاً (حتى لو بتكلفة).
+    final matchedInWord = List<int>.filled(passage.wordCount, 0);
+    // تشكيل غلط: حركة قصيرة مكان حركة قصيرة تانية (مش فرق طول).
+    final vowelMismatch = List<int>.filled(passage.wordCount, 0);
     final cost = List<double>.filled(passage.wordCount, 0);
     var matchedUnits = 0;
-    var cursorWord = -1;
     var lastMatchedExpected = -1;
     var lastMatchedHeard = -1;
 
@@ -606,12 +615,19 @@ class TasmeeAligner {
       final word = passage.units[op.expected].word;
       if (op.kind == _Op.match) {
         matchedUnits++;
-        cursorWord = word;
+        matchedInWord[word]++;
         lastMatchedExpected = op.expected;
         lastMatchedHeard = op.heard;
         if (op.cost > 0) {
           substituted[word]++;
           cost[word] += op.cost;
+          final expectedId = passage.units[op.expected].id;
+          final heardId = heardUnits[op.heard].id;
+          if (UnitIds.isVowel(expectedId) &&
+              UnitIds.isVowel(heardId) &&
+              !UnitIds.sameVowelOtherLength(expectedId, heardId)) {
+            vowelMismatch[word]++;
+          }
         }
         continue;
       }
@@ -619,6 +635,28 @@ class TasmeeAligner {
       if (k < firstMatch || (lastMatch >= 0 && k > lastMatch)) continue;
       deleted[word]++;
       cost[word] += op.cost;
+    }
+
+    // المؤشر بيتقدم لكلمة لما كل وحداتها تتحسب: اتطابقت أو اتعدّت. كلمة
+    // اتسمع جزء منها بس (أو الجزء خلص في نصها) تفضل هي الكلمة الحالية وما
+    // تتكشفش، عشان ما نسبقش القارئ.
+    // القارئ اللي بيبدأ من نص الصفحة: الكلمات اللي قبله مش «اتخطّت»، فبنبدأ
+    // العد من أول كلمة فيها أي دليل.
+    var cursorWord = -1;
+    var firstEvidence = -1;
+    for (var w = 0; w < passage.wordCount; w++) {
+      if (matchedInWord[w] + deleted[w] > 0) {
+        firstEvidence = w;
+        break;
+      }
+    }
+    if (firstEvidence >= 0) {
+      cursorWord = firstEvidence - 1;
+      for (var w = firstEvidence; w < passage.wordCount; w++) {
+        final total = unitCount[w] == 0 ? 1 : unitCount[w];
+        if (matchedInWord[w] + deleted[w] < total) break;
+        cursorWord = w;
+      }
     }
 
     final words = <AlignedWord>[];
@@ -630,6 +668,8 @@ class TasmeeAligner {
         substituted: substituted[w],
         deleted: deleted[w],
         normalizedCost: normalized,
+        vowelMismatch: vowelMismatch[w],
+        matched: matchedInWord[w],
       );
       words.add(AlignedWord(
         word: w,
@@ -659,9 +699,15 @@ class TasmeeAligner {
     required int substituted,
     required int deleted,
     required double normalizedCost,
+    int vowelMismatch = 0,
+    int matched = 0,
   }) {
     if (deleted / count >= config.wordSkippedFraction) {
       return WordVerdict.notRecited;
+    }
+    // تشكيل غلط في كلمة اتقالت: بتتعلم على طول، مهما كانت الكلمة قصيرة.
+    if (config.vowelMismatchFlags && vowelMismatch > 0 && matched > 0) {
+      return WordVerdict.different;
     }
     if (normalizedCost >= config.wordWrongCost &&
         substituted / count >= config.wordWrongFraction) {
