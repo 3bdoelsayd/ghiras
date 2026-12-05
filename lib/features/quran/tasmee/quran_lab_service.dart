@@ -52,6 +52,31 @@ class QuranLabService {
     return model;
   }
 
+  /// ما على الجهاز من ملفات المحرك، ونبذة تشخيص من الـ SDK — نص واحد قصير
+  /// يتعرض على الشاشة لما التحميل يفشل، عشان نعرف السبب من غير لوج.
+  Future<String> diagnoseText() async {
+    final client = _client;
+    if (client == null) return 'مفيش اتصال بالسيرفر';
+    final out = <String>[];
+    try {
+      final storage = await client.storage();
+      final models = storage.models
+          .map((m) => '${m.version}/${m.build} ${(m.bytes / 1000000).round()}MB')
+          .join(', ');
+      out.add(models.isEmpty ? 'مفيش موديل على الجهاز' : 'الموديل: $models');
+    } catch (e) {
+      out.add('تخزين: $e');
+    }
+    try {
+      final d = await client.diagnose();
+      final text = d.toString().replaceAll('\n', ' ');
+      out.add(text.length > 220 ? '${text.substring(0, 220)}…' : text);
+    } catch (e) {
+      out.add('تشخيص: $e');
+    }
+    return out.join('\n');
+  }
+
   /// One take from the SDK's own microphone. The SDK asks for the permission
   /// itself; a refusal comes back as `microphone_denied`.
   Future<TajweedSession> listen({

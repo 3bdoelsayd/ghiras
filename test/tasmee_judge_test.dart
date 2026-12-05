@@ -172,4 +172,27 @@ void main() {
     final current = controller.styleFor(1, 2, 2, false);
     expect(current!.decoration, TextDecoration.underline);
   });
+
+  test('جلسة ساكتة ما بتخلصش التسميع', () {
+    expect(
+      isPassageComplete(
+          cursorWord: 9, lastWord: 9, matchedUnits: 0, totalUnits: 40),
+      isFalse,
+    );
+    expect(
+      isPassageComplete(
+          cursorWord: 9, lastWord: 9, matchedUnits: 20, totalUnits: 40),
+      isFalse,
+    );
+    expect(
+      isPassageComplete(
+          cursorWord: 9, lastWord: 9, matchedUnits: 36, totalUnits: 40),
+      isTrue,
+    );
+    expect(
+      isPassageComplete(
+          cursorWord: 4, lastWord: 9, matchedUnits: 40, totalUnits: 40),
+      isFalse,
+    );
+  });
 }

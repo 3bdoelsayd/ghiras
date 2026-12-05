@@ -80,6 +80,9 @@ class TasmeeController {
 
   int _speechChunks = 0;
 
+  /// آخر مطابقة، عشان «خلصت» تتأكد إن الصفحة اتقرأت فعلاً مش بس المؤشر وصل.
+  AlignmentResult? _lastResult;
+
   /// الجلسات اللي اتقفلت خلاص، عشان ما نقفلش واحدة مرتين.
   final Set<TajweedSession> _closedTakes = {};
 
@@ -289,7 +292,9 @@ class TasmeeController {
         });
       } on TajweedError catch (e) {
         engineLoading.value = false;
-        message.value = tasmeeMessageFor(e.code);
+        debugPrint('[tasmee] model error code=${e.code} message=${e.message}');
+        final diag = await _service.diagnoseText();
+        message.value = '${tasmeeMessageFor(e.code)}\n(${e.code})\n$diag';
         return;
       } catch (_) {
         engineLoading.value = false;
@@ -379,6 +384,7 @@ class TasmeeController {
     if (judge == null) return;
     final decoded = chunk.decoded;
     final result = judge.judge(decoded, finalChunk: decoded.isFinal);
+    _lastResult = result;
     _apply(result, finalChunk: decoded.isFinal);
 
     // تشخيص: بيبان في logcat بوسم tasmee، وبيقول إذا كان المحرك سامع صوت
@@ -388,6 +394,13 @@ class TasmeeController {
     debugPrint('[tasmee] chunk=${chunk.index} speech=${chunk.speech} '
         'heard=$heard cursor=${result.cursorWord} '
         'matched=${result.matchedUnits}/${judge.passage.units.length}');
+    if (listening.value &&
+        errorPos.value == null &&
+        result.cursorWord < 0 &&
+        chunk.index % 4 == 0) {
+      message.value = 'تشخيص · جزء ${chunk.index} · '
+          'صوت ${_speechChunks > 0 ? "أيوه" : "لأ"} · سمعت $heard';
+    }
     if (_speechChunks == 0 && chunk.index >= 6 && listening.value) {
       message.value = 'المايك مش واصل للمحرك — اتأكد من إذن المايك ومن إن الصوت عالي';
     } else if (result.cursorWord < 0 && _speechChunks > 0 &&
@@ -398,8 +411,13 @@ class TasmeeController {
 
   void _apply(AlignmentResult result, {required bool finalChunk}) {
     if (result.cursorWord > cursor.value) {
-      cursor.value = result.cursorWord;
-      done.value = result.cursorWord;
+      // قفزة كبيرة من غير وحدات مطابقة كفاية = صوت مش من الآية، مش تقدم.
+      final advance = result.cursorWord - cursor.value;
+      final perWord = result.matchedUnits / (result.cursorWord + 1);
+      if (advance <= 2 || perWord >= 1.0) {
+        cursor.value = result.cursorWord;
+        done.value = result.cursorWord;
+      }
     }
 
     final open = errorPos.value;
@@ -475,8 +493,17 @@ class TasmeeController {
 
   bool _checkCompletion() {
     if (_recited.isEmpty) return false;
+    final judge = _judge;
     final last = _recited.length - 1;
-    if (cursor.value >= last && errorPos.value == null) {
+    if (judge == null) return false;
+    // لازم يكون اتطابق معظم وحدات الصفحة فعلاً، مش المؤشر بس وصل لآخرها.
+    final enough = isPassageComplete(
+      cursorWord: cursor.value,
+      lastWord: last,
+      matchedUnits: _lastResult?.matchedUnits ?? 0,
+      totalUnits: judge.passage.units.length,
+    );
+    if (enough && errorPos.value == null) {
       stop();
       message.value = 'ما شاء الله، أتممت تسميع الصفحة بنجاح 🎉';
       return true;
