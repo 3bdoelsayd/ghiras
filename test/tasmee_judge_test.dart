@@ -159,7 +159,7 @@ void main() {
     expect(again.flagged.where((w) => w.word > 3), isEmpty);
   });
 
-  test('الصفحة مش بتفضى: الكلمات اللي لسه مااتقريتش بتفضل ظاهرة', () {
+  test('الكلمات اللي لسه مااتقريتش بتفضل مخفية', () {
     ft.TestWidgetsFlutterBinding.ensureInitialized();
     final controller = TasmeeController(1);
     controller.loading.value = false;
@@ -168,7 +168,7 @@ void main() {
     controller.cursor.value = 5;
     final upcoming = controller.styleFor(1, 2, 3, false);
     expect(upcoming, isNotNull);
-    expect(upcoming!.color!.a, greaterThan(0.1));
+    expect(upcoming!.color!.a, 0);
     final current = controller.styleFor(1, 2, 2, false);
     expect(current!.decoration, TextDecoration.underline);
   });

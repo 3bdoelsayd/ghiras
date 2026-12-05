@@ -57,9 +57,19 @@ class QuranLabService {
   Future<TajweedSession> listen({
     required TajweedModel model,
     int endOnSilenceMs = 2000,
+    bool cpuOnly = true,
   }) {
     return model.listen(
-      options: TajweedSessionOptions(endOnSilenceMs: endOnSilenceMs),
+      options: TajweedSessionOptions(
+        endOnSilenceMs: endOnSilenceMs,
+        // The CPU engine runs the same bits on every device. The accelerator
+        // build (an NPU on some Android phones) is what can abort the process
+        // on a device whose promotion is wrong, so the page stays on the CPU
+        // engine until the accelerator is proven on that phone.
+        backend: cpuOnly
+            ? TajweedSessionBackend.cpu
+            : TajweedSessionBackend.auto,
+      ),
     );
   }
 

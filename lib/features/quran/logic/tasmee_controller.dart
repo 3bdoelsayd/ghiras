@@ -78,6 +78,8 @@ class TasmeeController {
   /// الجلسة الحالية خلصت بسبب خطأ، فلازم نبدأ واحدة جديدة من موضع الخطأ.
   bool _takeOver = false;
 
+  int _speechChunks = 0;
+
   int _retryCount = 0;
   static const _maxRetries = 2;
 
@@ -218,8 +220,11 @@ class TasmeeController {
       return TextStyle(color: normal);
     }
 
-    // Not yet reached: visible but quiet, so the page never looks empty.
-    return TextStyle(color: normal.withValues(alpha: 0.35));
+    // Not yet reached: hidden, so the page never shows what he has not recited.
+    return const TextStyle(
+      color: Colors.transparent,
+      decoration: TextDecoration.none,
+    );
   }
 
   String get correctWordForError {
@@ -293,6 +298,7 @@ class TasmeeController {
         if (model == null) break;
         _base = cursor.value;
         _takeOver = false;
+        _speechChunks = 0;
         _judge?.reset();
 
         TajweedSession session;
@@ -359,6 +365,20 @@ class TasmeeController {
     final decoded = chunk.decoded;
     final result = judge.judge(decoded, finalChunk: decoded.isFinal);
     _apply(result, finalChunk: decoded.isFinal);
+
+    // تشخيص: بيبان في logcat بوسم tasmee، وبيقول إذا كان المحرك سامع صوت
+    // أصلاً، وإذا كان سامع حاجة مش مطابقة للآية.
+    final heard = decoded.tokens.where((t) => t.id != 0 && t.id != 1).length;
+    if (chunk.speech) _speechChunks++;
+    debugPrint('[tasmee] chunk=${chunk.index} speech=${chunk.speech} '
+        'heard=$heard cursor=${result.cursorWord} '
+        'matched=${result.matchedUnits}/${judge.passage.units.length}');
+    if (_speechChunks == 0 && chunk.index >= 6 && listening.value) {
+      message.value = 'المايك مش واصل للمحرك — اتأكد من إذن المايك ومن إن الصوت عالي';
+    } else if (result.cursorWord < 0 && _speechChunks > 0 &&
+        chunk.index >= 8 && listening.value) {
+      message.value = 'سمعت صوت بس مش عارف يطابقه — قرب من المايك واقرأ بصوت أوضح';
+    }
   }
 
   void _apply(AlignmentResult result, {required bool finalChunk}) {
