@@ -1,0 +1,146 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ghiras/features/quran/tasmee/tasmee_align.dart';
+import 'package:ghiras/features/quran/tasmee/tasmee_judge.dart';
+
+/// Reads an ayah's units straight from the shipped table, so the test judges
+/// the same data the app judges.
+List<int> unitsOf(int surah, int ayah) {
+  final file = File('assets/tasmee/units/$surah.json');
+  final table = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+  return List<int>.from(table['$ayah'] as List);
+}
+
+List<List<int>> wordsOf(List<int> ids) {
+  final words = <List<int>>[];
+  var current = <int>[];
+  for (final id in ids) {
+    if (id == 1) {
+      if (current.isNotEmpty) words.add(current);
+      current = <int>[];
+      continue;
+    }
+    current.add(id);
+  }
+  if (current.isNotEmpty) words.add(current);
+  return words;
+}
+
+List<HeardUnit> hear(List<List<int>> words) => [
+      for (final word in words)
+        for (final id in word) HeardUnit(id, 1.0),
+    ];
+
+void main() {
+  // البسملة والفاتحة: أول صفحة في المصحف.
+  final fatiha = [
+    unitsOf(1, 1),
+    unitsOf(1, 2),
+    unitsOf(1, 3),
+    unitsOf(1, 4),
+    unitsOf(1, 5),
+    unitsOf(1, 6),
+    unitsOf(1, 7),
+  ];
+  final fatihaWords = [for (final ayah in fatiha) ...wordsOf(ayah)];
+
+  TasmeeJudge judgeFor(List<List<int>> ayat) => TasmeeJudge.fromAyahs(ayat);
+
+  test('القراءة الصحيحة ما بتعلّمش على أي كلمة', () {
+    final judge = judgeFor(fatiha);
+    final result = judge.judgeUnits(hear(fatihaWords));
+    expect(result.flagged, isEmpty);
+    expect(result.cursorWord, fatihaWords.length - 1);
+    expect(result.matchedUnits, judge.passage.units.length);
+  });
+
+  test('الكلمة اللي اتخطّت بتتعلّم', () {
+    final judge = judgeFor(fatiha);
+    final heard = hear(fatihaWords)..removeWhere((_) => false);
+    final skipped = fatihaWords[3];
+    final heardWithout = <HeardUnit>[
+      for (final word in fatihaWords)
+        if (!identical(word, skipped))
+          for (final id in word) HeardUnit(id, 1.0),
+    ];
+    expect(heard.length, greaterThan(heardWithout.length));
+    final result = judge.judgeUnits(heardWithout);
+    final word = result.words[3];
+    expect(word.verdict, WordVerdict.notRecited);
+    expect(result.flagged.map((w) => w.word), contains(3));
+  });
+
+  test('الكلمة اللي اتقرأت غلط بتتعلّم', () {
+    final judge = judgeFor(fatiha);
+    // صوت مختلف خالص مكان الكلمة التالتة.
+    const wrong = <int>[37, 37, 37];
+    final heard = <HeardUnit>[];
+    for (var i = 0; i < fatihaWords.length; i++) {
+      final word = i == 2 ? wrong : fatihaWords[i];
+      for (final id in word) heard.add(HeardUnit(id, 1.0));
+    }
+    final result = judge.judgeUnits(heard);
+    expect(result.words[2].flagged, isTrue);
+    expect(result.words.where((w) => w.flagged).length, 1);
+  });
+
+  test('كلمة قريبة من الصح (الرحمن/الرحيم) ما بتتعلّمش في المستوى ده', () {
+    // حد معروف للمستوى الأول: الفرق في حرفين جوّه كلمة طويلة مش كفاية
+    // علشان نعلّم عليها. اللي بيمسك الفرق ده محتاج رؤوس التجويد (المستوى التاني).
+    final judge = judgeFor(fatiha);
+    final heard = <HeardUnit>[];
+    for (var i = 0; i < fatihaWords.length; i++) {
+      final word = i == 2 ? fatihaWords[5] : fatihaWords[i];
+      for (final id in word) heard.add(HeardUnit(id, 1.0));
+    }
+    final result = judge.judgeUnits(heard);
+    expect(result.words[2].verdict, WordVerdict.ok);
+  });
+
+  test('البداية من نص الصفحة مش بتعلّم على اللي قبلها', () {
+    final judge = judgeFor(fatiha);
+    final heard = hear(fatihaWords.skip(4).toList());
+    final result = judge.judgeUnits(heard);
+    expect(result.flagged.where((w) => w.word < 4), isEmpty);
+    expect(result.cursorWord, fatihaWords.length - 1);
+  });
+
+  test('الكلمة اللي لسه بتتقال ما بتتعلّمش', () {
+    final judge = judgeFor(fatiha);
+    final heard = hear(fatihaWords.take(fatihaWords.length - 1).toList())
+      ..add(HeardUnit(fatihaWords.last.first, 1.0));
+    final result = judge.judgeUnits(heard);
+    expect(result.words.last.flagged, isFalse);
+  });
+
+  test('مدة المد مش بتعلّم على الكلمة', () {
+    // الوحدة الطويلة واحدة في المحرك، فالمد الزيادة مش بيغيّر التطابق.
+    final judge = judgeFor(fatiha);
+    final result = judge.judgeUnits(hear(fatihaWords));
+    expect(result.words.every((w) => w.verdict == WordVerdict.ok), isTrue);
+  });
+
+  test('جدول الوحدات سليم لكل آية', () {
+    final dir = Directory('assets/tasmee/units');
+    expect(dir.existsSync(), isTrue);
+    final files = dir.listSync().whereType<File>().toList();
+    expect(files.length, 114);
+    for (final file in files) {
+      final table = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      for (final entry in table.entries) {
+        final ids = List<int>.from(entry.value as List);
+        expect(ids, isNotEmpty, reason: '${file.path} ${entry.key}');
+        expect(ids.first, isNot(1), reason: '${file.path} ${entry.key}');
+        expect(ids.last, isNot(1), reason: '${file.path} ${entry.key}');
+        for (final id in ids) {
+          expect(id, inInclusiveRange(0, 37),
+              reason: '${file.path} ${entry.key}');
+        }
+        expect(entry.key, isNotEmpty);
+        expect(wordsOf(ids), isNotEmpty);
+      }
+    }
+  });
+}

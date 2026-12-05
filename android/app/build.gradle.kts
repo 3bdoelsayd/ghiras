@@ -38,7 +38,7 @@ android {
 
     defaultConfig {
         applicationId = "com.ghiras.app"
-        minSdk = flutter.minSdkVersion // دعم الهواتف القديمة (Android 5.0+)
+        minSdk = 26 // Quran Lab (التسميع) بيحتاج Android 8.0 أو أحدث
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName

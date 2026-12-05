@@ -58,6 +58,7 @@ dependencies:
   flutter_compass_v2: ^1.0.0
   permission_handler: ^11.0.0
   speech_to_text: ^7.0.0
+  quranlab_tajweedformer: ^4.1.0
   flutter_colorpicker: ^1.1.0
   flutter_html: ^3.0.0-beta.2
   shared_preferences: ^2.3.2
@@ -91,6 +92,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/tasmee/units/
     - assets/images/
     - assets/json/
     - assets/audio/

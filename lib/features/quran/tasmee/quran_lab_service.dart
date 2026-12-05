@@ -1,0 +1,97 @@
+import 'package:flutter/foundation.dart';
+import 'package:quranlab_tajweedformer/quranlab_tajweedformer.dart';
+
+/// The one place that talks to Quran Lab's TajweedFormer SDK.
+///
+/// The key comes from the build:
+/// `flutter run --dart-define=QURANLAB_KEY=qlk_v1_...`, or from
+/// `QuranLabService.keyOverride` (a settings field, a test). It is an apps key
+/// made for `com.ghiras.app`, so it only works inside this app.
+///
+/// With no key the page still opens and reads; it just does not listen.
+class QuranLabService {
+  QuranLabService({String? key})
+      : _key = key ??
+            keyOverride ??
+            const String.fromEnvironment('QURANLAB_KEY');
+
+  /// Set before the first take, for a key the app stores itself.
+  static String? keyOverride;
+
+  final String _key;
+
+  TajweedClient? _client;
+  TajweedModel? _model;
+  Future<TajweedModel>? _loading;
+
+  bool get hasKey => _key.isNotEmpty;
+  TajweedModel? get model => _model;
+
+  /// Opens the model once. The first call downloads about 56 MB; after that it
+  /// comes from the device and works offline.
+  Future<TajweedModel> load({void Function(int done, int total)? onProgress}) {
+    if (!hasKey) {
+      throw const TajweedError(
+        TajweedErrorCode.invalidKey,
+        'No QURANLAB_KEY was passed at build time.',
+      );
+    }
+    final existing = _model;
+    if (existing != null) return Future.value(existing);
+    return _loading ??= _load(onProgress).whenComplete(() => _loading = null);
+  }
+
+  Future<TajweedModel> _load(void Function(int done, int total)? onProgress) async {
+    final client = _client ??= await TajweedClient.create(_key);
+    final model = await client.model(onProgress: onProgress);
+    _model = model;
+    return model;
+  }
+
+  /// One take from the SDK's own microphone. The SDK asks for the permission
+  /// itself; a refusal comes back as `microphone_denied`.
+  Future<TajweedSession> listen({
+    required TajweedModel model,
+    int endOnSilenceMs = 2000,
+  }) {
+    return model.listen(
+      options: TajweedSessionOptions(endOnSilenceMs: endOnSilenceMs),
+    );
+  }
+
+  Future<void> close() async {
+    await _model?.close();
+    await _client?.close();
+    _model = null;
+    _client = null;
+  }
+}
+
+/// One sentence for a failure code. Compare codes, never messages.
+String tasmeeMessageFor(String code) {
+  switch (code) {
+    case TajweedErrorCode.needsConnection:
+      return 'محتاج نت أول مرة علشان نحمّل محرك التسميع';
+    case TajweedErrorCode.microphoneDenied:
+    case TajweedErrorCode.microphoneUnavailable:
+      return 'لازم تسمح باستخدام المايك';
+    case TajweedErrorCode.invalidKey:
+    case TajweedErrorCode.serverRejected:
+      return 'التسميع متوقف دلوقتي';
+    case TajweedErrorCode.referenceMissing:
+      return 'بيانات الآيات مش موجودة';
+    case TajweedErrorCode.runtimeUnsupported:
+      return 'التسميع مش شغال على الجهاز ده';
+    default:
+      return 'حصلت مشكلة، جرب تاني';
+  }
+}
+
+/// Loads the model and reports progress, so a page can await one call.
+@immutable
+class TasmeeLoadState {
+  const TasmeeLoadState({this.progress, this.error});
+
+  final double? progress;
+  final String? error;
+}

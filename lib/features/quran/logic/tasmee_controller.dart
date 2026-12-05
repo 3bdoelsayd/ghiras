@@ -1,11 +1,17 @@
 import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:quranlab_tajweedformer/quranlab_tajweedformer.dart';
+
 import '../data/quran_database_service.dart';
 import '../data/quran_text.dart';
-import 'tasmee_matcher_v2.dart';
+import '../tasmee/quran_lab_service.dart';
+import '../tasmee/tasmee_align.dart';
+import '../tasmee/tasmee_judge.dart';
+import '../tasmee/tasmee_units_source.dart';
+import 'tasmee_matcher_v2.dart' show normalizeArabic;
 
 /// كلمة في صفحة التسميع، مربوطة بكلمة الرسم العثماني اللي بتتقارن بيها.
 class TasmeeWord {
@@ -16,41 +22,56 @@ class TasmeeWord {
   final String norm; // الكلمة المطبّعة
   final String text; // النص الأصلي للكلمة بالعثماني
   int matchIndex = -1; // ترتيبها في قائمة المقارنة
-  TasmeeWord(this.surah, this.ayah, this.wordIndex, this.isEnd, this.norm, {this.text = ''});
+  TasmeeWord(this.surah, this.ayah, this.wordIndex, this.isEnd, this.norm,
+      {this.text = ''});
 }
 
+/// تسميع الصفحة بمحرك Quran Lab (TajweedFormer V4).
+///
+/// المحرك بيسمع الصوت على الجهاز، ويرجّع وحدات صوتية (مش كلام)، فمفيش مقارنة
+/// نصّية بين المسموع والمكتوب — وده اللي كان بيعلّم غلط على قراءة صحيحة.
+/// الحكم هنا على تطابق الوحدات: الكلمة تتعلّم بس لو اتحرّفت أو مااتسمعتش.
 class TasmeeController {
-  final int pageNumber;
   TasmeeController(this.pageNumber);
 
-  final stt.SpeechToText _speech = stt.SpeechToText();
+  final int pageNumber;
 
-  /// All words on the page in order, including ayah-end markers.
+  /// كل كلمات الصفحة بالترتيب، مع علامات نهاية الآيات.
   final List<TasmeeWord> words = [];
-  final Map<int, int> _lastMatchOfAyah = {};
-  final List<String> _expected = [];
 
-  /// Smart matcher engine with backtracking support.
-  SmartTasmeeMatcher? _matcher;
+  /// كلمات الصفحة اللي عليها نص، بترتيب المقطع اللي بيتسمّع.
+  final List<TasmeeWord> _recited = [];
 
-  /// Live cursor: current word index user is at.
+  TasmeeJudge? _judge;
+
+  /// المؤشر الحالي: الكلمة اللي القارئ واقف عليها.
   final cursor = 0.obs;
 
-  /// Words successfully recited (for display).
+  /// الكلمات اللي اتقرأت.
   final done = 0.obs;
 
-  /// Error state.
+  /// موضع الخطأ.
   final errorPos = RxnInt();
   final heard = ''.obs;
-  final errorType = RxnString(); // 'wrong_word', 'madd_long', etc.
+  final errorType = RxnString(); // 'not_recited', 'wrong_word'
   final errorHint = ''.obs;
 
   final listening = false.obs;
   final loading = true.obs;
   final message = ''.obs;
 
+  final QuranLabService _service = QuranLabService();
+  TajweedModel? _model;
+  TajweedSession? _session;
+
   bool _active = false;
-  String? _localeId;
+
+  /// آخر كلمة مسموحة للتعليم في الجلسة الحالية: اللي بدأت منها.
+  int _base = 0;
+
+  /// الجلسة الحالية خلصت بسبب خطأ، فلازم نبدأ واحدة جديدة من موضع الخطأ.
+  bool _takeOver = false;
+
   int _retryCount = 0;
   static const _maxRetries = 2;
 
@@ -67,16 +88,16 @@ class TasmeeController {
   }
 
   Future<void> load() async {
+    loading.value = true;
     final lines = await QuranDatabaseService.getPageLines(pageNumber);
     final uthmani = _uthmaniByAyah();
     words.clear();
-    _expected.clear();
-    _lastMatchOfAyah.clear();
+    _recited.clear();
+    _judge = null;
 
-    // Build ayah boundaries for matcher
-    final ayahBounds = <String, (int, int)>{};
-    var currentAyahKey = '';
-    var ayahStart = 0;
+    // الآيات اللي على الصفحة بالترتيب، وكلمات كل آية اللي ظاهرة عليها.
+    final ayahOrder = <String>[];
+    final shownWords = <String, List<int>>{};
 
     for (final line in lines) {
       for (final w in line.words) {
@@ -85,37 +106,62 @@ class TasmeeController {
         final originalText = isEnd
             ? ''
             : (w.wordIndex <= list.length ? list[w.wordIndex - 1] : w.text);
-        final norm = isEnd ? '' : normalizeArabic(originalText);
-        final tw = TasmeeWord(w.surah, w.ayah, w.wordIndex, isEnd, norm,
+        final tw = TasmeeWord(w.surah, w.ayah, w.wordIndex, isEnd,
+            isEnd ? '' : normalizeArabic(originalText),
             text: originalText);
-
-        if (!isEnd && norm.isNotEmpty) {
-          final ayahKey = '${w.surah}:${w.ayah}';
-          if (currentAyahKey != ayahKey) {
-            // Finalize previous ayah bound
-            if (currentAyahKey.isNotEmpty) {
-              ayahBounds[currentAyahKey] = (ayahStart, _expected.length - 1);
-            }
-            currentAyahKey = ayahKey;
-            ayahStart = _expected.length;
+        if (!isEnd && tw.norm.isNotEmpty) {
+          tw.matchIndex = _recited.length;
+          _recited.add(tw);
+          final key = '${w.surah}:${w.ayah}';
+          if (!shownWords.containsKey(key)) {
+            ayahOrder.add(key);
+            shownWords[key] = <int>[];
           }
-
-          tw.matchIndex = _expected.length;
-          _expected.add(norm);
-          _lastMatchOfAyah[w.surah * 1000 + w.ayah] = tw.matchIndex;
+          shownWords[key]!.add(w.wordIndex);
         }
         words.add(tw);
       }
     }
 
-    // Finalize last ayah bound
-    if (currentAyahKey.isNotEmpty && _expected.isNotEmpty) {
-      ayahBounds[currentAyahKey] = (ayahStart, _expected.length - 1);
+    // مقطع التسميع: وحدات الآيات اللي على الصفحة، بالكلمات الظاهرة بس.
+    final ayat = <List<int>>[];
+    for (final key in ayahOrder) {
+      final parts = key.split(':');
+      final surah = int.parse(parts[0]);
+      final ayah = int.parse(parts[1]);
+      final ayahWords = await TasmeeUnitsSource.ayahWords(surah, ayah);
+      if (ayahWords == null) {
+        message.value = 'بيانات الآية $key مش موجودة';
+        loading.value = false;
+        return;
+      }
+      final shown = shownWords[key]!;
+      final from = shown.reduce(math.min);
+      final to = shown.reduce(math.max);
+      if (from < 1 || to > ayahWords.length) {
+        message.value = 'تعذّر تجهيز الآية $key';
+        loading.value = false;
+        return;
+      }
+      ayat.add(TasmeeUnitsSource.joinWords(
+        [for (var i = from; i <= to; i++) ayahWords[i - 1]],
+      ));
     }
 
-    // Initialize matcher
-    _matcher = SmartTasmeeMatcher(_expected, ayahBounds);
+    if (ayat.isEmpty) {
+      message.value = 'الصفحة دي مفيهاش آيات';
+      loading.value = false;
+      return;
+    }
 
+    final judge = TasmeeJudge.fromAyahs(ayat);
+    if (judge.passage.wordCount != _recited.length) {
+      message.value = 'تعذّر تجهيز الصفحة (كلمات الآية مختلفة)';
+      loading.value = false;
+      return;
+    }
+
+    _judge = judge;
     loading.value = false;
   }
 
@@ -126,7 +172,6 @@ class TasmeeController {
   TextStyle? styleFor(int surah, int ayah, int wordIndex, bool isDark) {
     if (loading.value) return null;
 
-    // Find the word
     TasmeeWord? w;
     for (final x in words) {
       if (x.surah == surah && x.ayah == ayah && x.wordIndex == wordIndex) {
@@ -176,259 +221,185 @@ class TasmeeController {
 
   String get correctWordForError {
     if (errorPos.value == null) return '';
-    final w = words.firstWhereOrNull((x) => x.matchIndex == errorPos.value);
-    return w?.text ?? '';
+    for (final w in _recited) {
+      if (w.matchIndex == errorPos.value) return w.text;
+    }
+    return '';
   }
 
   /// الكلمة الصحيحة المتوقعة عند الخطأ
   String get expectedWordAtError {
-    if (errorPos.value == null || errorPos.value! >= _expected.length) return '';
-    return _expected[errorPos.value!];
+    final pos = errorPos.value;
+    if (pos == null || pos < 0 || pos >= _recited.length) return '';
+    return _recited[pos].norm;
   }
 
-  // ─── التعرف الصوتي ────────────────────────────────────────────────────────
+  // ─── الاستماع ─────────────────────────────────────────────────────────────
 
   Future<void> start() async {
-    if (loading.value) return;
-    message.value = '';
-    errorPos.value = null;
+    if (loading.value || _active) return;
+    if (_judge == null) {
+      message.value = 'الصفحة لسه بتتجهّز، استنى لحظة';
+      return;
+    }
+    if (!_service.hasKey) {
+      message.value = 'التسميع مش مفعّل في النسخة دي';
+      return;
+    }
+
+    _clearError();
+    _retryCount = 0;
     heard.value = '';
-    errorHint.value = '';
+    message.value = '';
 
-    try {
-      final status = await Permission.microphone.request();
-      if (status.isPermanentlyDenied) {
-        message.value = 'تم رفض إذن المايك. يرجى تفعيله من إعدادات التطبيق.';
-        openAppSettings();
-        return;
-      }
-      if (!status.isGranted) {
-        message.value = 'يرجى إعطاء صلاحية الميكروفون لبدء التسميع.';
-        listening.value = false;
-        return;
-      }
-
-      final ok = await _speech.initialize(
-        onStatus: _onStatus,
-        onError: (e) {
-          if (e.errorMsg == 'error_no_match' || e.errorMsg == 'error_speech_timeout') return;
-          message.value = 'تنبيه التعرف الصوتي: ${e.errorMsg}';
-        },
-      );
-      if (!ok) {
-        message.value = 'خدمة التعرف على الصوت غير مفعّلة في الجهاز حالياً.';
-        listening.value = false;
-        return;
-      }
-
-      final locales = await _speech.locales();
-      for (final l in locales) {
-        final id = l.localeId.toLowerCase();
-        if (id == 'ar_sa' || id == 'ar-sa') {
-          _localeId = l.localeId;
-          break;
-        }
-      }
-      _localeId ??= locales
-          .map((l) => l.localeId)
-          .firstWhere((id) => id.toLowerCase().startsWith('ar'), orElse: () => 'ar_SA');
-
-      _active = true;
-      listening.value = true;
-      message.value = 'جاري الاستماع... اقرأ الآن';
-      await _listen();
-    } catch (e) {
-      message.value = 'حدث خطأ أثناء تشغيل الميكروفون: $e';
-      listening.value = false;
-    }
-  }
-
-  // ─── جلسة الاستماع ────────────────────────────────────────────────────────
-  //
-  // speech_to_text بيرجّع النص الكامل للجلسة الحالية في كل نتيجة (مش الكلمات
-  // الجديدة بس). عشان كده بنحفظ مكان المؤشر لما الجلسة بدأت (_base) ونطابق
-  // النص كله من عنده كل مرة. لما الجلسة تخلص أو نعيد تشغيلها، النص بيبدأ من
-  // الأول و_base بياخد قيمة المؤشر الحالية.
-
-  int _base = 0;
-  int? _lockedStart;
-  bool _ignoreResults = false;
-  bool _restarting = false;
-
-  Future<void> _listen() async {
-    _base = cursor.value;
-    _lockedStart = null;
-    _ignoreResults = false;
-    await _speech.listen(
-      onResult: _onResult,
-      localeId: _localeId,
-      listenFor: const Duration(minutes: 10),
-      pauseFor: const Duration(seconds: 12),
-      listenOptions: stt.SpeechListenOptions(
-        partialResults: true,
-        listenMode: stt.ListenMode.dictation,
-        cancelOnError: false,
-      ),
-    );
-  }
-
-  /// يقفل الجلسة الحالية ويبدأ واحدة جديدة من مكان المؤشر الحالي،
-  /// عشان النص القديم مايتطابقش تاني.
-  Future<void> _restartSession() async {
-    if (_restarting) return;
-    _restarting = true;
-    _ignoreResults = true;
-    await _speech.stop();
-    await Future.delayed(const Duration(milliseconds: 300));
-    _restarting = false;
-    if (_active && !_speech.isListening) await _listen();
-  }
-
-  void _onStatus(String status) {
-    if (_active && !_restarting && (status == 'done' || status == 'notListening')) {
-      _ignoreResults = true;
-      Future.delayed(const Duration(milliseconds: 250), () {
-        if (_active && !_restarting && !_speech.isListening) _listen();
-      });
-    }
-  }
-
-  void _onResult(dynamic result) {
-    if (_matcher == null || _ignoreResults || !_active) return;
-
-    final text = (result.recognizedWords as String?) ?? '';
-    final isFinal = result.finalResult as bool;
-
-    final spoken =
-        normalizeArabic(text).split(' ').where((w) => w.isNotEmpty).toList();
-    if (spoken.isEmpty) return;
-
-    if (errorPos.value != null) {
-      _handleErrorRetry(spoken, isFinal);
-      return;
-    }
-
-    final r = _matcher!.align(
-      base: _base,
-      spoken: spoken,
-      isFinal: isFinal,
-      lockedStart: _lockedStart,
-    );
-
-    // أول ما الجلسة تطابق كلمة، نثبّت نقطة البداية عشان ماتتغيرش مع كل نتيجة جزئية.
-    if (r.cursor > r.start) {
-      if (_lockedStart == null && r.start < _base) {
-        message.value = 'تم الرجوع للمراجعة';
-        Future.delayed(const Duration(milliseconds: 1200), () {
-          if (message.value == 'تم الرجوع للمراجعة') message.value = '';
+    if (_model == null) {
+      loading.value = true;
+      message.value = 'بنجهّز محرك التسميع أول مرة (تحميل مرة واحدة)...';
+      try {
+        _model = await _service.load(onProgress: (done, total) {
+          if (total > 0) {
+            message.value =
+                'بنجهّز محرك التسميع ${(done * 100 / total).round()}%';
+          }
         });
+      } on TajweedError catch (e) {
+        loading.value = false;
+        message.value = tasmeeMessageFor(e.code);
+        return;
       }
-      _lockedStart = r.start;
+      loading.value = false;
     }
 
-    // المؤشر بيتحرك لقدام بس، إلا لو المستخدم رجع يراجع فعلاً.
-    if (r.cursor != cursor.value && (r.cursor > cursor.value || _lockedStart != null)) {
-      cursor.value = r.cursor;
-      done.value = r.cursor;
+    _active = true;
+    listening.value = true;
+    message.value = 'جاري الاستماع... اقرأ الآن';
+    unawaited(_runTakes());
+  }
+
+  /// جلسة ورا جلسة: المحرك بيقفل الجلسة لو سكت القارئ أو حصل خطأ، فبنفتح
+  /// واحدة جديدة من مكان المؤشر، والكلام اللي اتقال قبل كده مش بيتحسب تاني.
+  Future<void> _runTakes() async {
+    while (_active) {
+      final model = _model;
+      if (model == null) break;
+      _base = cursor.value;
+      _takeOver = false;
+      TajweedSession session;
+      try {
+        session = await _service.listen(model: model);
+      } on TajweedError catch (e) {
+        message.value = tasmeeMessageFor(e.code);
+        break;
+      }
+      _session = session;
+      try {
+        await for (final chunk in session.chunks) {
+          if (!_active) break;
+          _onChunk(chunk);
+          if (_takeOver) break;
+        }
+      } catch (_) {
+        // جلسة اتقفلت أو اتلغت: اللي بعدها بيبدأ واحدة جديدة.
+      }
+      try {
+        await session.cancel();
+      } catch (_) {}
+      _session = null;
+      if (!_active) break;
+      await Future.delayed(const Duration(milliseconds: 250));
+    }
+    listening.value = false;
+  }
+
+  void _onChunk(TajweedChunk chunk) {
+    final judge = _judge;
+    if (judge == null) return;
+    final decoded = chunk.decoded;
+    final result = judge.judge(decoded, finalChunk: decoded.isFinal);
+    _apply(result, finalChunk: decoded.isFinal);
+  }
+
+  void _apply(AlignmentResult result, {required bool finalChunk}) {
+    if (result.cursorWord > cursor.value) {
+      cursor.value = result.cursorWord;
+      done.value = result.cursorWord;
     }
 
-    if (r.hasError) {
-      _onMistake(r.errorIndex!, r.errorHeard ?? '', r.errorDiagnosis);
+    final open = errorPos.value;
+    if (open != null) {
+      _judgeOpenError(result, open, finalChunk: finalChunk);
       return;
     }
 
-    if (isFinal) {
-      // الجلسة دي خلصت، الجلسة الجاية تبدأ من المؤشر.
-      _ignoreResults = true;
+    // الكلمة اللي المسار عدّاها من غير ما تتسمع صح. آخر كلمة شغّالة ماتتحسبش
+    // غير لما الجلسة تخلص، عشان مايتعلّمش على كلمة لسه بتتقال.
+    final limit = finalChunk ? result.cursorWord : result.cursorWord - 1;
+    for (final w in result.words) {
+      if (w.word > limit) break;
+      if (w.word < _base) continue;
+      if (!w.flagged) continue;
+      _onMistake(w);
+      return;
     }
 
     _checkCompletion();
   }
 
-  void _handleErrorRetry(List<String> spoken, bool isFinal) {
-    final pos = errorPos.value!;
-    if (pos >= _expected.length) return;
-
-    // الجلسة اتعادت من مكان الخطأ، فالنص كله لازم يبدأ بالكلمة الصحيحة.
-    final r = _matcher!.align(
-      base: pos,
-      spoken: spoken,
-      isFinal: isFinal,
-      lockedStart: pos,
-    );
-
-    if (r.cursor > pos) {
-      _retryCount = 0;
+  /// الخطأ اللي مفتوح: بيتشال أول ما الكلمة تتقرأ صح، وبيتعدّ محاولة جديدة
+  /// لو اتقرأت غلط تاني في جلسة جديدة.
+  void _judgeOpenError(AlignmentResult result, int pos,
+      {required bool finalChunk}) {
+    if (pos >= result.words.length) return;
+    if (result.cursorWord < pos) return; // لسه مسمعناش الكلمة
+    final judged = result.words[pos];
+    if (!judged.flagged) {
       _clearError();
+      _retryCount = 0;
       message.value = 'صحيح! كمّل ✅';
-      Future.delayed(const Duration(milliseconds: 1200), () {
-        if (message.value == 'صحيح! كمّل ✅') message.value = '';
-      });
-      _base = pos;
-      _lockedStart = pos;
-      cursor.value = r.cursor;
-      done.value = r.cursor;
-
-      if (r.hasError) {
-        _onMistake(r.errorIndex!, r.errorHeard ?? '', r.errorDiagnosis);
-        return;
-      }
-      if (isFinal) _ignoreResults = true;
-      _checkCompletion();
       return;
     }
-
-    // لسه مانطقش الكلمة صح. نستنى النتيجة النهائية قبل ما نحسبها محاولة.
-    if (!isFinal) return;
-
-    final expectedWord = correctWordForError;
+    if (result.cursorWord <= pos && !finalChunk) return;
+    // لسه غلط
     _retryCount++;
     if (_retryCount >= _maxRetries) {
-      _retryCount = 0;
-      _clearError();
-      cursor.value = pos + 1;
-      done.value = pos + 1;
-      message.value = 'الكلمة الصحيحة: "$expectedWord"\nتم التخطي، كمّل من الكلمة اللي بعدها';
-      if (!_checkCompletion()) _restartSession();
-    } else {
-      heard.value = spoken.first;
-      message.value =
-          'غير صحيح. محاولة ${_retryCount + 1}/$_maxRetries\nالكلمة الصحيحة: "$expectedWord"';
-      _restartSession();
+      _skipWord(pos);
+      return;
     }
+    message.value = 'لسه مش مظبوطة.\n'
+        'الكلمة الصحيحة: "$correctWordForError"\n\n'
+        'أعد قراءة الكلمة من مكان الخطأ:';
+    _takeOver = true;
   }
 
-  void _onMistake(int pos, String heardWord, PronunciationDiagnosis? diagnosis) {
+  void _onMistake(AlignedWord w) {
+    final pos = w.word;
+    _retryCount = 0;
     errorPos.value = pos;
     cursor.value = pos;
     done.value = pos;
-    heard.value = heardWord;
-    errorType.value = diagnosis?.errorType;
-    errorHint.value = diagnosis?.hint ?? '';
-    _retryCount = 0;
-
-    var errorMsg = 'خطأ! ❌\n'
-        'الكلمة الصحيحة: "$correctWordForError"\n'
-        'المسموع: "$heardWord"';
-    if (diagnosis?.hint != null && diagnosis!.hint!.isNotEmpty) {
-      errorMsg += '\n\n💡 ${diagnosis.hint}';
-    }
-    errorMsg += '\n\nأعد قراءة الكلمة من مكان الخطأ:';
-    message.value = errorMsg;
-
-    // المايك يفضل شغال، بس نبدأ جلسة جديدة عشان نسمع التصحيح لوحده.
-    _restartSession();
+    heard.value = '';
+    errorType.value =
+        w.verdict == WordVerdict.notRecited ? 'not_recited' : 'wrong_word';
+    errorHint.value = w.verdict == WordVerdict.notRecited
+        ? 'الكلمة دي ما اتسمعتش'
+        : 'راجع نطق الكلمة دي';
+    message.value = 'خطأ ❌\n'
+        'الكلمة الصحيحة: "$correctWordForError"\n\n'
+        'أعد قراءة الكلمة من مكان الخطأ:';
+    _takeOver = true;
   }
 
   void _clearError() {
     errorPos.value = null;
     errorType.value = null;
-    heard.value = '';
     errorHint.value = '';
+    heard.value = '';
   }
 
   bool _checkCompletion() {
-    if (cursor.value >= _expected.length && _expected.isNotEmpty) {
+    if (_recited.isEmpty) return false;
+    final last = _recited.length - 1;
+    if (cursor.value >= last && errorPos.value == null) {
       stop();
       message.value = 'ما شاء الله، أتممت تسميع الصفحة بنجاح 🎉';
       return true;
@@ -438,26 +409,32 @@ class TasmeeController {
 
   /// تخطي الكلمة الخاطئة والانتقال للكلمة التالية مباشرة
   void skipMistake() {
-    if (errorPos.value == null) return;
-    final next = errorPos.value! + 1;
+    final pos = errorPos.value;
+    if (pos == null) return;
+    _skipWord(pos);
+  }
+
+  void _skipWord(int pos) {
     _clearError();
-    message.value = '';
     _retryCount = 0;
+    final next = math.min(pos + 1, math.max(0, _recited.length - 1));
     cursor.value = next;
     done.value = next;
-    if (_checkCompletion()) return;
-    if (_active) {
-      _restartSession();
-    } else {
-      start();
-    }
+    _base = next;
+    _takeOver = true;
+    message.value = 'تم التخطي، كمّل من الكلمة اللي بعدها';
+    _checkCompletion();
   }
 
   void stop() {
     _active = false;
     listening.value = false;
-    _ignoreResults = true;
-    _speech.stop();
+    _takeOver = true;
+    final session = _session;
+    _session = null;
+    if (session != null) {
+      session.cancel().catchError((_) {});
+    }
   }
 
   void reset() {
@@ -465,7 +442,6 @@ class TasmeeController {
     cursor.value = 0;
     done.value = 0;
     _base = 0;
-    _lockedStart = null;
     _retryCount = 0;
     _clearError();
     message.value = '';
@@ -473,6 +449,8 @@ class TasmeeController {
 
   void dispose() {
     _active = false;
-    _speech.cancel();
+    _session?.cancel().catchError((_) {});
+    _session = null;
+    _service.close();
   }
 }

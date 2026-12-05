@@ -1,0 +1,68 @@
+import 'package:quranlab_tajweedformer/quranlab_tajweedformer.dart';
+
+import 'tasmee_align.dart';
+
+/// The words the model heard in a take so far, as the aligner wants them.
+List<HeardUnit> heardUnitsOf(TajweedDecoded decoded) {
+  return [
+    for (final token in decoded.tokens)
+      HeardUnit(token.id, token.confidence ?? 1.0),
+  ];
+}
+
+/// Holds the passage being recited and judges each chunk of a take.
+///
+/// The band keeps the per-chunk alignment small: after the first pass the next
+/// one only looks around where the reader already was, and falls back to a
+/// full alignment when the path reaches the edge of that band or the take ends.
+class TasmeeJudge {
+  TasmeeJudge({required this.passage, this.aligner = const TasmeeAligner()});
+
+  final ExpectedPassage passage;
+  final TasmeeAligner aligner;
+
+  AlignmentResult? last;
+
+  /// Builds the passage from the ayat the page shows, in order. Each ayah is
+  /// its unit ids from its start to its stop, the word bar (id 1) between
+  /// words, exactly as `assets/tasmee/units` holds them.
+  static TasmeeJudge fromAyahs(List<List<int>> ayat) {
+    return TasmeeJudge(
+      passage: ExpectedPassage.fromAyahs(ayat),
+    );
+  }
+
+  /// Judged words, indexed by word in the passage.
+  List<AlignedWord> get words => last?.words ?? const [];
+
+  AlignmentResult judge(TajweedDecoded decoded, {bool finalChunk = false}) {
+    final heard = heardUnitsOf(decoded);
+    final previous = last;
+    var result = aligner.align(
+      passage,
+      heard,
+      bandFromExpected: finalChunk ||
+              previous == null ||
+              previous.lastMatchedExpected < 0
+          ? null
+          : previous.lastMatchedExpected,
+      bandFromHeard:
+          finalChunk || previous == null || previous.lastMatchedHeard < 0
+              ? null
+              : previous.lastMatchedHeard,
+    );
+    if (result.touchedBandEdge) {
+      result = aligner.align(passage, heard);
+    }
+    last = result;
+    return result;
+  }
+
+  /// Judges a plain list of heard units, for tests and for a take the app fed
+  /// itself.
+  AlignmentResult judgeUnits(List<HeardUnit> heard) {
+    final result = aligner.align(passage, heard);
+    last = result;
+    return result;
+  }
+}
