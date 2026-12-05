@@ -80,6 +80,23 @@ class TasmeeController {
 
   int _speechChunks = 0;
 
+  /// الجلسات اللي اتقفلت خلاص، عشان ما نقفلش واحدة مرتين.
+  final Set<TajweedSession> _closedTakes = {};
+
+  /// بنسيب الجلسة تقفل بـ finish ومابنستدعيش cancel خالص.
+  ///
+  /// الـ SDK بيرمي TajweedError(cancelled) جوه coroutine بتاعته لو الجلسة
+  /// خلصت أو اتلغت قبل كده، والرمية دي مش بتمسكها الـ try/catch بتاعتنا
+  /// (بتحصل على DefaultDispatcher) فبتوقّع التطبيق كله. finish آمنة على
+  /// جلسة شغالة وعلى جلسة خلصت لوحدها.
+  Future<void> _endTake(TajweedSession? session) async {
+    if (session == null) return;
+    if (!_closedTakes.add(session)) return;
+    try {
+      await session.finish();
+    } catch (_) {}
+  }
+
   int _retryCount = 0;
   static const _maxRetries = 2;
 
@@ -339,9 +356,7 @@ class TasmeeController {
           await Future.delayed(const Duration(milliseconds: 150));
         }
         if (!ended) {
-          try {
-            await session.cancel();
-          } catch (_) {}
+          await _endTake(session);
         }
         _session = null;
 
@@ -498,7 +513,7 @@ class TasmeeController {
       Future.delayed(const Duration(milliseconds: 600), () {
         if (!_active && identical(_session, session)) {
           _session = null;
-          session.cancel().catchError((_) {});
+          _endTake(session);
         }
       });
     }
@@ -519,9 +534,7 @@ class TasmeeController {
     listening.value = false;
     final session = _session;
     _session = null;
-    if (session != null) {
-      session.cancel().catchError((_) {});
-    }
+    _endTake(session);
     // المحرك بيفضل مفتوح للعملية كلها: قفله وفتحه تاني بيوقّع الـ SDK.
   }
 }
