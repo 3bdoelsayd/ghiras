@@ -9,6 +9,10 @@ import 'package:quranlab_tajweedformer/quranlab_tajweedformer.dart';
 /// made for `com.ghiras.app`, so it only works inside this app.
 ///
 /// With no key the page still opens and reads; it just does not listen.
+///
+/// The client and the model are process-wide on purpose: the SDK expects one
+/// client per process and a model that stays open. Closing them when a page is
+/// left and opening them again on the next visit is what crashes the engine.
 class QuranLabService {
   QuranLabService({String? key})
       : _key = key ??
@@ -18,11 +22,11 @@ class QuranLabService {
   /// Set before the first take, for a key the app stores itself.
   static String? keyOverride;
 
-  final String _key;
+  static TajweedClient? _client;
+  static TajweedModel? _model;
+  static Future<TajweedModel>? _loading;
 
-  TajweedClient? _client;
-  TajweedModel? _model;
-  Future<TajweedModel>? _loading;
+  final String _key;
 
   bool get hasKey => _key.isNotEmpty;
   TajweedModel? get model => _model;
@@ -59,7 +63,9 @@ class QuranLabService {
     );
   }
 
-  Future<void> close() async {
+  /// Kept for a caller that wants to free the engine. The tasmee page never
+  /// calls it: a closed model cannot be opened again in the same process.
+  static Future<void> shutdown() async {
     await _model?.close();
     await _client?.close();
     _model = null;

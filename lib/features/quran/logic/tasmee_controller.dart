@@ -57,7 +57,13 @@ class TasmeeController {
   final errorHint = ''.obs;
 
   final listening = false.obs;
+
+  /// بيانات الصفحة لسه بتتجهّز (مش تحميل المحرك).
   final loading = true.obs;
+
+  /// محرك التسميع بيتفتح (أول مرة بتحمّل الموديل).
+  final engineLoading = false.obs;
+
   final message = ''.obs;
 
   final QuranLabService _service = QuranLabService();
@@ -212,11 +218,8 @@ class TasmeeController {
       return TextStyle(color: normal);
     }
 
-    // Not yet reached: transparent (hidden)
-    return const TextStyle(
-      color: Colors.transparent,
-      decoration: TextDecoration.none,
-    );
+    // Not yet reached: visible but quiet, so the page never looks empty.
+    return TextStyle(color: normal.withValues(alpha: 0.35));
   }
 
   String get correctWordForError {
@@ -237,7 +240,7 @@ class TasmeeController {
   // ─── الاستماع ─────────────────────────────────────────────────────────────
 
   Future<void> start() async {
-    if (loading.value || _active) return;
+    if (loading.value || engineLoading.value || _active) return;
     if (_judge == null) {
       message.value = 'الصفحة لسه بتتجهّز، استنى لحظة';
       return;
@@ -253,7 +256,7 @@ class TasmeeController {
     message.value = '';
 
     if (_model == null) {
-      loading.value = true;
+      engineLoading.value = true;
       message.value = 'بنجهّز محرك التسميع أول مرة (تحميل مرة واحدة)...';
       try {
         _model = await _service.load(onProgress: (done, total) {
@@ -263,11 +266,15 @@ class TasmeeController {
           }
         });
       } on TajweedError catch (e) {
-        loading.value = false;
+        engineLoading.value = false;
         message.value = tasmeeMessageFor(e.code);
         return;
+      } catch (_) {
+        engineLoading.value = false;
+        message.value = 'حصلت مشكلة في تشغيل محرك التسميع';
+        return;
       }
-      loading.value = false;
+      engineLoading.value = false;
     }
 
     _active = true;
@@ -277,38 +284,73 @@ class TasmeeController {
   }
 
   /// جلسة ورا جلسة: المحرك بيقفل الجلسة لو سكت القارئ أو حصل خطأ، فبنفتح
-  /// واحدة جديدة من مكان المؤشر، والكلام اللي اتقال قبل كده مش بيتحسب تاني.
+  /// واحدة جديدة من مكان المؤشر. الجلسة اللي خلصت لوحدها مش بنلغيها، ومفيش
+  /// مكان تاني بيلغي غير اللوب ده — الإلغاء من مكانين كان بيوقّع التطبيق.
   Future<void> _runTakes() async {
-    while (_active) {
-      final model = _model;
-      if (model == null) break;
-      _base = cursor.value;
-      _takeOver = false;
-      TajweedSession session;
-      try {
-        session = await _service.listen(model: model);
-      } on TajweedError catch (e) {
-        message.value = tasmeeMessageFor(e.code);
-        break;
-      }
-      _session = session;
-      try {
-        await for (final chunk in session.chunks) {
-          if (!_active) break;
-          _onChunk(chunk);
-          if (_takeOver) break;
+    try {
+      while (_active) {
+        final model = _model;
+        if (model == null) break;
+        _base = cursor.value;
+        _takeOver = false;
+        _judge?.reset();
+
+        TajweedSession session;
+        try {
+          session = await _service.listen(model: model);
+        } on TajweedError catch (e) {
+          message.value = tasmeeMessageFor(e.code);
+          break;
+        } catch (_) {
+          message.value = 'حصلت مشكلة في تشغيل المايك';
+          break;
         }
-      } catch (_) {
-        // جلسة اتقفلت أو اتلغت: اللي بعدها بيبدأ واحدة جديدة.
+        _session = session;
+
+        var ended = false;
+        String? endCode;
+        final events = session.events.listen((event) {
+          if (event is TajweedEnded) {
+            ended = true;
+            endCode = event.error?.code;
+          }
+        });
+
+        try {
+          await for (final chunk in session.chunks) {
+            if (!_active) break;
+            _onChunk(chunk);
+            if (_takeOver) break;
+          }
+        } catch (_) {
+          // جلسة اتقفلت أو اتلغت: اللي بعدها بيبدأ واحدة جديدة.
+        } finally {
+          await events.cancel();
+        }
+
+        // الجلسة اللي خلصت لوحدها بيكون المحرك سابها، فمابنلغيهاش.
+        if (!ended) {
+          await Future.delayed(const Duration(milliseconds: 150));
+        }
+        if (!ended) {
+          try {
+            await session.cancel();
+          } catch (_) {}
+        }
+        _session = null;
+
+        if (endCode != null) {
+          message.value = tasmeeMessageFor(endCode!);
+        }
+        if (!_active) break;
+        await Future.delayed(
+            Duration(milliseconds: _takeOver ? 200 : 300));
       }
-      try {
-        await session.cancel();
-      } catch (_) {}
-      _session = null;
-      if (!_active) break;
-      await Future.delayed(const Duration(milliseconds: 250));
+    } catch (_) {
+      message.value = 'حصلت مشكلة في التسميع، اضغط ابدأ تاني';
+    } finally {
+      listening.value = false;
     }
-    listening.value = false;
   }
 
   void _onChunk(TajweedChunk chunk) {
@@ -431,9 +473,14 @@ class TasmeeController {
     listening.value = false;
     _takeOver = true;
     final session = _session;
-    _session = null;
     if (session != null) {
-      session.cancel().catchError((_) {});
+      // اللوب هو اللي بيلغي. لو مالحقش، بنلغي هنا بعد لحظة.
+      Future.delayed(const Duration(milliseconds: 600), () {
+        if (!_active && identical(_session, session)) {
+          _session = null;
+          session.cancel().catchError((_) {});
+        }
+      });
     }
   }
 
@@ -449,8 +496,12 @@ class TasmeeController {
 
   void dispose() {
     _active = false;
-    _session?.cancel().catchError((_) {});
+    listening.value = false;
+    final session = _session;
     _session = null;
-    _service.close();
+    if (session != null) {
+      session.cancel().catchError((_) {});
+    }
+    // المحرك بيفضل مفتوح للعملية كلها: قفله وفتحه تاني بيوقّع الـ SDK.
   }
 }

@@ -32,6 +32,12 @@ class TasmeeJudge {
     );
   }
 
+  /// Forgets the previous take, so the next one starts from a full alignment
+  /// instead of a band around where the old take ended.
+  void reset() {
+    last = null;
+  }
+
   /// Judged words, indexed by word in the passage.
   List<AlignedWord> get words => last?.words ?? const [];
 

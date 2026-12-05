@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart' show TextDecoration;
+import 'package:flutter_test/flutter_test.dart' as ft;
+import 'package:ghiras/features/quran/logic/tasmee_controller.dart';
 import 'package:ghiras/features/quran/tasmee/tasmee_align.dart';
 import 'package:ghiras/features/quran/tasmee/tasmee_judge.dart';
 
@@ -142,5 +145,31 @@ void main() {
         expect(wordsOf(ids), isNotEmpty);
       }
     }
+  });
+
+  test('جلسة جديدة بتبدأ من مطابقة كاملة مش من شريط الجلسة اللي قبلها', () {
+    final judge = judgeFor(fatiha);
+    final full = judge.judgeUnits(hear(fatihaWords));
+    expect(full.cursorWord, fatihaWords.length - 1);
+    // جلسة تانية بتقرأ البسملة بس: من غير تصفير، الشريط بيبدأ من آخر الجلسة
+    // اللي فاتت فالمطابقة بتطلع غلط.
+    judge.reset();
+    final again = judge.judgeUnits(hear(fatihaWords.take(4).toList()));
+    expect(again.cursorWord, 3);
+    expect(again.flagged.where((w) => w.word > 3), isEmpty);
+  });
+
+  test('الصفحة مش بتفضى: الكلمات اللي لسه مااتقريتش بتفضل ظاهرة', () {
+    ft.TestWidgetsFlutterBinding.ensureInitialized();
+    final controller = TasmeeController(1);
+    controller.loading.value = false;
+    controller.words.add(TasmeeWord(1, 2, 2, false, 'x', text: 'x')..matchIndex = 5);
+    controller.words.add(TasmeeWord(1, 2, 3, false, 'y', text: 'y')..matchIndex = 6);
+    controller.cursor.value = 5;
+    final upcoming = controller.styleFor(1, 2, 3, false);
+    expect(upcoming, isNotNull);
+    expect(upcoming!.color!.a, greaterThan(0.1));
+    final current = controller.styleFor(1, 2, 2, false);
+    expect(current!.decoration, TextDecoration.underline);
   });
 }
