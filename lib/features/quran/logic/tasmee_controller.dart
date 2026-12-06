@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:quran/quran.dart' as quran;
 import 'package:quranlab_tajweedformer/quranlab_tajweedformer.dart';
 
 import '../../quran/data/reciters_data.dart';
@@ -12,6 +13,7 @@ import '../data/quran_text.dart';
 import '../tasmee/quran_lab_service.dart';
 import '../tasmee/tasmee_align.dart';
 import '../tasmee/tasmee_judge.dart';
+import '../tasmee/word_audio.dart';
 import '../tasmee/tasmee_units_source.dart';
 import 'tasmee_matcher_v2.dart' show normalizeArabic;
 
@@ -86,6 +88,9 @@ class TasmeeController {
 
   /// طلب إعادة الآية بصوت القارئ، بينفذ بعد ما الجلسة تقفل وتسيب المايك.
   int? _replayPos;
+
+  /// السورة اللي بتتسمع دلوقتي (لو فيه)، عشان الزرار يبان واقف.
+  final playingSurah = Rxn<int>();
 
   int _speechChunks = 0;
 
@@ -568,36 +573,67 @@ class TasmeeController {
     unawaited(_playCorrectAyah(pos));
   }
 
+  /// مشغّل الصوت المرجعي (نفس اللي التطبيق بيستخدمه للقراء).
+  ReciterAudioController _player() =>
+      Get.isRegistered<ReciterAudioController>()
+          ? Get.find<ReciterAudioController>()
+          : Get.put(ReciterAudioController());
+
+  ReciterData _reciter() =>
+      _player().currentReciter.value ??
+      availableReciters.firstWhere(
+        (r) => r.id == 'alafasy',
+        orElse: () => availableReciters.first,
+      );
+
+  /// بيستنى لحد ما التشغيل يبدأ فعلاً وبعدين لحد ما يخلص.
+  Future<void> _awaitPlayback(ReciterAudioController player) async {
+    final start = DateTime.now();
+    while (!player.isPlaying.value &&
+        DateTime.now().difference(start) < const Duration(seconds: 3)) {
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    final playing = DateTime.now();
+    while (player.isPlaying.value &&
+        DateTime.now().difference(playing) < const Duration(seconds: 30)) {
+      await Future.delayed(const Duration(milliseconds: 150));
+    }
+  }
+
+  /// عدد كلمات الآية عندنا في الصفحة دي.
+  int _wordCountInAyah(int surah, int ayah) => words
+      .where((x) => x.surah == surah && x.ayah == ayah && x.text.isNotEmpty)
+      .length;
+
+  /// بيشغّل الكلمة الغلط لوحدها. لو تعذّر (مفيش نت، أو تقسيم الكلمات مختلف،
+  /// أو الملف مش موجود) بيرجع false عشان نشغّل الآية كاملة بدالها.
+  Future<bool> _playWordOnly(TasmeeWord w) async {
+    if (w.wordIndex < 0) return false;
+    final local = _wordCountInAyah(w.surah, w.ayah);
+    if (local == 0) return false;
+    final remote = await WordAudio.wordCount(w.surah, w.ayah);
+    if (remote == null || remote != local) return false;
+    final url = WordAudio.urlFor(w.surah, w.ayah, w.wordIndex);
+    if (!await WordAudio.exists(url)) return false;
+    final player = _player();
+    if (!await player.playUrl(url)) return false;
+    await _awaitPlayback(player);
+    return true;
+  }
+
   /// بيشغّل الآية اللي فيها الكلمة الغلط بصوت القارئ المختار، ويمنع فتح
   /// جلسات جديدة لحد ما الصوت يخلص (عشان المايك ما يسمعش القارئ).
   Future<void> _playCorrectAyah(int pos) async {
     if (pos < 0 || pos >= _recited.length) return;
     if (_holdForAudio) return;
     final w = _recited[pos];
-    final player = Get.isRegistered<ReciterAudioController>()
-        ? Get.find<ReciterAudioController>()
-        : Get.put(ReciterAudioController());
-    final reciter = player.currentReciter.value ??
-        availableReciters.firstWhere(
-          (r) => r.id == 'alafasy',
-          orElse: () => availableReciters.first,
-        );
     _holdForAudio = true;
     try {
-      await player.playAyah(w.surah, w.ayah, reciter: reciter);
-      // استنى لحد ما التشغيل يبدأ فعلاً (3 ثواني أقصى)، وبعدين لحد ما يخلص
-      // (30 ثانية أقصى). من غير الاستنى الأول كنا بنفك قفل المايك والصوت لسه
-      // شغال، فالمايك كان بيسمع القارئ.
-      final start = DateTime.now();
-      while (!player.isPlaying.value &&
-          DateTime.now().difference(start) < const Duration(seconds: 3)) {
-        await Future.delayed(const Duration(milliseconds: 100));
-      }
-      final playing = DateTime.now();
-      while (player.isPlaying.value &&
-          DateTime.now().difference(playing) < const Duration(seconds: 30)) {
-        await Future.delayed(const Duration(milliseconds: 150));
-      }
+      // الكلمة الغلط لوحدها هي الأصل؛ الآية كلها بديل.
+      if (await _playWordOnly(w)) return;
+      final player = _player();
+      await player.playAyah(w.surah, w.ayah, reciter: _reciter());
+      await _awaitPlayback(player);
     } catch (_) {
       // مفيش نت أو مفيش ملف: بنكمل من غير الصوت.
     } finally {
@@ -652,6 +688,63 @@ class TasmeeController {
   }
 
   /// تخطي الكلمة الخاطئة والانتقال للكلمة التالية مباشرة
+  /// السور اللي على الصفحة، بترتيب ظهورها، مع أول وآخر آية منها على الصفحة.
+  List<({int surah, int first, int last})> get surahsOnPage {
+    final out = <({int surah, int first, int last})>[];
+    for (final w in words) {
+      if (w.text.isEmpty) continue;
+      if (out.isNotEmpty && out.last.surah == w.surah) {
+        if (w.ayah > out.last.last) {
+          out[out.length - 1] = (surah: w.surah, first: out.last.first, last: w.ayah);
+        }
+        continue;
+      }
+      out.add((surah: w.surah, first: w.ayah, last: w.ayah));
+    }
+    return out;
+  }
+
+  /// بيسمّع سورة كاملة (الآيات اللي منها على الصفحة) بالترتيب، ويقف عند آخر
+  /// آية فيها — ما يكملش للسورة اللي بعدها على نفس الصفحة.
+  Future<void> toggleSurahAudio(int surah) async {
+    if (playingSurah.value == surah) {
+      await stopSurahAudio();
+      return;
+    }
+    await stopSurahAudio();
+    final entry = surahsOnPage.where((e) => e.surah == surah).firstOrNull;
+    if (entry == null) return;
+    // الاستماع والمايك ما يشتغلوش مع بعض.
+    if (_active || listening.value) stop();
+    final player = _player();
+    playingSurah.value = surah;
+    _holdForAudio = true;
+    try {
+      for (var ayah = entry.first; ayah <= entry.last; ayah++) {
+        if (playingSurah.value != surah) break;
+        message.value = 'بنتسمّع سورة ${_surahName(surah)} — آية $ayah';
+        await player.playAyah(surah, ayah, reciter: _reciter());
+        await _awaitPlayback(player);
+      }
+    } catch (_) {
+      // مفيش نت أو مفيش ملف: بنقف بهدوء.
+    } finally {
+      if (playingSurah.value == surah) playingSurah.value = null;
+      _holdForAudio = false;
+      message.value = '';
+    }
+  }
+
+  Future<void> stopSurahAudio() async {
+    playingSurah.value = null;
+    _holdForAudio = false;
+    if (Get.isRegistered<ReciterAudioController>()) {
+      await Get.find<ReciterAudioController>().stop();
+    }
+  }
+
+  String _surahName(int surah) => quran.getSurahNameArabic(surah);
+
   /// إعادة الآية اللي فيها الخطأ بصوت القارئ، براحته كل مرة.
   void replayErrorAyah() {
     final pos = errorPos.value;
@@ -694,6 +787,7 @@ class TasmeeController {
   void dispose() {
     _active = false;
     listening.value = false;
+    unawaited(stopSurahAudio());
     final session = _session;
     _session = null;
     _endTake(session);

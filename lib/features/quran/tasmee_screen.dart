@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:quran/quran.dart' as quran;
 import 'logic/mushaf_controller.dart';
 import 'logic/tasmee_controller.dart';
 import 'widgets/quran_page_widget.dart';
@@ -55,6 +56,43 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            Obx(() {
+              final entries = _tasmee.surahsOnPage;
+              if (entries.isEmpty) return const SizedBox.shrink();
+              final playing = _tasmee.playingSurah.value;
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final e in entries)
+                      ActionChip(
+                        avatar: Icon(
+                          playing == e.surah
+                              ? Icons.stop_circle_outlined
+                              : Icons.play_circle_fill,
+                          size: 18,
+                          color: AppColors.primary,
+                        ),
+                        label: Text(
+                          quran.getSurahNameArabic(e.surah),
+                          style: const TextStyle(
+                            fontFamily: 'cairo',
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        backgroundColor: playing == e.surah
+                            ? AppColors.primary.withOpacity(0.15)
+                            : null,
+                        onPressed: () => _tasmee.toggleSurahAudio(e.surah),
+                      ),
+                  ],
+                ),
+              );
+            }),
             Expanded(
               child: QuranPageWidget(pageNumber: widget.pageNumber, tasmee: _tasmee),
             ),
@@ -69,7 +107,11 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               return Container(
                 color: dark ? const Color(0xFF1A1A1A) : const Color(0xFFFEFBF6),
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                child: Column(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.42,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (hasError) ...[
@@ -196,6 +238,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       ),
                     ),
                   ],
+                  ),
                 ),
               );
             }),

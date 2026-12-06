@@ -95,19 +95,33 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 14, vertical: 4),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: lines
-                                  .map((line) => _buildLine(
-                                        context,
-                                        line,
-                                        controller,
-                                        audioController,
-                                        isDark,
-                                        calculatedFontSize,
-                                        fontFamily,
-                                      ))
-                                  .toList(),
+                            // الصفحة ما تطلعش برة الشاشة: لو الأسطر أطول من
+                            // المساحة (صفحة فيها أكتر من سورة، أو خط كبير)
+                            // بتبقى قابلة للتمرير بدل ما يحصل overflow.
+                            child: LayoutBuilder(
+                              builder: (context, inner) {
+                                return SingleChildScrollView(
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                        minHeight: inner.maxHeight),
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: lines
+                                          .map((line) => _buildLine(
+                                                context,
+                                                line,
+                                                controller,
+                                                audioController,
+                                                isDark,
+                                                calculatedFontSize,
+                                                fontFamily,
+                                              ))
+                                          .toList(),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         ),

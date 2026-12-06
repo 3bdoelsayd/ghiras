@@ -81,6 +81,22 @@ class ReciterAudioController extends GetxController {
     }
   }
 
+  /// تشغيل رابط صوت مباشر (زي ملف كلمة واحدة من Quran.com).
+  Future<bool> playUrl(String url) async {
+    try {
+      errorMessage.value = '';
+      isLoading.value = true;
+      await _audioPlayer.play(UrlSource(url));
+      isLoading.value = false;
+      return true;
+    } catch (e) {
+      errorMessage.value = 'خطأ في تشغيل الصوت: $e';
+      isLoading.value = false;
+      isPlaying.value = false;
+      return false;
+    }
+  }
+
   /// إيقاف التشغيل مؤقتاً
   Future<void> pause() async {
     await _audioPlayer.pause();
