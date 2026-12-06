@@ -7,6 +7,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/app_router.dart';
 import 'logic/mushaf_controller.dart';
+import 'tasmee_screen.dart';
 
 class QuranHomeScreen extends StatefulWidget {
   const QuranHomeScreen({super.key});
@@ -32,7 +33,7 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _settingsBox = Hive.box('settings');
     _lastPage = _settingsBox.get('last_quran_page');
 
@@ -106,6 +107,11 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
                 tabs: const [
                   Tab(text: 'السور'),
                   Tab(text: 'الأجزاء'),
+                  Tab(
+                    icon: Icon(Icons.mic_rounded, size: 20),
+                    iconMargin: EdgeInsets.zero,
+                    text: 'تسميع',
+                  ),
                 ],
               ),
             ),
@@ -130,6 +136,7 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
                     },
                   ),
                   _JuzTab(searchQuery: _searchQuery, onNavigate: _navigateToPage, juzPages: _juzStartPages),
+                  _TasmeeTab(searchQuery: _searchQuery),
                 ],
               ),
             ),
@@ -533,5 +540,56 @@ class _FawasilTab extends StatelessWidget {
         );
       },
     ));
+  }
+}
+
+/// تبويب «تسميع»: كل السور، واختيار سورة يبدأ تسميعها من أول آية لآخر آية فيها.
+class _TasmeeTab extends StatelessWidget {
+  final String searchQuery;
+  const _TasmeeTab({required this.searchQuery});
+
+  @override
+  Widget build(BuildContext context) {
+    final surahs = List.generate(114, (i) => i + 1)
+        .where((n) => quran.getSurahNameArabic(n).contains(searchQuery))
+        .toList();
+
+    return ListView.builder(
+      physics: const BouncingScrollPhysics(),
+      itemCount: surahs.length,
+      itemBuilder: (context, index) {
+        final surah = surahs[index];
+        final pages = quran.getSurahPages(surah);
+        final firstPage = pages.isEmpty ? 1 : pages.first;
+        return ListTile(
+          leading: CircleAvatar(
+            backgroundColor: AppColors.primary.withOpacity(0.12),
+            child: Text(
+              '$surah',
+              style: TextStyle(
+                fontFamily: 'cairo',
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+          title: Text(
+            quran.getSurahNameArabic(surah),
+            style: const TextStyle(fontFamily: 'cairo', fontWeight: FontWeight.bold),
+          ),
+          subtitle: Text(
+            '${quran.getVerseCount(surah)} آية · صفحة $firstPage',
+            style: const TextStyle(fontFamily: 'cairo', fontSize: 12),
+          ),
+          trailing: const Icon(Icons.mic_rounded, color: AppColors.primary),
+          onTap: () {
+            Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => TasmeeScreen(pageNumber: firstPage, surah: surah),
+            ));
+          },
+        );
+      },
+    );
   }
 }

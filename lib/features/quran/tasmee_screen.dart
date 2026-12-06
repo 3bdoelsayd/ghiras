@@ -9,19 +9,65 @@ import '../../core/constants/app_colors.dart';
 /// شاشة التسميع: تعرض الآيات وأرقامها، وتكشف الكلمات فور نطقها كلمة بكلمة.
 class TasmeeScreen extends StatefulWidget {
   final int pageNumber;
-  const TasmeeScreen({super.key, required this.pageNumber});
+
+  /// وضع «تسميع سورة»: التسميع لآيات السورة دي بس، صفحة ورا صفحة، ويقف عند
+  /// آخر آية فيها. null = تسميع الصفحة زي ما هو.
+  final int? surah;
+
+  const TasmeeScreen({super.key, required this.pageNumber, this.surah});
 
   @override
   State<TasmeeScreen> createState() => _TasmeeScreenState();
 }
 
 class _TasmeeScreenState extends State<TasmeeScreen> {
-  late final TasmeeController _tasmee;
+  late TasmeeController _tasmee;
+  late int _pageNumber;
+
+  /// صفحات السورة في وضع «تسميع سورة».
+  List<int> _surahPages = const [];
+  int _pageIndex = 0;
+  bool _surahDone = false;
+
+  bool get _isSurahMode => widget.surah != null;
 
   @override
   void initState() {
     super.initState();
-    _tasmee = TasmeeController(widget.pageNumber)..load();
+    _pageNumber = widget.pageNumber;
+    if (_isSurahMode) {
+      _surahPages = quran.getSurahPages(widget.surah!);
+      if (_surahPages.isNotEmpty) {
+        final at = _surahPages.indexOf(widget.pageNumber);
+        _pageIndex = at < 0 ? 0 : at;
+        _pageNumber = _surahPages[_pageIndex];
+      }
+    }
+    _startController();
+  }
+
+  void _startController() {
+    _tasmee = TasmeeController(_pageNumber, surah: widget.surah)..load();
+    if (_isSurahMode) {
+      _tasmee.passageDone.listen((done) {
+        if (done) _onPageDone();
+      });
+    }
+  }
+
+  void _onPageDone() {
+    if (!_isSurahMode) return;
+    if (_pageIndex + 1 < _surahPages.length) {
+      final old = _tasmee;
+      setState(() {
+        _pageIndex++;
+        _pageNumber = _surahPages[_pageIndex];
+      });
+      old.dispose();
+      _startController();
+      return;
+    }
+    setState(() => _surahDone = true);
   }
 
   @override
@@ -42,7 +88,10 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         foregroundColor: Colors.black,
         centerTitle: true,
         title: Text(
-          'تسميع - صفحة ${widget.pageNumber}',
+          _isSurahMode
+              ? 'تسميع سورة ${quran.getSurahNameArabic(widget.surah!)}'
+                  '${_surahPages.length > 1 ? ' - صفحة $_pageNumber' : ''}'
+              : 'تسميع - صفحة ${widget.pageNumber}',
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'cairo'),
         ),
         actions: [
@@ -94,7 +143,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               );
             }),
             Expanded(
-              child: QuranPageWidget(pageNumber: widget.pageNumber, tasmee: _tasmee),
+              child: QuranPageWidget(pageNumber: _pageNumber, tasmee: _tasmee),
             ),
             Obx(() {
               final dark = mushaf.isDarkMode.value;
@@ -114,6 +163,22 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                   child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (_surahDone) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Text(
+                          'ما شاء الله، أتممت تسميع سورة '
+                          '${quran.getSurahNameArabic(widget.surah!)} 🎉',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontFamily: 'cairo',
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.green,
+                          ),
+                        ),
+                      ),
+                    ],
                     if (hasError) ...[
                       Container(
                         width: double.infinity,
@@ -201,7 +266,23 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        if (hasError) ...[
+                        if (_surahDone) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Text(
+                          'ما شاء الله، أتممت تسميع سورة '
+                          '${quran.getSurahNameArabic(widget.surah!)} 🎉',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontFamily: 'cairo',
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.green,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (hasError) ...[
                           FilledButton.icon(
                             onPressed: _tasmee.replayErrorAyah,
                             icon: const Icon(Icons.replay_rounded),

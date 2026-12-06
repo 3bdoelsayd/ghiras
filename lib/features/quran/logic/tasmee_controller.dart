@@ -36,9 +36,16 @@ class TasmeeWord {
 /// نصّية بين المسموع والمكتوب — وده اللي كان بيعلّم غلط على قراءة صحيحة.
 /// الحكم هنا على تطابق الوحدات: الكلمة تتعلّم بس لو اتحرّفت أو مااتسمعتش.
 class TasmeeController {
-  TasmeeController(this.pageNumber);
+  TasmeeController(this.pageNumber, {this.surah});
 
   final int pageNumber;
+
+  /// لما يكون محدد: التسميع لآيات السورة دي بس اللي على الصفحة (وضع «تسميع
+  /// سورة»)، فما يعدّيش لسورة تانية على نفس الصفحة.
+  final int? surah;
+
+  /// خلص مقطع التسميع (الصفحة في الوضع العادي، أو صفحة السورة).
+  final passageDone = false.obs;
 
   /// كل كلمات الصفحة بالترتيب، مع علامات نهاية الآيات.
   final List<TasmeeWord> words = [];
@@ -151,7 +158,7 @@ class TasmeeController {
         final tw = TasmeeWord(w.surah, w.ayah, w.wordIndex, isEnd,
             isEnd ? '' : normalizeArabic(originalText),
             text: originalText);
-        if (!isEnd && tw.norm.isNotEmpty) {
+        if (!isEnd && tw.norm.isNotEmpty && (surah == null || w.surah == surah)) {
           tw.matchIndex = _recited.length;
           _recited.add(tw);
           final key = '${w.surah}:${w.ayah}';
@@ -681,7 +688,10 @@ class TasmeeController {
     );
     if (enough && errorPos.value == null) {
       stop();
-      message.value = 'ما شاء الله، أتممت تسميع الصفحة بنجاح 🎉';
+      message.value = surah == null
+          ? 'ما شاء الله، أتممت تسميع الصفحة بنجاح 🎉'
+          : 'ما شاء الله، أتممت تسميع الصفحة من السورة 🎉';
+      passageDone.value = true;
       return true;
     }
     return false;
@@ -693,6 +703,7 @@ class TasmeeController {
     final out = <({int surah, int first, int last})>[];
     for (final w in words) {
       if (w.text.isEmpty) continue;
+      if (surah != null && w.surah != surah) continue;
       if (out.isNotEmpty && out.last.surah == w.surah) {
         if (w.ayah > out.last.last) {
           out[out.length - 1] = (surah: w.surah, first: out.last.first, last: w.ayah);
