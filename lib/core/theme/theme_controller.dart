@@ -12,10 +12,6 @@ class ThemeController extends GetxController {
 
   final Rx<ThemeMode> mode = ThemeMode.light.obs;
 
-  /// بيتزوّد مع كل تغيير مظهر: الجذر بيتبني من الأول بالثيم الجديد، وكل
-  /// الشاشات بتقرأ ألوانها من جديد بدل ما تفضل بألوان الوضع القديم.
-  final RxInt restartCount = 0.obs;
-
   /// بنعرض شاشة البداية وقت التغيير، عشان التحويل ما يبانش كأن التطبيق وقع.
   final RxBool restarting = false.obs;
 
@@ -69,18 +65,18 @@ class ThemeController extends GetxController {
 
   void toggleDark() => setMode(isDarkMode ? ThemeMode.light : ThemeMode.dark);
 
-  /// تغيير المظهر مع إعادة بناء التطبيق من الجذر.
+  /// تغيير المظهر مع شاشة البداية.
   ///
-  /// الألوان هنا قيم ثابتة بتتقرأ وقت البناء، فبعض الصفحات كانت بتفضل بألوان
-  /// الوضع القديم لحد ما تتقفل وتتفتح. بنحفظ الاختيار، وبنعرض شاشة البداية،
-  /// وبنبني التطبيق من أوله بالثيم الجديد، وبعدها بنشيل الشاشة — والقارئ
-  /// بيرجع لنفس الصفحة اللي كان فيها لأن المسار محفوظ في الراوتر.
+  /// الاختيار بيتحفظ، والألوان بتتظبط قبل ما الشاشات تتبني تاني. كل شاشة
+  /// بتقرأ [AppColors] جوه build وبتعتمد على الثيم، فإعادة بناء التطبيق
+  /// بتحصل من الثيم نفسه — من غير ما نعيد تركيب MaterialApp أو الراوتر
+  /// بايدينا (ده اللي كان بيوقع الصفحة الحمراء). الشاشة دي بتغطي اللحظة
+  /// عشان التحويل ما يبانش كأن التطبيق وقع.
   Future<void> setModeAndRestart(ThemeMode value) async {
     if (value == mode.value && !restarting.value) return;
     restarting.value = true;
     setMode(value);
     await Future<void>.delayed(const Duration(milliseconds: 260));
-    restartCount.value++;
     await Future<void>.delayed(const Duration(milliseconds: 520));
     restarting.value = false;
   }

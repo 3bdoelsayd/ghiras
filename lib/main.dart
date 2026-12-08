@@ -127,42 +127,41 @@ class GhirasApp extends StatelessWidget {
         splitScreenMode: true,
         builder: (context, child) {
           final themeController = Get.find<ThemeController>();
+          // مفيش أي ويدجت فوق MaterialApp: كل حاجة بتبني جواه، فالاتجاه
+          // (Directionality) والثيم موجودين لكل شاشة. الـ Stack اللي كان هنا
+          // كان بيتبني بره التطبيق من غير Directionality، فوقع الصفحة الحمراء.
           return Obx(
-            () => Stack(
-              children: [
-                // المفتاح بيتغير مع كل تغيير مظهر: التطبيق بيتبني من الجذر
-                // تاني بالثيم الجديد، وكل الصفحات بتاخد ألوانها الجديدة.
-                KeyedSubtree(
-                  key: ValueKey(themeController.restartCount.value),
-                  child: GetMaterialApp.router(
-                    title: 'غِراس',
-                    theme: AppTheme.lightTheme,
-                    darkTheme: AppTheme.darkTheme,
-                    themeMode: themeController.mode.value,
-                    routerDelegate: AppRouter.router.routerDelegate,
-                    routeInformationParser:
-                        AppRouter.router.routeInformationParser,
-                    routeInformationProvider:
-                        AppRouter.router.routeInformationProvider,
-                    backButtonDispatcher:
-                        AppRouter.router.backButtonDispatcher,
-                    debugShowCheckedModeBanner: false,
-                    locale: const Locale('ar'),
-                    builder: (context, child) {
-                      // ألوان AppColors بتتبع الوضع الفعلي اللي فلاتر اختارته،
-                      // سواء المستخدم اختار فاتح/داكن أو سايب الاختيار للنظام.
-                      themeController
-                          .syncWithBrightness(Theme.of(context).brightness);
-                      return child ?? const SizedBox.shrink();
-                    },
-                  ),
-                ),
-                if (themeController.restarting.value)
-                  const Directionality(
+            () => GetMaterialApp.router(
+              title: 'غِراس',
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              themeMode: themeController.mode.value,
+              routerDelegate: AppRouter.router.routerDelegate,
+              routeInformationParser: AppRouter.router.routeInformationParser,
+              routeInformationProvider:
+                  AppRouter.router.routeInformationProvider,
+              backButtonDispatcher: AppRouter.router.backButtonDispatcher,
+              debugShowCheckedModeBanner: false,
+              locale: const Locale('ar'),
+              builder: (context, child) {
+                // ألوان AppColors بتتبع الوضع الفعلي اللي فلاتر اختارته،
+                // سواء المستخدم اختار فاتح/داكن أو سايب الاختيار للنظام.
+                themeController
+                    .syncWithBrightness(Theme.of(context).brightness);
+                // شاشة إعادة الشكل جوه التطبيق نفسه (تحت MaterialApp): بتاخد
+                // الاتجاه والثيم منه، وبتغطي الصفحة وقت التغيير.
+                return Obx(
+                  () => Stack(
+                    fit: StackFit.expand,
                     textDirection: TextDirection.rtl,
-                    child: AppRestartSplash(),
+                    children: [
+                      child ?? const SizedBox.shrink(),
+                      if (themeController.restarting.value)
+                        const AppRestartSplash(),
+                    ],
                   ),
-              ],
+                );
+              },
             ),
           );
         },
