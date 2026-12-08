@@ -3,10 +3,9 @@ import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:geocoding/geocoding.dart'; // ✅ أضفنا geocoding
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'location_service.dart';
 import 'notification_service.dart';
 
 class PrayerService extends GetxController {
@@ -27,72 +26,53 @@ class PrayerService extends GetxController {
   Future<void> updateSettings() async {
     try {
       isLoading.value = true;
-      
+
       bool useManual = _settingsBox.get('useManualLocation', defaultValue: false);
-      double? lat = _settingsBox.get('lastLat');
-      double? lng = _settingsBox.get('lastLng');
-      String? cityName = _settingsBox.get('lastCity');
+      double? lat;
+      double? lng;
+      String? cityName;
 
       if (useManual) {
-        lat = _settingsBox.get('manualLat', defaultValue: 30.0444);
-        lng = _settingsBox.get('manualLng', defaultValue: 31.2357);
-        cityName = _settingsBox.get('manualCity', defaultValue: "القاهرة");
-      } else if (lat == null || lng == null) {
-        // إذا لم يكن هناك موقع محفوظ (أول مرة)، نقوم بتحديده
-        try {
-          Position position = await _getGeoLocation();
-          lat = position.latitude;
-          lng = position.longitude;
-          
-          try {
-            await setLocaleIdentifier("ar");
-            List<Placemark> placemarks = await placemarkFromCoordinates(lat, lng);
-            if (placemarks.isNotEmpty) {
-              Placemark place = placemarks[0];
-              
-              // استخلاص أدق التفاصيل الممكنة
-              final village = place.subLocality ?? ""; // القرية أو الحي الصغير
-              final area = place.locality ?? "";       // المدينة أو المركز
-              final governorate = place.administrativeArea ?? ""; // المحافظة
-              
-              List<String> parts = [];
-              
-              // ترتيب منطقي: القرية، المدينة
-              if (village.isNotEmpty) parts.add(village);
-              if (area.isNotEmpty && area != village) parts.add(area);
-              
-              // إذا لم نجد قرية أو مدينة، نأخذ اسم الشارع أو المنطقة الإدارية
-              if (parts.isEmpty) {
-                if (place.thoroughfare != null && place.thoroughfare!.isNotEmpty) {
-                  parts.add(place.thoroughfare!);
-                }
-                if (governorate.isNotEmpty) parts.add(governorate);
-              }
+        lat = _settingsBox.get('manualLat');
+        lng = _settingsBox.get('manualLng');
+        cityName = _settingsBox.get('manualCity');
+        // المستخدم اختار «يدوي» بس مفيش إحداثيات محفوظة: نجيبها بالـ GPS
+        // بدل ما نقع على القاهرة في صمت.
+        if (lat == null || lng == null) useManual = false;
+      }
 
-              if (parts.isNotEmpty) {
-                cityName = parts.join("، ");
-              } else {
-                cityName = "موقعي الحالي";
-              }
-            }
-          } catch (e) {
-            cityName = "موقعي";
+      if (!useManual) {
+        lat = _settingsBox.get('lastLat');
+        lng = _settingsBox.get('lastLng');
+        cityName = _settingsBox.get('lastCity');
+
+        final DateTime? fixedAt = DateTime.tryParse(
+            (_settingsBox.get('lastFixedAt', defaultValue: '') as String?) ?? '');
+        // الموقع المحفوظ ليه صلاحية: بعدها بنحاول نقراه من جديد بدل ما
+        // المواقيت تفضل على إحداثيات قديمة.
+        if (lat == null || lng == null || LocationService.isStale(fixedAt)) {
+          final outcome = await LocationService.locate();
+          if (outcome.ok) {
+            final place = outcome.place!;
+            lat = place.lat;
+            lng = place.lng;
+            cityName = place.label;
+            _settingsBox.put('lastLat', lat);
+            _settingsBox.put('lastLng', lng);
+            _settingsBox.put('lastCity', cityName);
+            _settingsBox.put('lastFixedAt', DateTime.now().toIso8601String());
+          } else if (lat == null || lng == null) {
+            // مفيش إذن ومفيش إحداثيات محفوظة: بنفضل على القاهرة، بس
+            // الاسم بيقول إنها مش موقع المستخدم الحقيقي.
+            lat = 30.0444;
+            lng = 31.2357;
+            cityName = 'القاهرة (موقع افتراضي)';
           }
-
-          // حفظ الموقع للمرات القادمة
-          _settingsBox.put('lastLat', lat);
-          _settingsBox.put('lastLng', lng);
-          _settingsBox.put('lastCity', cityName);
-          
-        } catch (e) {
-          lat = 30.0444;
-          lng = 31.2357;
-          cityName = "القاهرة";
         }
       }
 
-      currentCity.value = cityName ?? "القاهرة";
-      await _calculatePrayerTimes(lat ?? 30.0444, lng ?? 31.2357);
+      currentCity.value = cityName ?? 'القاهرة (موقع افتراضي)';
+      await _calculatePrayerTimes(lat!, lng!);
       _updateNextPrayer();
     } catch (e) {
       debugPrint("Prayer Update Error: $e");
@@ -106,27 +86,8 @@ class PrayerService extends GetxController {
     _settingsBox.delete('lastLat');
     _settingsBox.delete('lastLng');
     _settingsBox.delete('lastCity');
+    _settingsBox.delete('lastFixedAt');
     await updateSettings();
-  }
-
-  Future<Position> _getGeoLocation() async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) return Future.error('خدمة الموقع غير مفعلة');
-
-    LocationPermission permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) return Future.error('تم رفض إذن الوصول للموقع');
-    }
-
-    if (permission == LocationPermission.deniedForever) return Future.error('تم رفض إذن الموقع بشكل دائم');
-
-    return await Geolocator.getCurrentPosition(
-      desiredAccuracy: LocationAccuracy.low, // استخدام دقة منخفضة في البداية لتسريع الحصول على الإحداثيات
-    ).timeout(
-      const Duration(seconds: 4),
-      onTimeout: () => throw TimeoutException('استغرق تحديد الموقع وقتاً أطول من المتوقع'),
-    );
   }
 
   Future<void> _calculatePrayerTimes(double lat, double lng) async {

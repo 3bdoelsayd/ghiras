@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_compass_v2/flutter_compass_v2.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:adhan/adhan.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hive/hive.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/services/location_service.dart';
+import '../../core/utils/app_router.dart';
 
 class QiblaScreen extends StatefulWidget {
   const QiblaScreen({super.key});
@@ -17,7 +20,8 @@ class QiblaScreen extends StatefulWidget {
 
 class _QiblaScreenState extends State<QiblaScreen> {
   bool _isLoading = true;
-  double _qiblaDirection = 140.0;
+  bool _hasFix = false;
+  double _qiblaDirection = 0;
   bool _isAligned = false;
 
   @override
@@ -28,27 +32,68 @@ class _QiblaScreenState extends State<QiblaScreen> {
 
   Future<void> _initQibla() async {
     try {
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
+      final box = Hive.box('settings');
+      double? lat;
+      double? lng;
+
+      // ١) الموقع المحفوظ (يدوي أو GPS) لو لسه صالح.
+      if (box.get('useManualLocation', defaultValue: false)) {
+        lat = box.get('manualLat');
+        lng = box.get('manualLng');
+      } else {
+        lat = box.get('lastLat');
+        lng = box.get('lastLng');
+        final fixedAt = DateTime.tryParse(
+            (box.get('lastFixedAt', defaultValue: '') as String?) ?? '');
+        if (LocationService.isStale(fixedAt)) {
+          lat = null;
+          lng = null;
+        }
       }
 
-      Position? position = await Geolocator.getLastKnownPosition();
-      position ??= await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.low,
-        timeLimit: const Duration(seconds: 5),
-      ).catchError((_) => null);
+      // ٢) مفيش موقع صالح: نطلبه مرة واحدة من مكان واحد.
+      if (lat == null || lng == null) {
+        final outcome = await LocationService.locate();
+        if (outcome.ok) {
+          lat = outcome.place!.lat;
+          lng = outcome.place!.lng;
+          box.put('lastLat', lat);
+          box.put('lastLng', lng);
+          box.put('lastCity', outcome.place!.label);
+          box.put('lastFixedAt', DateTime.now().toIso8601String());
+        }
+      }
 
-      final qibla = Qibla(Coordinates(position.latitude, position.longitude));
+      if (!mounted) return;
+      if (lat == null || lng == null) {
+        setState(() {
+          _hasFix = false;
+          _isLoading = false;
+        });
+        return;
+      }
+
+      final qibla = Qibla(Coordinates(lat, lng));
+      setState(() {
+        _qiblaDirection = qibla.direction;
+        _hasFix = true;
+        _isLoading = false;
+      });
+    } catch (e) {
       if (mounted) {
         setState(() {
-          _qiblaDirection = qibla.direction;
+          _hasFix = false;
           _isLoading = false;
         });
       }
-    } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _pickLocation() async {
+    await context.push(AppRouter.locationPicker);
+    if (!mounted) return;
+    setState(() => _isLoading = true);
+    await _initQibla();
   }
 
   @override
@@ -69,6 +114,43 @@ class _QiblaScreenState extends State<QiblaScreen> {
       ),
       body: _isLoading
         ? Center(child: CircularProgressIndicator(color: AppColors.primary))
+        : !_hasFix
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.location_off_rounded,
+                      size: 56, color: AppColors.textMuted),
+                  const SizedBox(height: 14),
+                  Text(
+                    "محتاجين نعرف موقعك الأول عشان نحسب اتجاه القبلة",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 15,
+                        color: AppColors.textGrey),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    onPressed: _pickLocation,
+                    icon: const Icon(Icons.place_rounded),
+                    label: const Text("حدد موقعك",
+                        style: TextStyle(
+                            fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryFill,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(180, 48),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
         : StreamBuilder<CompassEvent>(
             stream: FlutterCompass.events,
             builder: (context, snapshot) {
