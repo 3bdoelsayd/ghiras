@@ -620,13 +620,18 @@ class TasmeeController {
     if (local == 0) return false;
     final remote = await WordAudio.wordCount(w.surah, w.ayah);
     if (remote == null || remote != local) return false;
-    final url = WordAudio.urlFor(w.surah, w.ayah, w.wordIndex);
+    final url = wordAudioUrl(w);
     if (!await WordAudio.exists(url)) return false;
     final player = _player();
     if (!await player.playUrl(url)) return false;
     await _awaitPlayback(player);
     return true;
   }
+
+  /// رابط صوت الكلمة نفسها. رقم الكلمة في [TasmeeWord.wordIndex] بيبدأ من 1
+  /// زي المصحف، وملفات Quran.com بنفس الترقيم — فبنمرّره زي ما هو.
+  String wordAudioUrl(TasmeeWord w) =>
+      WordAudio.urlForWord(w.surah, w.ayah, w.wordIndex);
 
   /// بيشغّل الآية اللي فيها الكلمة الغلط بصوت القارئ المختار، ويمنع فتح
   /// جلسات جديدة لحد ما الصوت يخلص (عشان المايك ما يسمعش القارئ).

@@ -14,9 +14,11 @@ class WordAudio {
   static final Map<String, int?> _counts = {};
   static final Map<String, bool> _exists = {};
 
-  /// رابط صوت الكلمة [wordIndex0] (من صفر) في الآية.
-  static String urlFor(int surah, int ayah, int wordIndex0) =>
-      '$_audioBase/${_p(surah)}_${_p(ayah)}_${_p(wordIndex0 + 1)}.mp3';
+  /// رابط صوت الكلمة [wordNumber] — رقمها في الآية زي ما هو في المصحف، يبدأ
+  /// من 1. ملفات Quran.com بنفس الترقيم، فمافيش أي زيادة أو نقص هنا: تمرير رقم
+  /// الكلمة زي ما هو. (لو حد مرّر رقم من صفر هنا، الصوت هيبقى للكلمة اللي بعدها.)
+  static String urlForWord(int surah, int ayah, int wordNumber) =>
+      '$_audioBase/${_p(surah)}_${_p(ayah)}_${_p(wordNumber)}.mp3';
 
   static String _p(int n) => n.toString().padLeft(3, '0');
 
