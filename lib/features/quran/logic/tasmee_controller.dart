@@ -539,6 +539,26 @@ class TasmeeController {
       message.value = 'تشخيص · جزء ${chunk.index} · '
           'صوت ${_speechChunks > 0 ? "أيوه" : "لأ"} · سمعت $heard';
     }
+    // تشخيص وقفة المطابقة: بنطبع اللي الموديل سمعه (أرقام الوحدات) جنب اللي
+    // متوقع في نفس المكان، عشان يبان أي جهة فيها المشكلة من غير جهاز هنا.
+    if (cursor.value <= before && chunk.speech && chunk.index % 4 == 0) {
+      final heardIds = <int>[];
+      for (final t in decoded.tokens) {
+        if (t.id == 0 || t.id == 1) continue;
+        heardIds.add(t.id);
+        if (heardIds.length >= 40) break;
+      }
+      final fromUnit = judge.passage.firstUnitOf(cursor.value);
+      final expIds = <int>[];
+      for (var i = fromUnit;
+          i < fromUnit + 24 && i < judge.passage.units.length;
+          i++) {
+        expIds.add(judge.passage.units[i].id);
+      }
+      debugPrint('[tasmee] nomatch anchor=${cursor.value} '
+          'words=${judge.passage.wordCount} units=${judge.passage.units.length} '
+          'heard=$heardIds exp=$expIds');
+    }
     if (_speechChunks == 0 && chunk.index >= 6 && listening.value) {
       message.value = 'المايك مش واصل للمحرك — اتأكد من إذن المايك ومن إن الصوت عالي';
     } else if (result.cursorWord < 0 && _speechChunks > 0 &&
