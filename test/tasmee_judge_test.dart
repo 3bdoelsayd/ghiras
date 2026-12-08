@@ -294,6 +294,37 @@ void main() {
     expect(r.flagged, isEmpty);
   });
 
+  test('قراءة عادية لصفحة كاملة: المؤشر بيمشي معاه لحد آخرها', () {
+    // أقرب حاجة لتشغيل حقيقي من غير جهاز: بنقرا الصفحة جزء ورا جزء، زي ما
+    // المحرك بيرجّعها، ونمشي المؤشر بنفس قاعدة الشاشة.
+    final page = [for (var a = 6; a <= 16; a++) unitsOf(2, a)];
+    final judge = judgeFor(page);
+    final allWords = [for (final a in page) ...wordsOf(a)];
+    final heard = [
+      for (final w in allWords)
+        for (final id in w) HeardUnit(id, 1.0),
+    ];
+    var cursor = 0;
+    // كل جزء بيرجّع اللي اتسمع من أول الجلسة لحد دلوقتي، زي ما المحرك بيعمل.
+    for (var at = 12; at < heard.length + 12; at += 12) {
+      final end = at > heard.length ? heard.length : at;
+      final r = judge.judgeHeard(heard.sublist(0, end), anchorWord: cursor);
+      final next = cursorLimit(
+        cursorValue: cursor,
+        cursorWord: r.cursorWord,
+        aligned: r.words,
+      );
+      // الكلمة اللي بيتقالها دلوقتي ممكن تبان ناقصة في آخر الجزء؛ اللي يهم
+      // إن ما فيش تعليم على كلام عدّى.
+      final behind = r.flagged.where((w) => w.word < cursor).toList();
+      expect(behind, isEmpty, reason: 'chunk at $at flagged $behind');
+      expect(next, greaterThanOrEqualTo(cursor), reason: 'chunk at $at went back');
+      cursor = next;
+    }
+    expect(cursor, greaterThanOrEqualTo(allWords.length - 3),
+        reason: 'cursor stopped at $cursor of ${allWords.length}');
+  });
+
   test('جلسة ساكتة ما بتخلصش التسميع', () {
     expect(
       isPassageComplete(
