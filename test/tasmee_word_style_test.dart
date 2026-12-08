@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghiras/features/quran/logic/tasmee_controller.dart';
+import 'package:ghiras/features/quran/tasmee/quran_lab_service.dart';
 import 'package:ghiras/features/quran/tasmee/tasmee_align.dart';
 
 /// شكل الصفحة في التسميع: اللي قراه مكتوب أسود، واللي بيقوله دلوقتي خضرا،
 /// واللي لسه ماوصلوش مخفي، والغلط أحمر.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  // التسميع في الاختبار بيتعامل مع المحرك كمتاح، عشان نختبر شكل الكلمات.
+  setUpAll(() => QuranLabService.keyOverride = 'test-key');
 
   TasmeeController controllerWith(int cursorValue, {int? furthestValue}) {
     final c = TasmeeController(1);
@@ -22,6 +26,21 @@ void main() {
 
   TextStyle styleAt(TasmeeController c, int i, {bool dark = false}) =>
       c.styleFor(1, 2, i + 1, dark)!;
+
+  test('من غير مفتاح المحرك الصفحة بتتعرض كاملة، مفيش كلمة مخفية', () {
+    // العطل اللي كان على الجهاز: من غير مفتاح، كل الكلمات بعد المؤشر كانت
+    // مخفية فالصفحة تبان أرقام آيات بس.
+    QuranLabService.keyOverride = '';
+    try {
+      final c = controllerWith(0);
+      for (var i = 0; i < 4; i++) {
+        expect(c.styleFor(1, 2, i + 1, false), isNull,
+            reason: 'الكلمة $i لازم تتعرض بالنمط العادي');
+      }
+    } finally {
+      QuranLabService.keyOverride = 'test-key';
+    }
+  });
 
   test('الصفحة بتفتح على أول كلمة بس، والباقي مخفي', () {
     final c = controllerWith(0);

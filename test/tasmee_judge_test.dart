@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_test/flutter_test.dart' as ft;
 import 'package:ghiras/features/quran/logic/tasmee_controller.dart';
+import 'package:ghiras/features/quran/tasmee/quran_lab_service.dart';
 import 'package:ghiras/features/quran/tasmee/tasmee_align.dart';
 import 'package:ghiras/features/quran/tasmee/tasmee_judge.dart';
 
@@ -36,6 +37,8 @@ List<HeardUnit> hear(List<List<int>> words) => [
     ];
 
 void main() {
+  // التسميع في الاختبار بيتعامل مع المحرك كمتاح، عشان نختبر شكل الكلمات.
+  setUpAll(() => QuranLabService.keyOverride = 'test-key');
   // البسملة والفاتحة: أول صفحة في المصحف.
   final fatiha = [
     unitsOf(1, 1),

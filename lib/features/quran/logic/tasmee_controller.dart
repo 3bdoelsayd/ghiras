@@ -97,6 +97,12 @@ class TasmeeController {
   final message = ''.obs;
 
   final QuranLabService _service = QuranLabService();
+
+  /// محرك التسميع متاح في البناء ده؟
+  ///
+  /// لو مش متاح، الصفحة بتتعرض كاملة زي أي صفحة مصحف: مفيش كلمات مخفية ولا
+  /// تعتيم، لأن الصفحة مش بتسمّع أصلاً.
+  bool get engineAvailable => _service.hasKey;
   TajweedModel? _model;
   TajweedSession? _session;
 
@@ -244,6 +250,11 @@ class TasmeeController {
   TextStyle? styleFor(int surah, int ayah, int wordIndex, bool isDark) {
     if (loading.value) return null;
 
+    // مفيش تسميع شغال: الصفحة بتتقري عادي والنص كله ظاهر. قبل كده كانت
+    // الكلمات اللي بعد المؤشر تفضل مخفية حتى والمحرك مش متاح، فالصفحة كانت
+    // تبان فاضية (أرقام الآيات بس).
+    if (!engineAvailable) return null;
+
     TasmeeWord? w;
     for (final x in words) {
       if (x.surah == surah && x.ayah == ayah && x.wordIndex == wordIndex) {
@@ -324,7 +335,8 @@ class TasmeeController {
       return;
     }
     if (!_service.hasKey) {
-      message.value = 'التسميع مش مفعّل في النسخة دي';
+      message.value =
+          'محرك التسميع مش مفعّل في التطبيق — الصفحة بتتقري عادي';
       return;
     }
 
