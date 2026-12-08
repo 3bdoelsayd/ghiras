@@ -115,7 +115,7 @@ class MiniPlayerBar extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Divider(height: 1, color: Colors.grey.withOpacity(0.1)),
+                    Divider(height: 1, color: AppColors.divider),
                   ],
                 );
               },
@@ -169,7 +169,7 @@ class MiniPlayerBar extends StatelessWidget {
               constraints: const BoxConstraints(),
               icon: Icon(
                 timerService.isActive ? Icons.timer_rounded : Icons.timer_outlined,
-                color: timerService.isActive ? AppColors.primary : Colors.grey.shade400,
+                color: timerService.isActive ? AppColors.primary : AppColors.textMuted,
                 size: isTablet ? 18.0 : 18.sp,
               ),
               onPressed: () => SleepTimerDialog.show(context),
@@ -199,7 +199,7 @@ class MiniPlayerBar extends StatelessWidget {
                 ),
                 child: processingState == ProcessingState.loading ||
                         processingState == ProcessingState.buffering
-                    ? const Padding(
+                    ? Padding(
                         padding: EdgeInsets.all(8),
                         child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
                       )
@@ -220,7 +220,7 @@ class MiniPlayerBar extends StatelessWidget {
             IconButton(
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
-              icon: Icon(Icons.close_rounded, color: Colors.grey.shade400, size: isTablet ? 16.0 : 16.sp),
+              icon: Icon(Icons.close_rounded, color: AppColors.textMuted, size: isTablet ? 16.0 : 16.sp),
               onPressed: () => context.read<PlayerBlocBloc>().add(ClosePlayerEvent()),
             ),
           ],
@@ -233,7 +233,7 @@ class MiniPlayerBar extends StatelessWidget {
     return IconButton(
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(),
-      icon: Icon(icon, color: onTap == null ? Colors.grey.shade300 : AppColors.primary, size: size),
+      icon: Icon(icon, color: onTap == null ? AppColors.textMuted : AppColors.primary, size: size),
       onPressed: onTap,
     );
   }

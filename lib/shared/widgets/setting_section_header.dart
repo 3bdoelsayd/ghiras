@@ -12,7 +12,7 @@ class SettingSectionHeader extends StatelessWidget {
       child: Text(
         title, 
         textAlign: TextAlign.right,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 16, 
           fontWeight: FontWeight.w900, 
           color: AppColors.primary, 

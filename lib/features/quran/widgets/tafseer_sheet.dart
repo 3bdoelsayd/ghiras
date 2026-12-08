@@ -45,13 +45,13 @@ class _TafseerSheetState extends State<TafseerSheet> {
     return Container(
       height: MediaQuery.of(context).size.height * 0.75,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: AppColors.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
       ),
       child: Column(
         children: [
           const SizedBox(height: 15),
-          Container(width: 50, height: 5, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2.5))),
+          Container(width: 50, height: 5, decoration: BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(2.5))),
           
           // شريط التنقل العلوي (مستوحى من كودك)
           Padding(
@@ -62,24 +62,24 @@ class _TafseerSheetState extends State<TafseerSheet> {
                 IconButton(
                   icon: const Icon(Icons.arrow_back_ios_rounded, size: 20),
                   onPressed: currentAyah > 1 ? () => setState(() => currentAyah--) : null,
-                  color: currentAyah > 1 ? AppColors.primary : Colors.grey[300],
+                  color: currentAyah > 1 ? AppColors.primary : AppColors.textMuted,
                 ),
                 Column(
                   children: [
                     Text(
                       'سورة ${quran.getSurahNameArabic(widget.surahNumber)}',
-                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, color: Colors.grey),
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 14, color: AppColors.textGrey),
                     ),
                     Text(
                       'آية $currentAyah',
-                      style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 18, color: AppColors.primary),
+                      style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 18, color: AppColors.primary),
                     ),
                   ],
                 ),
                 IconButton(
                   icon: const Icon(Icons.arrow_forward_ios_rounded, size: 20),
                   onPressed: currentAyah < totalVerses ? () => setState(() => currentAyah++) : null,
-                  color: currentAyah < totalVerses ? AppColors.primary : Colors.grey[300],
+                  color: currentAyah < totalVerses ? AppColors.primary : AppColors.textMuted,
                 ),
               ],
             ),
@@ -104,15 +104,15 @@ class _TafseerSheetState extends State<TafseerSheet> {
                     style: TextStyle(
                       fontFamily: controller.getFontFamily(quran.getPageNumber(widget.surahNumber, currentAyah)),
                       fontSize: 22,
-                      color: isDark ? Colors.white : Colors.black,
+                      color: AppColors.textDark,
                     ),
                   ),
                 ),
                 const SizedBox(height: 25),
-                const Text(
+                 Text(
                   'التفسير الميسر:',
                   textDirection: TextDirection.rtl,
-                  style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 16, color: Colors.grey),
+                  style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textGrey),
                 ),
                 const SizedBox(height: 10),
                 // نص التفسير
@@ -124,7 +124,7 @@ class _TafseerSheetState extends State<TafseerSheet> {
                     fontSize: 18,
                     height: 1.6,
                     fontFamily: 'Cairo',
-                    color: isDark ? Colors.white70 : AppColors.textDark,
+                    color: AppColors.textDark,
                   ),
                 ),
               ],

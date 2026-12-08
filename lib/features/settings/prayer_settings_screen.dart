@@ -19,16 +19,16 @@ class PrayerSettingsScreen extends StatelessWidget {
     final controller = Get.find<SettingsController>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9F9F7),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
+        title: Text(
           'إعدادات المواقيت',
           style: TextStyle(
             fontWeight: FontWeight.w900, 
@@ -93,17 +93,17 @@ class PrayerSettingsScreen extends StatelessWidget {
               style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: Colors.white)
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
+              backgroundColor: AppColors.primaryFill,
               padding: const EdgeInsets.symmetric(vertical: 15),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
               elevation: 0,
             ),
           ),
           const SizedBox(height: 10),
-          const Text(
+           Text(
             "هذا الزر يقوم بتجربة الأذان بعد 5 ثوانٍ للتأكد من عمل الصوت والإشعارات في الخلفية.",
             textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey),
+            style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textGrey),
           ),
           const SizedBox(height: 40),
         ],
@@ -160,14 +160,14 @@ class PrayerSettingsScreen extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.add_circle_outline, size: 28, color: AppColors.primary),
+                icon: Icon(Icons.add_circle_outline, size: 28, color: AppColors.primary),
                 onPressed: () { val.value++; controller.saveOffset(key, val.value); },
               ),
               Obx(() => Container(
                 width: 45,
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.grey.withOpacity(0.05),
+                  color: AppColors.surfaceAlt,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -177,7 +177,7 @@ class PrayerSettingsScreen extends StatelessWidget {
                 ),
               )),
               IconButton(
-                icon: const Icon(Icons.remove_circle_outline, size: 28, color: Colors.grey),
+                icon: Icon(Icons.remove_circle_outline, size: 28, color: AppColors.textGrey),
                 onPressed: () { val.value--; controller.saveOffset(key, val.value); },
               ),
             ],
@@ -185,7 +185,7 @@ class PrayerSettingsScreen extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(name, style: const TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+              Text(name, style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark)),
               Obx(() {
                 final prayerTimes = Get.find<PrayerService>().prayerTimes.value;
                 if (prayerTimes == null) return const SizedBox.shrink();
@@ -193,7 +193,7 @@ class PrayerSettingsScreen extends StatelessWidget {
                 if (time == null) return const SizedBox.shrink();
                 return Text(
                   intl.DateFormat.jm('ar').format(time),
-                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.bold),
                 );
               }),
             ],
@@ -206,9 +206,9 @@ class PrayerSettingsScreen extends StatelessWidget {
   Widget _buildSelectionTile(String title, String current, VoidCallback onTap) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: const Icon(Icons.arrow_back_ios_new_rounded, size: 16, color: Colors.grey),
+      leading: Icon(Icons.arrow_back_ios_new_rounded, size: 16, color: AppColors.textMuted),
       title: Text(title, textAlign: TextAlign.right, style: const TextStyle(fontFamily: 'Cairo', fontSize: 16)),
-      subtitle: Text(current, textAlign: TextAlign.right, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Colors.grey)),
+      subtitle: Text(current, textAlign: TextAlign.right, style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: AppColors.textGrey)),
       onTap: onTap,
     );
   }
@@ -228,7 +228,7 @@ class PrayerSettingsScreen extends StatelessWidget {
               child: ListView(
                 children: controller.calculationMethodsNames.entries.map((e) => ListTile(
                   title: Text(e.value, textAlign: TextAlign.right, style: const TextStyle(fontFamily: 'Cairo')),
-                  trailing: controller.calculationMethod.value == e.key ? const Icon(Icons.check_circle, color: AppColors.primary) : null,
+                  trailing: controller.calculationMethod.value == e.key ? Icon(Icons.check_circle, color: AppColors.primary) : null,
                   onTap: () {
                     controller.updateCalculationMethod(e.key);
                     Navigator.pop(context);
@@ -255,7 +255,7 @@ class PrayerSettingsScreen extends StatelessWidget {
             const SizedBox(height: 16),
             ...controller.madhabNames.entries.map((e) => ListTile(
               title: Text(e.value, textAlign: TextAlign.right, style: const TextStyle(fontFamily: 'Cairo')),
-              trailing: controller.madhab.value == e.key ? const Icon(Icons.check_circle, color: AppColors.primary) : null,
+              trailing: controller.madhab.value == e.key ? Icon(Icons.check_circle, color: AppColors.primary) : null,
               onTap: () {
                 controller.updateMadhab(e.key);
                 Navigator.pop(context);

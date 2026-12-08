@@ -252,8 +252,8 @@ class _AyahSharePreviewState extends State<AyahSharePreview> {
           Container(
             padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -5))],
+              color: AppColors.surface,
+              boxShadow: [BoxShadow(color: AppColors.shadow, blurRadius: 10, offset: const Offset(0, -5))],
               borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
             ),
             child: Column(
@@ -275,7 +275,7 @@ class _AyahSharePreviewState extends State<AyahSharePreview> {
                             color: _themes[index]['background'],
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: _selectedThemeIndex == index ? AppColors.primary : Colors.grey[300]!,
+                              color: _selectedThemeIndex == index ? AppColors.primary : AppColors.divider!,
                               width: 2,
                             ),
                           ),
@@ -295,7 +295,7 @@ class _AyahSharePreviewState extends State<AyahSharePreview> {
                 // Font size slider
                 Row(
                   children: [
-                    const Icon(Icons.format_size, size: 20, color: Colors.grey),
+                     Icon(Icons.format_size, size: 20, color: AppColors.textMuted),
                     Expanded(
                       child: Slider(
                         value: _fontSize,
@@ -305,7 +305,7 @@ class _AyahSharePreviewState extends State<AyahSharePreview> {
                         onChanged: (val) => setState(() => _fontSize = val),
                       ),
                     ),
-                    const Icon(Icons.format_size, size: 30, color: Colors.grey),
+                     Icon(Icons.format_size, size: 30, color: AppColors.textMuted),
                   ],
                 ),
                 // Alignment and QCF toggle
@@ -313,11 +313,11 @@ class _AyahSharePreviewState extends State<AyahSharePreview> {
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     IconButton(
-                      icon: Icon(Icons.align_horizontal_center, color: _alignment == TextAlign.center ? AppColors.primary : Colors.grey),
+                      icon: Icon(Icons.align_horizontal_center, color: _alignment == TextAlign.center ? AppColors.primary : AppColors.textMuted),
                       onPressed: () => setState(() => _alignment = TextAlign.center),
                     ),
                     IconButton(
-                      icon: Icon(Icons.align_horizontal_right, color: _alignment == TextAlign.right ? AppColors.primary : Colors.grey),
+                      icon: Icon(Icons.align_horizontal_right, color: _alignment == TextAlign.right ? AppColors.primary : AppColors.textMuted),
                       onPressed: () => setState(() => _alignment = TextAlign.right),
                     ),
                     const VerticalDivider(),

@@ -51,11 +51,11 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+           Text(
             'إيقاف التشغيل تلقائياً بعد مرور الوقت المحدد',
             style: TextStyle(
               fontSize: 14,
-              color: Colors.grey,
+              color: AppColors.textGrey,
               fontFamily: 'Cairo',
             ),
           ),
@@ -66,7 +66,7 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
                 children: [
                   Text(
                     'المتبقي: ${timerService.formattedRemainingTime}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: AppColors.primary,
@@ -107,8 +107,8 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
                 const SizedBox(height: 20),
                 const Divider(),
                 const SizedBox(height: 16),
-                const Text('أو حدد وقتك الخاص بالدقائق:', 
-                  style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Colors.grey)
+                 Text('أو حدد وقتك الخاص بالدقائق:', 
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: AppColors.textGrey)
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -118,9 +118,9 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
                       width: 120,
                       height: 50,
                       decoration: BoxDecoration(
-                        color: Colors.grey.withOpacity(0.05),
+                        color: AppColors.surfaceAlt,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: TextField(
                         controller: _customMinsController,
@@ -148,7 +148,7 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
                         }
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
+                        backgroundColor: AppColors.primaryFill,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         elevation: 0,
@@ -177,7 +177,7 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey.withOpacity(0.2)),
+          border: Border.all(color: AppColors.border),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(

@@ -56,14 +56,14 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) {
           return [
             SliverAppBar(
               expandedHeight: 180,
               pinned: true,
-              backgroundColor: AppColors.primary,
+              backgroundColor: AppColors.primaryFill,
               elevation: 0,
               centerTitle: true,
               automaticallyImplyLeading: false,
@@ -151,7 +151,7 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
       padding: const EdgeInsets.all(15),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.grey.withOpacity(0.1),
+          color: AppColors.border,
           borderRadius: BorderRadius.circular(15),
         ),
         child: TextField(
@@ -160,8 +160,8 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
           textAlign: TextAlign.right,
           decoration: InputDecoration(
             hintText: 'بحث عن سورة، جزء، حزب أو رقم صفحة...',
-            hintStyle: const TextStyle(color: Colors.grey, fontSize: 14, fontFamily: 'cairo'),
-            prefixIcon: const Icon(Icons.search_rounded, color: Colors.grey),
+            hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 14, fontFamily: 'cairo'),
+            prefixIcon: Icon(Icons.search_rounded, color: AppColors.textMuted),
             suffixIcon: _searchQuery.isNotEmpty
                 ? IconButton(
               icon: const Icon(Icons.close, size: 18),
@@ -239,24 +239,24 @@ class _SurahTab extends StatelessWidget {
                 child: Center(
                   child: Text(
                     surahNumber.toString(),
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 13),
+                    style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 13),
                   ),
                 ),
               ),
               title: Text(
                 nameArabic,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark, fontFamily: 'cairo'),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark, fontFamily: 'cairo'),
               ),
               subtitle: Text(
                 '$nameEnglish • $versesCount آية',
-                style: const TextStyle(fontSize: 12, color: AppColors.textGrey),
+                style: TextStyle(fontSize: 12, color: AppColors.textGrey),
               ),
               trailing: Text(
                 'ص $startPage',
-                style: const TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.bold),
+                style: TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.bold),
               ),
             ),
-            const Divider(height: 1, color: Colors.black12, indent: 70),
+             Divider(height: 1, color: AppColors.divider, indent: 70),
           ],
         );
       },
@@ -286,8 +286,8 @@ class _SurahTab extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('متابعة القراءة', style: TextStyle(color: Colors.grey, fontSize: 12, fontFamily: 'cairo')),
-                    Text('سورة $surahName', style: const TextStyle(color: AppColors.textDark, fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'cairo')),
+                     Text('متابعة القراءة', style: TextStyle(color: AppColors.textGrey, fontSize: 12, fontFamily: 'cairo')),
+                    Text('سورة $surahName', style: TextStyle(color: AppColors.textDark, fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'cairo')),
                   ],
                 ),
                 const Spacer(),
@@ -364,7 +364,7 @@ class _SurahTab extends StatelessWidget {
         onTap: () => onNavigate(page),
         tileColor: AppColors.primary.withOpacity(0.05),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        leading: const Icon(Icons.find_in_page_rounded, color: AppColors.primary),
+        leading: Icon(Icons.find_in_page_rounded, color: AppColors.primary),
         title: Text('الانتقال إلى صفحة $page', style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'cairo')),
         trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
       ),
@@ -391,7 +391,7 @@ class _JuzTab extends StatelessWidget {
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.symmetric(vertical: 10),
       itemCount: filteredJuz.length,
-      separatorBuilder: (context, index) => const Divider(height: 1, color: Colors.black12, indent: 70),
+      separatorBuilder: (context, index) =>  Divider(height: 1, color: AppColors.divider, indent: 70),
       itemBuilder: (context, index) {
         final juzNumber = filteredJuz[index];
         final startPage = juzPages[juzNumber - 1];
@@ -411,21 +411,21 @@ class _JuzTab extends StatelessWidget {
             child: Center(
               child: Text(
                 juzNumber.toString(),
-                style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
               ),
             ),
           ),
           title: Text(
             'الجزء $juzNumber',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark, fontFamily: 'cairo'),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark, fontFamily: 'cairo'),
           ),
           subtitle: Text(
             'يبدأ من سورة $firstSurah',
-            style: const TextStyle(fontSize: 12, color: AppColors.textGrey, fontFamily: 'cairo'),
+            style: TextStyle(fontSize: 12, color: AppColors.textGrey, fontFamily: 'cairo'),
           ),
           trailing: Text(
             'ص $startPage',
-            style: const TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.bold),
           ),
         );
       },
@@ -452,7 +452,7 @@ class _HizbTab extends StatelessWidget {
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.symmetric(vertical: 10),
       itemCount: filteredHizb.length,
-      separatorBuilder: (context, index) => const Divider(height: 1, color: Colors.black12, indent: 70),
+      separatorBuilder: (context, index) =>  Divider(height: 1, color: AppColors.divider, indent: 70),
       itemBuilder: (context, index) {
         final hizbNumber = filteredHizb[index];
         final juzNum = ((hizbNumber + 1) ~/ 2);
@@ -475,21 +475,21 @@ class _HizbTab extends StatelessWidget {
             child: Center(
               child: Text(
                 hizbNumber.toString(),
-                style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
               ),
             ),
           ),
           title: Text(
             'الحزب $hizbNumber',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark, fontFamily: 'cairo'),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark, fontFamily: 'cairo'),
           ),
           subtitle: Text(
             'سورة $surahName',
-            style: const TextStyle(fontSize: 12, color: AppColors.textGrey, fontFamily: 'cairo'),
+            style: TextStyle(fontSize: 12, color: AppColors.textGrey, fontFamily: 'cairo'),
           ),
           trailing: Text(
             'ص $startPage',
-            style: const TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.bold),
           ),
         );
       },
@@ -512,8 +512,8 @@ class _FawasilTab extends StatelessWidget {
         children: [
           Icon(Icons.bookmark_border_rounded, size: 80, color: AppColors.primary.withOpacity(0.1)),
           const SizedBox(height: 15),
-          const Text('لا توجد فواصل مضافة', style: TextStyle(fontFamily: 'cairo', color: AppColors.textGrey)),
-          const Text('أضف فاصلاً من داخل المصحف للرجوع إليه لاحقاً', style: TextStyle(fontFamily: 'cairo', fontSize: 12, color: Colors.grey)),
+           Text('لا توجد فواصل مضافة', style: TextStyle(fontFamily: 'cairo', color: AppColors.textGrey)),
+           Text('أضف فاصلاً من داخل المصحف للرجوع إليه لاحقاً', style: TextStyle(fontFamily: 'cairo', fontSize: 12, color: AppColors.textMuted)),
         ],
       ),
     )
@@ -529,7 +529,7 @@ class _FawasilTab extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: ListTile(
             onTap: () => onNavigate(fasil['page']),
-            leading: const Icon(Icons.bookmark_rounded, color: AppColors.primary),
+            leading: Icon(Icons.bookmark_rounded, color: AppColors.primary),
             title: Text(fasil['name'], style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'cairo')),
             subtitle: Text('صفحة ${fasil['page']}', style: const TextStyle(fontFamily: 'cairo', fontSize: 12)),
             trailing: IconButton(
@@ -582,7 +582,7 @@ class _TasmeeTab extends StatelessWidget {
             '${quran.getVerseCount(surah)} آية · صفحة $firstPage',
             style: const TextStyle(fontFamily: 'cairo', fontSize: 12),
           ),
-          trailing: const Icon(Icons.mic_rounded, color: AppColors.primary),
+          trailing: Icon(Icons.mic_rounded, color: AppColors.primary),
           onTap: () {
             Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => TasmeeScreen(pageNumber: firstPage, surah: surah),

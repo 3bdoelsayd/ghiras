@@ -27,7 +27,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'التقويم الإسلامي',
           style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: AppColors.textDark),
         ),
@@ -35,7 +35,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
@@ -92,10 +92,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 15, offset: const Offset(0, 5))
+          BoxShadow(color: AppColors.shadow, blurRadius: 15, offset: const Offset(0, 5))
         ],
       ),
       child: Column(
@@ -111,7 +111,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               children: [
                 Text(
                   _getArabicHijriMonth(month),
-                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.primary),
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.primary),
                 ),
                 Text(
                   intl.DateFormat('MMMM yyyy', 'ar').format(firstDayGregorian),
@@ -146,7 +146,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       decoration: BoxDecoration(
                         color: isToday ? AppColors.primary : Colors.transparent,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: isToday ? AppColors.primary : Colors.grey.shade100),
+                        border: Border.all(color: isToday ? AppColors.primary : AppColors.border),
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -168,7 +168,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               fontSize: 8,
                               fontFamily: 'Cairo',
                               height: 1.0,
-                              color: isToday ? Colors.white.withOpacity(0.8) : Colors.grey,
+                              color: isToday ? Colors.white.withOpacity(0.8) : AppColors.textMuted,
                             ),
                           ),
                         ],
@@ -190,7 +190,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: days.map((d) => Expanded(
         child: Center(
-          child: Text(d, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+          child: Text(d, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
         ),
       )).toList(),
     );

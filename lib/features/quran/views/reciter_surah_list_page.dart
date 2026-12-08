@@ -16,31 +16,37 @@ import '../logic/player_bloc/player_bloc_bloc.dart';
 import '../logic/quran_page_player/quran_page_player_bloc.dart';
 import '../logic/quran_download_controller.dart';
 import 'package:ghiras/main.dart';
+import '../../../core/constants/app_colors.dart';
 
 // ─── Theme constants ───────────────────────────────────────────────────────────
-const _kDarkGreen  = Color(0xFF1B4332);
-const _kLightGreen = Color(0xFFD8F3DC);
-const _kAccent     = Color(0xFF74C69D);
-const _kBg         = Color(0xFFF5F0E8);
-const _kCard       = Colors.white;
-const _kBorder     = Color(0xFFE8E0D5);
-const _kInnerBorder= Color(0xFFF0EBE3);
-const _kTextMain   = Color(0xFF111111);
-const _kTextMuted  = Color(0xFFBBBBBB);
-const _kMakkahText = Color(0xFFC07A25);
-const _kMakkahBg   = Color(0xFFFFFAF3);
-const _kMakkahBdr  = Color(0xFFFDDBA5);
-const _kMadinahBg  = Color(0xFFF0FAF3);
-const _kMadinahBdr = Color(0xFFC3E6CB);
-const _kPlayBg     = Color(0xFF1B4332);
-const _kPlayIcon   = Color(0xFFD8F3DC);
-const _kDlBg       = Color(0xFFE8F4FD);
-const _kDlIcon     = Color(0xFF2980B9);
-const _kDlDoneBg   = Color(0xFFEAFAF1);
-const _kDlDoneIcon = Color(0xFF27AE60);
-const _kFavOff     = Color(0xFFE0E0E0);
-const _kFavOn      = Color(0xFFE53E3E);
-const _kFavBg      = Color(0xFFFFF5F5);
+
+/// ألوان قائمة سور القارئ، نسخة فاتحة ونسخة داكنة.
+class _K {
+  static Color get darkGreen => AppColors.isDark ? const Color(0xFF3F9B75) : const Color(0xFF1B4332);
+  static Color get lightGreen => AppColors.isDark ? const Color(0xFF1E3A2E) : const Color(0xFFD8F3DC);
+  static Color get accent => const Color(0xFF74C69D);
+  static Color get bg => AppColors.background;
+  static Color get card => AppColors.surface;
+  static Color get border => AppColors.border;
+  static Color get innerBorder => AppColors.isDark ? const Color(0xFF243029) : const Color(0xFFF0EBE3);
+  static Color get textMain => AppColors.textDark;
+  static Color get textMuted => AppColors.textGrey;
+  static Color get makkahText => AppColors.isDark ? const Color(0xFFE0A960) : const Color(0xFFC07A25);
+  static Color get makkahBg => AppColors.isDark ? const Color(0xFF2A2117) : const Color(0xFFFFFAF3);
+  static Color get makkahBdr => AppColors.isDark ? const Color(0xFF5A4526) : const Color(0xFFFDDBA5);
+  static Color get madinahBg => AppColors.isDark ? const Color(0xFF16251B) : const Color(0xFFF0FAF3);
+  static Color get madinahBdr => AppColors.isDark ? const Color(0xFF2F5138) : const Color(0xFFC3E6CB);
+  static Color get playBg => AppColors.isDark ? const Color(0xFF1E6B52) : const Color(0xFF1B4332);
+  static Color get playIcon => const Color(0xFFD8F3DC);
+  static Color get dlBg => AppColors.isDark ? const Color(0xFF17293A) : const Color(0xFFE8F4FD);
+  static Color get dlIcon => AppColors.isDark ? const Color(0xFF5AA9E6) : const Color(0xFF2980B9);
+  static Color get dlDoneBg => AppColors.isDark ? const Color(0xFF14291D) : const Color(0xFFEAFAF1);
+  static Color get dlDoneIcon => const Color(0xFF27AE60);
+  static Color get favOff => AppColors.isDark ? const Color(0xFF3A4742) : const Color(0xFFE0E0E0);
+  static Color get favOn => const Color(0xFFE53E3E);
+  static Color get favBg => AppColors.isDark ? const Color(0xFF33201F) : const Color(0xFFFFF5F5);
+}
+
 
 class RecitersSurahListPage extends StatefulWidget {
   final Reciter reciter;
@@ -179,14 +185,14 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: _kBg,
+        backgroundColor: _K.bg,
         body: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
             SliverAppBar(
               expandedHeight: 310.h,
               pinned: true,
               floating: true,
-              backgroundColor: _kDarkGreen,
+              backgroundColor: _K.darkGreen,
               automaticallyImplyLeading: false,
               elevation: 0,
               flexibleSpace: FlexibleSpaceBar(
@@ -204,7 +210,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Colors.black.withOpacity(0.3), _kDarkGreen],
+                          colors: [Colors.black.withOpacity(0.3), _K.darkGreen],
                         ),
                       ),
                     ),
@@ -245,7 +251,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                           )),
                       Text(widget.mushaf.name,
                           style: TextStyle(
-                            color: _kAccent,
+                            color: _K.accent,
                             fontSize: 11.sp,
                             fontFamily: 'Cairo',
                           )),
@@ -328,7 +334,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                 style: TextStyle(
                   fontSize: 16.sp,
                   fontWeight: FontWeight.w900,
-                  color: _kLightGreen,
+                  color: _K.lightGreen,
                   fontFamily: 'Cairo',
                 )),
             Text(label,
@@ -355,7 +361,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
         duration: const Duration(milliseconds: 180),
         padding: EdgeInsets.symmetric(horizontal: 13.w, vertical: 5.h),
         decoration: BoxDecoration(
-          color: active ? _kLightGreen : Colors.white.withOpacity(0.1),
+          color: active ? _K.lightGreen : Colors.white.withOpacity(0.1),
           borderRadius: BorderRadius.circular(8.r),
         ),
         child: Text(label,
@@ -363,7 +369,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
               fontFamily: 'Cairo',
               fontSize: 11.sp,
               fontWeight: FontWeight.w700,
-              color: active ? _kDarkGreen : Colors.white60,
+              color: active ? _K.darkGreen : Colors.white60,
             )),
       ),
     );
@@ -393,10 +399,10 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.search_off_rounded, size: 48.sp, color: Colors.grey[400]),
+            Icon(Icons.search_off_rounded, size: 48.sp, color: AppColors.textMuted),
             SizedBox(height: 10.h),
             Text("لا توجد نتائج",
-                style: TextStyle(fontFamily: 'Cairo', color: Colors.grey[400], fontSize: 14.sp)),
+                style: TextStyle(fontFamily: 'Cairo', color: AppColors.textMuted, fontSize: 14.sp)),
           ],
         ),
       );
@@ -413,9 +419,9 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
               child: _bigBtn(
                 label: "تشغيل الكل",
                 icon: Icons.play_arrow_rounded,
-                bg: _kDarkGreen,
+                bg: _K.darkGreen,
                 labelColor: Colors.white,
-                iconColor: _kLightGreen,
+                iconColor: _K.lightGreen,
                 onTap: () => playerPageBloc.add(StartPlaying(
                   moshaf: widget.mushaf,
                   reciter: widget.reciter,
@@ -433,10 +439,10 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
               return _bigBtn(
                 label: isDownloadingAll ? "إيقاف التحميل" : "تنزيل الكل",
                 icon: isDownloadingAll ? Icons.stop_circle_rounded : Icons.download_rounded,
-                bg: isDownloadingAll ? Colors.red[50]! : _kCard,
+                bg: isDownloadingAll ? Colors.red[50]! : _K.card,
                 labelColor: isDownloadingAll ? Colors.red : const Color(0xFF555555),
-                iconColor: isDownloadingAll ? Colors.red : _kDlIcon,
-                border: isDownloadingAll ? Colors.red[200] : _kBorder,
+                iconColor: isDownloadingAll ? Colors.red : _K.dlIcon,
+                border: isDownloadingAll ? Colors.red[200] : _K.border,
                 onTap: () => downloadController.downloadAllSurahs(
                   reciter: widget.reciter,
                   moshaf: widget.mushaf,
@@ -508,7 +514,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
       children: [
         Container(width: 7.w, height: 7.h, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         SizedBox(width: 4.w),
-        Text(label, style: TextStyle(fontSize: 10.sp, color: Colors.grey[500], fontFamily: 'Cairo')),
+        Text(label, style: TextStyle(fontSize: 10.sp, color: AppColors.textMuted, fontFamily: 'Cairo')),
       ],
     );
   }
@@ -525,9 +531,9 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
     return Container(
       margin: EdgeInsets.only(bottom: 8.h),
       decoration: BoxDecoration(
-        color: _kCard,
+        color: _K.card,
         borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: _kBorder),
+        border: Border.all(color: _K.border),
         boxShadow: [
           BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 8, offset: const Offset(0, 2))
         ],
@@ -541,16 +547,16 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                 width: 44.w,
                 height: 52.h,
                 decoration: BoxDecoration(
-                  border: Border(left: BorderSide(color: _kInnerBorder)),
+                  border: Border(left: BorderSide(color: _K.innerBorder)),
                 ),
                 alignment: Alignment.center,
                 child: Container(
                   width: 28.w, height: 28.h,
                   decoration: BoxDecoration(
-                    color: isMakkah ? _kMakkahBg : _kMadinahBg,
+                    color: isMakkah ? _K.makkahBg : _K.madinahBg,
                     borderRadius: BorderRadius.circular(8.r),
                     border: Border.all(
-                      color: isMakkah ? _kMakkahBdr : _kMadinahBdr,
+                      color: isMakkah ? _K.makkahBdr : _K.madinahBdr,
                       width: 1.5,
                     ),
                   ),
@@ -560,7 +566,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                     style: TextStyle(
                       fontSize: n > 99 ? 8.sp : 10.sp,
                       fontWeight: FontWeight.w700,
-                      color: isMakkah ? _kMakkahText : _kDarkGreen,
+                      color: isMakkah ? _K.makkahText : _K.darkGreen,
                       fontFamily: 'Cairo',
                     ),
                   ),
@@ -578,7 +584,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                           style: TextStyle(
                             fontSize: 15.sp,
                             fontWeight: FontWeight.w700,
-                            color: _kTextMain,
+                            color: _K.textMain,
                             fontFamily: 'AmiriQuran',
                           )),
                       SizedBox(width: 4.w),
@@ -586,7 +592,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                         "${_toArabic(quran.getVerseCount(n))} آية",
                         style: TextStyle(
                           fontSize: 10.sp,
-                          color: _kTextMuted,
+                          color: _K.textMuted,
                           fontFamily: 'Cairo',
                         ),
                       ),
@@ -602,9 +608,9 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _actionBtn(
-                      bg: _kPlayBg,
+                      bg: _K.playBg,
                       icon: Icons.play_arrow_rounded,
-                      color: _kPlayIcon,
+                      color: _K.playIcon,
                       onTap: () => _handlePlay(surah, n),
                     ),
                     SizedBox(width: 4.w),
@@ -615,18 +621,18 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                       return GestureDetector(
                         onLongPress: isCurrentlyDl ? () => _showDeleteDialog(n) : null,
                         child: _actionBtn(
-                          bg: isCurrentlyDl ? _kDlDoneBg : _kDlBg,
+                          bg: isCurrentlyDl ? _K.dlDoneBg : _K.dlBg,
                           icon: isCurrentlyDl ? Icons.check_rounded : Icons.download_rounded,
-                          color: isCurrentlyDl ? _kDlDoneIcon : _kDlIcon,
+                          color: isCurrentlyDl ? _K.dlDoneIcon : _K.dlIcon,
                           onTap: () => _handleDownload(n),
                         ),
                       );
                     }),
                     SizedBox(width: 4.w),
                     _actionBtn(
-                      bg: _kFavBg,
+                      bg: _K.favBg,
                       icon: isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                      color: isFav ? _kFavOn : _kFavOff,
+                      color: isFav ? _K.favOn : _K.favOff,
                       onTap: () => _toggleFavorite(n),
                     ),
                   ],
@@ -649,11 +655,11 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                       children: [
                         Text(
                           status == 'paused' ? "تم الإيقاف مؤقتاً" : "جاري التحميل...",
-                          style: TextStyle(fontSize: 9.sp, fontFamily: 'Cairo', color: status == 'paused' ? Colors.orange : _kDlIcon),
+                          style: TextStyle(fontSize: 9.sp, fontFamily: 'Cairo', color: status == 'paused' ? Colors.orange : _K.dlIcon),
                         ),
                         Text(
                           "%${_toArabic(progress)}",
-                          style: TextStyle(fontSize: 9.sp, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: _kDlIcon),
+                          style: TextStyle(fontSize: 9.sp, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: _K.dlIcon),
                         ),
                       ],
                     ),
@@ -663,8 +669,8 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                       child: LinearProgressIndicator(
                         value: progress / 100,
                         minHeight: 4.h,
-                        backgroundColor: _kDlBg,
-                        valueColor: AlwaysStoppedAnimation<Color>(status == 'paused' ? Colors.orange : _kDlIcon),
+                        backgroundColor: _K.dlBg,
+                        valueColor: AlwaysStoppedAnimation<Color>(status == 'paused' ? Colors.orange : _K.dlIcon),
                       ),
                     ),
                   ],
@@ -709,7 +715,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("إلغاء", style: TextStyle(fontFamily: 'Cairo'))),
-            TextButton(onPressed: () => Navigator.pop(ctx, true),  child: const Text("نعم",   style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF1B4332)))),
+            TextButton(onPressed: () => Navigator.pop(ctx, true),child: const Text("نعم",style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF1B4332)))),
           ],
         ),
       );

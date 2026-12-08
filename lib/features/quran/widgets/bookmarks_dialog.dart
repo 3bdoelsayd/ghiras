@@ -35,7 +35,7 @@ class _BookmarksDialogState extends State<BookmarksDialog> {
     final isDark = controller.isDarkMode.value;
 
     return AlertDialog(
-      backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+      backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: const Text(
         'إضافة علامة للآية',
@@ -47,7 +47,7 @@ class _BookmarksDialogState extends State<BookmarksDialog> {
         children: [
           TextField(
             controller: _nameController,
-            style: TextStyle(color: isDark ? Colors.white : Colors.black),
+            style: TextStyle(color: AppColors.textDark),
             decoration: InputDecoration(
               labelText: 'اسم العلامة (اختياري)',
               labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 14),
@@ -79,7 +79,7 @@ class _BookmarksDialogState extends State<BookmarksDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('إلغاء', style: TextStyle(color: Colors.grey, fontFamily: 'Cairo')),
+          child: Text('إلغاء', style: TextStyle(color: AppColors.textGrey, fontFamily: 'Cairo')),
         ),
         ElevatedButton(
           onPressed: () {

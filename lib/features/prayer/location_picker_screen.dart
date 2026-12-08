@@ -136,16 +136,16 @@ class LocationPickerScreen extends StatelessWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark), onPressed: () => Get.back()),
-        title: const Text("الموقع الجغرافي", style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 20, color: AppColors.textDark)),
+        leading: IconButton(icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark), onPressed: () => Get.back()),
+        title: Text("الموقع الجغرافي", style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 20, color: AppColors.textDark)),
       ),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            const Icon(Icons.location_on_rounded, size: 80, color: AppColors.primary),
+             Icon(Icons.location_on_rounded, size: 80, color: AppColors.primary),
             const SizedBox(height: 20),
-            const Text("حدد موقعك للحصول على مواقيت صلاة دقيقة", textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Cairo', fontSize: 16, color: AppColors.textGrey)),
+             Text("حدد موقعك للحصول على مواقيت صلاة دقيقة", textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Cairo', fontSize: 16, color: AppColors.textGrey)),
             const SizedBox(height: 40),
             
             // زر GPS
@@ -154,7 +154,7 @@ class LocationPickerScreen extends StatelessWidget {
               icon: ctrl.isGpsLoading.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.my_location_rounded),
               label: const Text("استخدام موقعي الحالي (GPS)", style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
+                backgroundColor: AppColors.primaryFill,
                 foregroundColor: Colors.white,
                 minimumSize: const Size(double.infinity, 55),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -162,7 +162,7 @@ class LocationPickerScreen extends StatelessWidget {
             )),
             
             const SizedBox(height: 25),
-            Row(children: [const Expanded(child: Divider()), const Padding(padding: EdgeInsets.symmetric(horizontal: 15), child: Text("أو ابحث يدوياً", style: TextStyle(fontFamily: 'Cairo', color: Colors.grey, fontSize: 12))), const Expanded(child: Divider())]),
+            Row(children: [const Expanded(child: Divider()), Padding(padding: EdgeInsets.symmetric(horizontal: 15), child: Text("أو ابحث يدوياً", style: TextStyle(fontFamily: 'Cairo', color: AppColors.textMuted, fontSize: 12))), const Expanded(child: Divider())]),
             const SizedBox(height: 25),
 
             // مربع البحث
@@ -174,7 +174,7 @@ class LocationPickerScreen extends StatelessWidget {
                 hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 14),
                 prefixIcon: Obx(() => ctrl.isSearching.value ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))) : const Icon(Icons.search)),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: AppColors.surface,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
               ),
               onSubmitted: (v) => ctrl.searchCity(v),

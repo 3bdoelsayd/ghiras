@@ -13,24 +13,30 @@ import '../logic/player_bloc/player_bloc_bloc.dart';
 import 'package:ghiras/main.dart';
 
 import 'reciter_surah_list_page.dart';
+import '../../../core/constants/app_colors.dart';
 
 // ─── Theme constants ───────────────────────────────────────────────────────────
-const _kDarkGreen   = Color(0xFF1B4332);
-const _kMidGreen    = Color(0xFF40916C);
-const _kLightGreen  = Color(0xFFD8F3DC);
-const _kAccentGreen = Color(0xFF74C69D);
-const _kBg          = Color(0xFFF7F3EE);
-const _kCard        = Colors.white;
-const _kBorder      = Color(0xFFE8E0D5);
-const _kTextPrimary = Color(0xFF1A1A1A);
-const _kTextMuted   = Color(0xFF888888);
-const _kPlayBg      = Color(0xFFFFF3E0);
-const _kPlayIcon    = Color(0xFFE67E22);
-const _kDlBg        = Color(0xFFE8F4FD);
-const _kDlIcon      = Color(0xFF2980B9);
-const _kFavBg       = Color(0xFFFFF5F5);
-const _kFavBorder   = Color(0xFFFFD6D6);
-const _kFavIcon     = Color(0xFFE53E3E);
+
+/// ألوان شاشة القرّاء، نسخة فاتحة ونسخة داكنة.
+class _K {
+  static Color get darkGreen => AppColors.isDark ? const Color(0xFF3F9B75) : const Color(0xFF1B4332);
+  static Color get midGreen => AppColors.isDark ? const Color(0xFF57B78D) : const Color(0xFF40916C);
+  static Color get lightGreen => AppColors.isDark ? const Color(0xFF1E3A2E) : const Color(0xFFD8F3DC);
+  static Color get accentGreen => const Color(0xFF74C69D);
+  static Color get bg => AppColors.background;
+  static Color get card => AppColors.surface;
+  static Color get border => AppColors.border;
+  static Color get textPrimary => AppColors.textDark;
+  static Color get textMuted => AppColors.textGrey;
+  static Color get playBg => AppColors.isDark ? const Color(0xFF3A2A16) : const Color(0xFFFFF3E0);
+  static Color get playIcon => const Color(0xFFE67E22);
+  static Color get dlBg => AppColors.isDark ? const Color(0xFF17293A) : const Color(0xFFE8F4FD);
+  static Color get dlIcon => AppColors.isDark ? const Color(0xFF5AA9E6) : const Color(0xFF2980B9);
+  static Color get favBg => AppColors.isDark ? const Color(0xFF33201F) : const Color(0xFFFFF5F5);
+  static Color get favBorder => AppColors.isDark ? const Color(0xFF5A3634) : const Color(0xFFFFD6D6);
+  static Color get favIcon => const Color(0xFFE53E3E);
+}
+
 
 class RecitersPage extends StatefulWidget {
   const RecitersPage({super.key, this.jsonData});
@@ -97,10 +103,10 @@ class _RecitersPageState extends State<RecitersPage> {
         await prefs.setString("reciters-$lang", json.encode(r1.data['reciters']));
       }
       if (r2.data != null && r2.data['riwayat'] != null) {
-        await prefs.setString("moshaf-$lang",   json.encode(r2.data));
+        await prefs.setString("moshaf-$lang",json.encode(r2.data));
       }
       if (r3.data != null && r3.data['suwar'] != null) {
-        await prefs.setString("suwar-$lang",    json.encode(r3.data['suwar']));
+        await prefs.setString("suwar-$lang",json.encode(r3.data['suwar']));
       }
     } catch (e) {
       debugPrint('Error storing data: $e');
@@ -240,12 +246,12 @@ class _RecitersPageState extends State<RecitersPage> {
                     fontSize: 16.sp,
                     fontWeight: FontWeight.w700,
                     fontFamily: 'Cairo',
-                    color: _kTextPrimary,
+                    color: _K.textPrimary,
                   )),
               SizedBox(height: 12.h),
-              _filterOption("الكل",      "all",      Icons.all_inclusive_rounded),
-              _filterOption("المفضلة",  "favorite", Icons.favorite_rounded),
-              const Divider(height: 20, color: _kBorder),
+              _filterOption("الكل","all",Icons.all_inclusive_rounded),
+              _filterOption("المفضلة","favorite", Icons.favorite_rounded),
+               Divider(height: 20, color: _K.border),
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(
@@ -276,11 +282,11 @@ class _RecitersPageState extends State<RecitersPage> {
             Container(
               width: 36.w, height: 36.h,
               decoration: BoxDecoration(
-                color: active ? _kLightGreen : const Color(0xFFF5F0EA),
+                color: active ? _K.lightGreen : const Color(0xFFF5F0EA),
                 borderRadius: BorderRadius.circular(10.r),
               ),
               child: Icon(icon,
-                color: active ? _kDarkGreen : _kTextMuted,
+                color: active ? _K.darkGreen : _K.textMuted,
                 size: 18.sp,
               ),
             ),
@@ -291,11 +297,11 @@ class _RecitersPageState extends State<RecitersPage> {
                     fontFamily: 'Cairo',
                     fontSize: 14.sp,
                     fontWeight: active ? FontWeight.w700 : FontWeight.w400,
-                    color: active ? _kDarkGreen : _kTextPrimary,
+                    color: active ? _K.darkGreen : _K.textPrimary,
                   )),
             ),
             if (active)
-              Icon(Icons.check_circle_rounded, color: _kDarkGreen, size: 20.sp),
+              Icon(Icons.check_circle_rounded, color: _K.darkGreen, size: 20.sp),
           ],
         ),
       ),
@@ -305,7 +311,7 @@ class _RecitersPageState extends State<RecitersPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: _K.bg,
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverAppBar(
@@ -313,7 +319,7 @@ class _RecitersPageState extends State<RecitersPage> {
             pinned: true,
             floating: true,
             snap: true,
-            backgroundColor: _kDarkGreen,
+            backgroundColor: _K.darkGreen,
             automaticallyImplyLeading: false,
             elevation: 0,
             flexibleSpace: FlexibleSpaceBar(
@@ -345,7 +351,7 @@ class _RecitersPageState extends State<RecitersPage> {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.black.withOpacity(0.3), _kDarkGreen],
+              colors: [Colors.black.withOpacity(0.3), _K.darkGreen],
             ),
           ),
         ),
@@ -370,7 +376,7 @@ class _RecitersPageState extends State<RecitersPage> {
                           Text(
                               "${reciters.isNotEmpty ? reciters.length : '—'} قارئاً من حول العالم",
                               style: TextStyle(
-                                color: _kAccentGreen,
+                                color: _K.accentGreen,
                                 fontSize: 11.sp,
                                 fontFamily: 'Cairo',
                               )),
@@ -423,7 +429,7 @@ class _RecitersPageState extends State<RecitersPage> {
 
   Widget _buildTabsRow() {
     return Container(
-      color: _kDarkGreen,
+      color: _K.darkGreen,
       padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 10.h),
       child: Row(
         children: [
@@ -443,7 +449,7 @@ class _RecitersPageState extends State<RecitersPage> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.radio_rounded, color: _kAccentGreen, size: 14.sp),
+                  Icon(Icons.radio_rounded, color: _K.accentGreen, size: 14.sp),
                   SizedBox(width: 6.w),
                   Text(
                     "الإذاعة",
@@ -473,7 +479,7 @@ class _RecitersPageState extends State<RecitersPage> {
         duration: const Duration(milliseconds: 200),
         padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 4.h),
         decoration: BoxDecoration(
-          color: active ? _kLightGreen : Colors.white.withOpacity(0.12),
+          color: active ? _K.lightGreen : Colors.white.withOpacity(0.12),
           borderRadius: BorderRadius.circular(8.r),
         ),
         child: Text(label,
@@ -481,7 +487,7 @@ class _RecitersPageState extends State<RecitersPage> {
               fontFamily: 'Cairo',
               fontSize: 10.sp,
               fontWeight: FontWeight.w700,
-              color: active ? _kDarkGreen : Colors.white.withOpacity(0.75),
+              color: active ? _K.darkGreen : Colors.white.withOpacity(0.75),
             )),
       ),
     );
@@ -489,7 +495,7 @@ class _RecitersPageState extends State<RecitersPage> {
 
   Widget _buildBody() {
     if (isLoading) {
-      return const Center(child: CircularProgressIndicator(color: _kDarkGreen));
+      return  Center(child: CircularProgressIndicator(color: _K.darkGreen));
     }
 
     try {
@@ -532,12 +538,12 @@ class _RecitersPageState extends State<RecitersPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.search_off_rounded, size: 64.sp, color: _kTextMuted.withOpacity(0.5)),
+            Icon(Icons.search_off_rounded, size: 64.sp, color: _K.textMuted.withOpacity(0.5)),
             SizedBox(height: 16.h),
             Text(
               "لم نتمكن من العثور على نتائج",
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'Cairo', color: _kTextPrimary, fontSize: 16.sp, fontWeight: FontWeight.w700),
+              style: TextStyle(fontFamily: 'Cairo', color: _K.textPrimary, fontSize: 16.sp, fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -552,17 +558,17 @@ class _RecitersPageState extends State<RecitersPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off_rounded, size: 64.sp, color: _kTextMuted.withOpacity(0.5)),
+            Icon(Icons.cloud_off_rounded, size: 64.sp, color: _K.textMuted.withOpacity(0.5)),
             SizedBox(height: 16.h),
             Text(
               "حدث خطأ غير متوقع",
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'Cairo', color: _kTextPrimary, fontSize: 16.sp, fontWeight: FontWeight.w700),
+              style: TextStyle(fontFamily: 'Cairo', color: _K.textPrimary, fontSize: 16.sp, fontWeight: FontWeight.w700),
             ),
             SizedBox(height: 24.h),
             ElevatedButton(
               onPressed: fetchReciters,
-              style: ElevatedButton.styleFrom(backgroundColor: _kDarkGreen),
+              style: ElevatedButton.styleFrom(backgroundColor: _K.darkGreen),
               child: const Text("إعادة المحاولة", style: TextStyle(color: Colors.white, fontFamily: 'Cairo')),
             ),
           ],
@@ -588,9 +594,9 @@ class _RecitersPageState extends State<RecitersPage> {
           isTablet ? 8 : 10.h,
         ),
         decoration: BoxDecoration(
-          color: _kCard,
+          color: _K.card,
           borderRadius: BorderRadius.circular(16.r),
-          border: Border.all(color: _kBorder),
+          border: Border.all(color: _K.border),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(16.r),
@@ -610,20 +616,20 @@ class _RecitersPageState extends State<RecitersPage> {
                 Theme(
                   data: Theme.of(context).copyWith(
                     dividerColor: Colors.transparent,
-                    splashColor: _kDarkGreen.withOpacity(0.1),
+                    splashColor: _K.darkGreen.withOpacity(0.1),
                   ),
                   child: ExpansionTile(
                     tilePadding: EdgeInsets.symmetric(
                       horizontal: isTablet ? 16 : 14.w, 
                       vertical: isTablet ? 6 : 8.h,
                     ),
-                    iconColor: _kDarkGreen,
-                    collapsedIconColor: _kTextMuted,
+                    iconColor: _K.darkGreen,
+                    collapsedIconColor: _K.textMuted,
                     leading: Container(
                       width: avatarSize, height: avatarSize,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [_kDarkGreen, _kMidGreen],
+                        gradient: LinearGradient(
+                          colors: [_K.darkGreen, _K.midGreen],
                           begin: Alignment.topRight,
                           end: Alignment.bottomLeft,
                         ),
@@ -650,7 +656,7 @@ class _RecitersPageState extends State<RecitersPage> {
                                     fontFamily: 'Cairo',
                                     fontSize: fontSize,
                                     fontWeight: FontWeight.w700,
-                                    color: _kTextPrimary,
+                                    color: _K.textPrimary,
                                   )),
                               Text(
                                   reciter.moshaf.isNotEmpty
@@ -659,7 +665,7 @@ class _RecitersPageState extends State<RecitersPage> {
                                   style: TextStyle(
                                     fontFamily: 'Cairo',
                                     fontSize: subtitleSize,
-                                    color: _kTextMuted,
+                                    color: _K.textMuted,
                                   )),
                             ],
                           ),
@@ -670,13 +676,13 @@ class _RecitersPageState extends State<RecitersPage> {
                             duration: const Duration(milliseconds: 200),
                             width: favBoxSize, height: favBoxSize,
                             decoration: BoxDecoration(
-                              color: isFav ? const Color(0xFFFFE4E4) : _kFavBg,
+                              color: isFav ? const Color(0xFFFFE4E4) : _K.favBg,
                               borderRadius: BorderRadius.circular(9.r),
-                              border: Border.all(color: _kFavBorder),
+                              border: Border.all(color: _K.favBorder),
                             ),
                             child: Icon(
                               isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              color: _kFavIcon,
+                              color: _K.favIcon,
                               size: isTablet ? 15.0 : 16.sp,
                             ),
                           ),
@@ -711,7 +717,7 @@ class _RecitersPageState extends State<RecitersPage> {
       ),
       borderRadius: BorderRadius.only(
         bottomRight: Radius.circular(16.r),
-        bottomLeft:  Radius.circular(16.r),
+        bottomLeft:Radius.circular(16.r),
       ),
       child: Container(
         padding: EdgeInsets.symmetric(
@@ -719,7 +725,7 @@ class _RecitersPageState extends State<RecitersPage> {
           vertical: isTablet ? 8 : 10.h,
         ),
         decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: _kBorder)),
+          border: Border(top: BorderSide(color: _K.border)),
         ),
         child: Row(
           children: [
@@ -727,11 +733,11 @@ class _RecitersPageState extends State<RecitersPage> {
               width: isTablet ? 26.0 : 30.w, 
               height: isTablet ? 26.0 : 30.h,
               decoration: BoxDecoration(
-                color: _kLightGreen,
+                color: _K.lightGreen,
                 borderRadius: BorderRadius.circular(8.r),
                 border: Border.all(color: const Color(0xFFC3E6CB)),
               ),
-              child: Icon(Icons.menu_book_rounded, color: _kDarkGreen, size: isTablet ? 13.0 : 15.sp),
+              child: Icon(Icons.menu_book_rounded, color: _K.darkGreen, size: isTablet ? 13.0 : 15.sp),
             ),
             SizedBox(width: 10.w),
             Expanded(
@@ -750,7 +756,7 @@ class _RecitersPageState extends State<RecitersPage> {
                     style: TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: isTablet ? 9.5 : 10.sp,
-                      color: moshaf.surahTotal == 114 ? _kDarkGreen : Colors.orange,
+                      color: moshaf.surahTotal == 114 ? _K.darkGreen : Colors.orange,
                     ),
                   ),
                 ],
@@ -760,17 +766,17 @@ class _RecitersPageState extends State<RecitersPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _actionButton(
-                  bg: _kPlayBg,
+                  bg: _K.playBg,
                   icon: Icons.play_circle_outline_rounded,
-                  iconColor: _kPlayIcon,
+                  iconColor: _K.playIcon,
                   tooltip: "تشغيل",
                   onTap: () => _startPlaying(reciter, moshaf),
                 ),
                 SizedBox(width: 6.w),
                 _actionButton(
-                  bg: _kDlBg,
+                  bg: _K.dlBg,
                   icon: Icons.download_for_offline_outlined,
-                  iconColor: _kDlIcon,
+                  iconColor: _K.dlIcon,
                   tooltip: "تنزيل",
                   onTap: () => playerPageBloc.add(
                     DownloadAllSurahs(moshaf: moshaf, reciter: reciter),

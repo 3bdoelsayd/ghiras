@@ -75,30 +75,30 @@ class _GhirasBottomBar extends StatelessWidget {
               isTablet ? 12 : 10.h,
             ),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(20.r),
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Colors.white,
-                  Color(0xFFFDFDFD),
-                  Color(0xFFF5F5F5), // تدرج خفيف يعطي إيحاء 3D
+                  AppColors.surface,
+                  AppColors.surface,
+                  AppColors.surfaceAlt, // تدرج خفيف يعطي إيحاء 3D
                 ],
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.12),
+                  color: AppColors.shadow,
                   blurRadius: 15,
                   offset: const Offset(0, 8),
                 ),
                 BoxShadow(
-                  color: Colors.white.withOpacity(0.8),
+                  color: AppColors.isDark ? Colors.transparent : Colors.white.withOpacity(0.8),
                   blurRadius: 2,
                   offset: const Offset(0, -1),
                 ),
               ],
-              border: Border.all(color: Colors.white, width: 0.5),
+              border: Border.all(color: AppColors.isDark ? AppColors.border : Colors.white, width: 0.5),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -220,7 +220,7 @@ class _NavItem extends StatelessWidget {
                 child: Icon(
                   isSelected ? activeIcon : icon,
                   key: ValueKey<bool>(isSelected),
-                  color: isSelected ? AppColors.primary : Colors.grey.shade400,
+                  color: isSelected ? AppColors.primary : AppColors.textMuted,
                   size: iconSize,
                 ),
               ),

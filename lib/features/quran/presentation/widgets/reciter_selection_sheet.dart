@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../data/reciters_data.dart';
 import '../../logic/intelligent_comparison_controller.dart';
 import '../../logic/reciter_audio_controller.dart';
+import '../../../../core/constants/app_colors.dart';
 
 /// شاشة اختيار القارئ المرجعي للمقارنة
 class ReciterSelectionBottomSheet extends StatelessWidget {
@@ -14,8 +15,8 @@ class ReciterSelectionBottomSheet extends StatelessWidget {
     final audioController = Get.find<ReciterAudioController>();
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
@@ -80,24 +81,24 @@ class ReciterSelectionBottomSheet extends StatelessWidget {
 
                   return ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: isSelected ? Colors.teal : Colors.grey.shade300,
+                      backgroundColor: isSelected ? Colors.teal : AppColors.surfaceAlt,
                       child: Icon(
                         isSelected ? Icons.check : Icons.person,
-                        color: isSelected ? Colors.white : Colors.grey.shade600,
+                        color: isSelected ? Colors.white : AppColors.textGrey,
                       ),
                     ),
                     title: Text(
                       reciter.nameAr,
                       style: TextStyle(
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        color: isSelected ? Colors.teal : Colors.black87,
+                        color: isSelected ? Colors.teal : AppColors.textDark,
                       ),
                     ),
                     subtitle: Text(
                       reciter.name,
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade600,
+                        color: AppColors.textGrey,
                       ),
                     ),
                     trailing: Row(
@@ -145,17 +146,17 @@ class ReciterSelectionBottomSheet extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.amber.shade50,
-              border: Border(top: BorderSide(color: Colors.grey.shade300)),
+              color: AppColors.isDark ? const Color(0xFF3A2E14) : Colors.amber.shade50,
+              border: Border(top: BorderSide(color: AppColors.border)),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(Icons.info_outline, color: Colors.amber, size: 20),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'اضغط ▶️ لسماع عينة من القارئ',
-                    style: TextStyle(fontSize: 13, color: Colors.black54),
+                    style: TextStyle(fontSize: 13, color: AppColors.textGrey),
                   ),
                 ),
               ],

@@ -60,7 +60,7 @@ class TasbeehScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _buildStatItem('إجمالي التسبيح', '${controller.totalCount.value}', Icons.all_inclusive_rounded),
-              Container(width: 1, height: 30, color: Colors.grey.withOpacity(0.2)),
+              Container(width: 1, height: 30, color: AppColors.border),
               _buildStatItem('التحدي الحالي', controller.selectedTarget.value == 0 ? 'لا يوجد' : '${controller.selectedTarget.value}', Icons.emoji_events_rounded),
             ],
           ),
@@ -74,8 +74,8 @@ class TasbeehScreen extends StatelessWidget {
       children: [
         Icon(icon, color: AppColors.primary, size: 20),
         const SizedBox(height: 4),
-        Text(label, style: const TextStyle(fontSize: 10, color: AppColors.textGrey, fontFamily: 'Cairo')),
-        Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark, fontFamily: 'Cairo')),
+        Text(label, style: TextStyle(fontSize: 10, color: AppColors.textGrey, fontFamily: 'Cairo')),
+        Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark, fontFamily: 'Cairo')),
       ],
     );
   }
@@ -86,7 +86,7 @@ class TasbeehScreen extends StatelessWidget {
         children: [
           Obx(() => Text(
             '${controller.count.value}',
-            style: const TextStyle(fontSize: 80, fontWeight: FontWeight.w900, color: AppColors.primary, fontFamily: 'Cairo'),
+            style: TextStyle(fontSize: 80, fontWeight: FontWeight.w900, color: AppColors.primary, fontFamily: 'Cairo'),
           )),
           const SizedBox(height: 40),
           GestureDetector(
@@ -96,7 +96,7 @@ class TasbeehScreen extends StatelessWidget {
               height: 200,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white,
+                color: AppColors.surface,
                 boxShadow: [
                   BoxShadow(color: AppColors.primary.withOpacity(0.15), blurRadius: 40, offset: const Offset(0, 20)),
                 ],
@@ -106,10 +106,10 @@ class TasbeehScreen extends StatelessWidget {
                 child: Container(
                   width: 140,
                   height: 140,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: LinearGradient(
-                      colors: [AppColors.primary, AppColors.prayerCardGrad2],
+                      colors: [AppColors.prayerCardGrad1, AppColors.prayerCardGrad2],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -166,9 +166,9 @@ class TasbeehScreen extends StatelessWidget {
           width: 100,
           margin: const EdgeInsets.only(right: 12),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.primary : Colors.white,
+            color: isSelected ? AppColors.primaryFill : AppColors.surface,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: isSelected ? AppColors.primary : Colors.black12),
+            border: Border.all(color: isSelected ? AppColors.primary : AppColors.border),
             boxShadow: [
               if (isSelected) BoxShadow(color: AppColors.primary.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4)),
             ],

@@ -70,7 +70,7 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
               constraints: const BoxConstraints(maxWidth: 650),
               child: Container(
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFEFBF6),
+                  color: AppColors.quranPage,
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withOpacity(isDark ? 0.4 : 0.1),
@@ -166,7 +166,7 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
             style: TextStyle(
               fontSize: 12,
               fontFamily: 'cairo',
-              color: isDark ? Colors.white54 : AppColors.primary,
+              color: AppColors.primary,
             ),
           ),
           Text(
@@ -174,7 +174,7 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
             style: TextStyle(
               fontSize: 12,
               fontFamily: 'cairo',
-              color: isDark ? Colors.white54 : AppColors.primary,
+              color: AppColors.primary,
             ),
           ),
         ],
@@ -196,7 +196,7 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
             fontSize: 16,
             fontFamily: 'cairo',
             fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white38 : AppColors.primary,
+            color: AppColors.primary,
           ),
         ),
       ),
@@ -244,7 +244,7 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
               fontSize: fontSize,
               fontWeight: FontWeight.normal,
               height: 1.4,
-              color: isDark ? Colors.white : Colors.black,
+              color: AppColors.textDark,
             ),
             children: _buildWordSpans(
               context,
@@ -291,7 +291,7 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
         text: i == 0 ? word.text : ' ${word.text}',
         style: widget.tasmee?.styleFor(word.surah, word.ayah, word.wordIndex, isDark) ??
             TextStyle(
-          color: isDark ? Colors.white : Colors.black,
+          color: AppColors.textDark,
           backgroundColor: isSelected
               ? AppColors.primary.withOpacity(0.2)
               : isSelectedKey
@@ -357,7 +357,7 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
             fontFamily: 'cairo',
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : const Color(0xFF8B7355),
+            color: isDark ? Colors.white : AppColors.gold,
           ),
         ),
       ),
@@ -375,8 +375,8 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
         'assets/images/Basmala.png',
         fit: BoxFit.contain,
         color: isSpecialPage
-            ? const Color(0xFF2E7D32)
-            : (isDark ? Colors.white : AppColors.primary.withOpacity(0.9)),
+            ? AppColors.primary
+            : AppColors.primary.withOpacity(0.9),
       ),
     );
   }

@@ -61,8 +61,8 @@ class _AyahOptionsSheetState extends State<AyahOptionsSheet> {
     final audio = Get.find<QuranAudioController>();
     final mushaf = Get.find<MushafController>();
     final isDark = mushaf.isDarkMode.value;
-    final bgColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    final textColor = isDark ? Colors.white : AppColors.textDark;
+    final bgColor = AppColors.surface;
+    final textColor = AppColors.textDark;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -77,7 +77,7 @@ class _AyahOptionsSheetState extends State<AyahOptionsSheet> {
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: isDark ? Colors.white24 : Colors.grey[300],
+              color: AppColors.divider,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -210,7 +210,7 @@ class _AyahOptionsSheetState extends State<AyahOptionsSheet> {
           _buildRowOption(
             icon: Icons.copy_rounded,
             title: 'نسخ النص',
-            color: Colors.grey,
+            color: AppColors.textGrey,
             isDark: isDark,
             onTap: () {
               Clipboard.setData(ClipboardData(text: widget.ayahText));
@@ -253,11 +253,11 @@ class _AyahOptionsSheetState extends State<AyahOptionsSheet> {
                   fontFamily: 'Cairo',
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white : AppColors.textDark,
+                  color: AppColors.textDark,
                 ),
               ),
               const Spacer(),
-              if (trailing != null) trailing else const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Colors.grey),
+              if (trailing != null) trailing else  Icon(Icons.arrow_forward_ios_rounded, size: 12, color: AppColors.textMuted),
             ],
           ),
         ),

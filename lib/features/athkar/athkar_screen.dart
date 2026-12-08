@@ -116,7 +116,7 @@ class _AthkarScreenState extends State<AthkarScreen> {
     return SliverAppBar(
       expandedHeight: 150,
       pinned: true,
-      backgroundColor: AppColors.primary,
+      backgroundColor: AppColors.primaryFill,
       elevation: 0,
       centerTitle: true,
       automaticallyImplyLeading: false,
@@ -220,7 +220,7 @@ class _AthkarScreenState extends State<AthkarScreen> {
         const SizedBox(width: 10),
         Text(
           title,
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.textDark, fontFamily: 'Cairo'),
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.textDark, fontFamily: 'Cairo'),
         ),
       ],
     );
@@ -230,9 +230,9 @@ class _AthkarScreenState extends State<AthkarScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10)],
+        boxShadow: [BoxShadow(color: AppColors.shadow, blurRadius: 10)],
       ),
       child: TextField(
         controller: _searchController,
@@ -240,8 +240,8 @@ class _AthkarScreenState extends State<AthkarScreen> {
         textAlign: TextAlign.right,
         decoration: InputDecoration(
           hintText: 'ابحث عن أذكار أخرى...',
-          hintStyle: const TextStyle(color: AppColors.textGrey, fontSize: 14, fontFamily: 'Cairo'),
-          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary),
+          hintStyle: TextStyle(color: AppColors.textGrey, fontSize: 14, fontFamily: 'Cairo'),
+          prefixIcon: Icon(Icons.search_rounded, color: AppColors.primary),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
         ),
@@ -253,7 +253,7 @@ class _AthkarScreenState extends State<AthkarScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           onTap: () => _navigateToDetails(item),
@@ -262,22 +262,22 @@ class _AthkarScreenState extends State<AthkarScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.black.withOpacity(0.03)),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               children: [
                 CircleAvatar(
                   backgroundColor: AppColors.primary.withOpacity(0.05),
-                  child: const Icon(Icons.spa_rounded, color: AppColors.primary, size: 20),
+                  child: Icon(Icons.spa_rounded, color: AppColors.primary, size: 20),
                 ),
                 const SizedBox(width: 15),
                 Expanded(
                   child: Text(
                     item['category'] ?? 'ذكر',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark, fontFamily: 'Cairo'),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark, fontFamily: 'Cairo'),
                   ),
                 ),
-                const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.black12),
+                 Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.divider),
               ],
             ),
           ),

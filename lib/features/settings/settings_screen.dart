@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/theme_controller.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/services/prayer_service.dart';
 import '../../core/services/notification_service.dart';
@@ -313,10 +314,10 @@ class SettingsScreen extends StatelessWidget {
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
+        title: Text(
           'الإعدادات',
           style: TextStyle(
             fontWeight: FontWeight.w900,
@@ -331,6 +332,9 @@ class SettingsScreen extends StatelessWidget {
         children: [
           _buildDateCard(context, hijriDate, meladiDate),
           const SizedBox(height: 8),
+
+          const SettingSectionHeader(title: "المظهر"),
+          _buildThemeCard(),
 
           const SettingSectionHeader(title: "مواقيت الصلاة"),
           _buildCard([
@@ -450,11 +454,11 @@ class SettingsScreen extends StatelessWidget {
 
         // المدينة المختارة حالياً
         Obx(() => ListTile(
-          leading: const Icon(Icons.location_on_rounded, color: AppColors.primary),
+          leading: Icon(Icons.location_on_rounded, color: AppColors.primary),
           title: const Text("المدينة الحالية", style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           trailing: Text(
             controller.manualLocationName.value,
-            style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
+            style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
           ),
         )),
 
@@ -472,22 +476,22 @@ class SettingsScreen extends StatelessWidget {
                   style: const TextStyle(fontFamily: 'Cairo', fontSize: 14),
                   decoration: InputDecoration(
                     hintText: "ابحث عن أي مدينة في العالم...",
-                    hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Colors.grey),
+                    hintStyle: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: AppColors.textGrey),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     filled: true,
-                    fillColor: Colors.grey.withOpacity(0.08),
+                    fillColor: AppColors.surfaceAlt,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide.none,
                     ),
-                    prefixIcon: const Icon(Icons.search_rounded, color: Colors.grey, size: 20),
+                    prefixIcon: Icon(Icons.search_rounded, color: AppColors.textMuted, size: 20),
                   ),
                   onSubmitted: (v) => controller.searchCityByName(v),
                 ),
               ),
               const SizedBox(width: 8),
               Obx(() => controller.isSearchingCity.value
-                  ? const Padding(
+                  ? Padding(
                 padding: EdgeInsets.all(12),
                 child: SizedBox(
                   width: 22, height: 22,
@@ -497,7 +501,7 @@ class SettingsScreen extends StatelessWidget {
                   : ElevatedButton(
                 onPressed: () => controller.searchCityByName(searchController.text),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: AppColors.primaryFill,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   elevation: 0,
@@ -530,9 +534,9 @@ class SettingsScreen extends StatelessWidget {
         // المدن المحفوظة (اختيار سريع)
         Padding(
           padding: const EdgeInsets.only(right: 16, bottom: 8, top: 4),
-          child: const Text(
+          child: Text(
             "اختيار سريع",
-            style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold),
+            style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textGrey, fontWeight: FontWeight.bold),
           ),
         ),
         SizedBox(
@@ -552,7 +556,7 @@ class SettingsScreen extends StatelessWidget {
                     duration: const Duration(milliseconds: 200),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: isSelected ? AppColors.primary : Colors.grey.withOpacity(0.1),
+                      color: isSelected ? AppColors.primary : AppColors.surfaceAlt,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -576,14 +580,78 @@ class SettingsScreen extends StatelessWidget {
   }
 
 
+  Widget _buildThemeCard() {
+    final themeController = Get.find<ThemeController>();
+    return _buildCard([
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        child: Obx(
+          () => Row(
+            children: [
+              _themeOption(themeController, ThemeMode.light,
+                  Icons.light_mode_rounded, "فاتح"),
+              const SizedBox(width: 8),
+              _themeOption(themeController, ThemeMode.dark,
+                  Icons.dark_mode_rounded, "داكن"),
+              const SizedBox(width: 8),
+              _themeOption(themeController, ThemeMode.system,
+                  Icons.brightness_auto_rounded, "حسب النظام"),
+            ],
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _themeOption(
+      ThemeController controller, ThemeMode mode, IconData icon, String label) {
+    final bool selected = controller.mode.value == mode;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => controller.setMode(mode),
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.primary.withOpacity(0.12)
+                : AppColors.surfaceAlt,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.border,
+            ),
+          ),
+          child: Column(
+            children: [
+              Icon(icon,
+                  size: 22,
+                  color: selected ? AppColors.primary : AppColors.textGrey),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+                  color: selected ? AppColors.primary : AppColors.textGrey,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildCard(List<Widget> children) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: AppColors.shadow,
             blurRadius: 10,
             offset: const Offset(0, 4),
           )
@@ -603,8 +671,8 @@ class SettingsScreen extends StatelessWidget {
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [AppColors.primary, AppColors.prayerCardGrad2],
+          gradient: LinearGradient(
+            colors: [AppColors.prayerCardGrad1, AppColors.prayerCardGrad2],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -726,7 +794,7 @@ class SettingsScreen extends StatelessWidget {
           style: const TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.bold)
       ),
       subtitle: subtitle != null ? Text(subtitle, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12)) : null,
-      trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+      trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.textMuted),
     );
   }
 
@@ -796,7 +864,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           child: Text(
             "${_toArabicNumbers(hour.toString().padLeft(2, '0'))}:${_toArabicNumbers(m.toString().padLeft(2, '0'))} $amPm",
-            style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
+            style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
           ),
         ),
       );
@@ -865,7 +933,7 @@ class SettingsScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("إغلاق", style: TextStyle(fontFamily: 'Cairo', color: AppColors.primary)),
+            child: Text("إغلاق", style: TextStyle(fontFamily: 'Cairo', color: AppColors.primary)),
           )
         ],
       ),
@@ -894,12 +962,12 @@ class SettingsScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14)),
-                Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(subtitle, style: TextStyle(fontSize: 12, color: AppColors.textGrey)),
               ],
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.copy_rounded, size: 18, color: Colors.grey),
+            icon: Icon(Icons.copy_rounded, size: 18, color: AppColors.textMuted),
             onPressed: onCopy,
           )
         ],
@@ -932,7 +1000,7 @@ class SettingsScreen extends StatelessWidget {
                         Navigator.pop(context);
                       },
                       trailing: controller.manualLocationName.value == cityName
-                          ? const Icon(Icons.check_circle, color: AppColors.primary)
+                          ? Icon(Icons.check_circle, color: AppColors.primary)
                           : null,
                     );
                   },

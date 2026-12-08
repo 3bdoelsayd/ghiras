@@ -83,7 +83,7 @@ class SupportDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text("إغلاق", style: TextStyle(fontFamily: 'Cairo', color: AppColors.primary)),
+          child: Text("إغلاق", style: TextStyle(fontFamily: 'Cairo', color: AppColors.primary)),
         )
       ],
     );
@@ -126,11 +126,11 @@ class SupportDialog extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14)),
-                  Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  Text(subtitle, style: TextStyle(fontSize: 11, color: AppColors.textGrey)),
                 ],
               ),
             ),
-            Icon(isCopyable ? Icons.copy_rounded : Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+            Icon(isCopyable ? Icons.copy_rounded : Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.textMuted),
           ],
         ),
       ),

@@ -41,7 +41,7 @@ class _ScreenShotPreviewPageState extends State<ScreenShotPreviewPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('معاينة الآية', style: TextStyle(fontFamily: 'cairo')),
         backgroundColor: AppColors.primary,
@@ -113,7 +113,7 @@ class _ScreenShotPreviewPageState extends State<ScreenShotPreviewPage> {
                 color: backgroundColors[i],
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: selectedThemeIndex == i ? AppColors.primary : Colors.grey.shade300,
+                  color: selectedThemeIndex == i ? AppColors.primary : AppColors.divider,
                   width: 2,
                 ),
               ),
@@ -183,7 +183,7 @@ class _ScreenShotPreviewPageState extends State<ScreenShotPreviewPage> {
       spans.add(TextSpan(text: quran.getVerse(widget.surahNumber, i)));
       spans.add(TextSpan(
         text: ' (${_toArabicNumber(i)}) ',
-        style: const TextStyle(color: AppColors.secondary, fontWeight: FontWeight.bold),
+        style: TextStyle(color: AppColors.secondary, fontWeight: FontWeight.bold),
       ));
     }
     return spans;

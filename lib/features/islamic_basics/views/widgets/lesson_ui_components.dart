@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
+import '../../../../core/constants/app_colors.dart';
 
 // ==========================================================
 // 1) تعيين أيقونة ولون لكل درس (بدل الصور الفوتوغرافية)
@@ -51,7 +52,7 @@ class LessonCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -88,11 +89,11 @@ class LessonCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             title,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                               fontFamily: 'cairo',
-                              color: Color(0xFF2D3436),
+                              color: AppColors.textDark,
                             ),
                           ),
                         ),
@@ -134,7 +135,7 @@ class LessonCard extends StatelessWidget {
                               builder: (context, value, _) => LinearProgressIndicator(
                                 value: value,
                                 minHeight: 8,
-                                backgroundColor: const Color(0xFFF1F2F6),
+                                backgroundColor: AppColors.surfaceAlt,
                                 valueColor: AlwaysStoppedAnimation(visual.color),
                               ),
                             ),
@@ -418,7 +419,7 @@ class _LessonCompletionViewState extends State<LessonCompletionView>
             if (widget.totalQuestions > 0) ...[
               const SizedBox(height: 10),
               Text('${widget.score} من ${widget.totalQuestions} إجابات صحيحة',
-                  style: const TextStyle(fontSize: 14, color: Colors.grey, fontFamily: 'cairo')),
+                  style: TextStyle(fontSize: 14, color: AppColors.textGrey, fontFamily: 'cairo')),
             ],
             const SizedBox(height: 28),
             ElevatedButton(

@@ -112,8 +112,8 @@ class _MushafReaderState extends State<MushafReader> {
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        backgroundColor: const Color(0xFFFBF9F3),
-        title: const Text(
+        backgroundColor: AppColors.surface,
+        title: Text(
           'تم بحمد الله',
           textAlign: TextAlign.center,
           style: TextStyle(
@@ -123,14 +123,14 @@ class _MushafReaderState extends State<MushafReader> {
             fontSize: 20,
           ),
         ),
-        content: const Text(
+        content: Text(
           'لقد أتممت ورد اليوم بنجاح\nتقبل الله طاعتك',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: 'cairo',
             fontSize: 15,
             height: 1.8,
-            color: Colors.black87,
+            color: AppColors.textDark,
           ),
         ),
         actionsAlignment: MainAxisAlignment.center,
@@ -153,7 +153,7 @@ class _MushafReaderState extends State<MushafReader> {
               Navigator.pop(context); // Close reader
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
+              backgroundColor: AppColors.primaryFill,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 12),
             ),
@@ -224,7 +224,7 @@ class _MushafReaderState extends State<MushafReader> {
       builder: (context) => AlertDialog(
         shape:
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-        title: const Text(
+        title: Text(
           'دعاء ختم القرآن',
           textAlign: TextAlign.center,
           style: TextStyle(
@@ -251,7 +251,7 @@ class _MushafReaderState extends State<MushafReader> {
                 Navigator.pop(context);
               },
               style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: AppColors.primaryFill,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(15))),
               child: const Text('تقبل الله منّا ومنكم',
@@ -267,7 +267,6 @@ class _MushafReaderState extends State<MushafReader> {
   @override
   Widget build(BuildContext context) {
     final info = PageSurahMap.getPageInfo(_currentPage);
-    final isDark = Get.find<MushafController>().isDarkMode.value;
     final target = _todayTargetPage;
 
     double wirdProgress = 0.0;
@@ -285,21 +284,21 @@ class _MushafReaderState extends State<MushafReader> {
 
     return Scaffold(
       backgroundColor:
-      isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFBF9F3),
+      AppColors.quranPage,
       appBar: AppBar(
         backgroundColor:
-        isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFBF9F3),
+        AppColors.quranPage,
         elevation: 0,
         toolbarHeight: 45, // تقليل ارتفاع التولبار لتوفير مساحة
         centerTitle: true,
         iconTheme:
-        IconThemeData(color: isDark ? Colors.white : AppColors.textDark, size: 20),
+        IconThemeData(color: AppColors.textDark, size: 20),
         actions: [
           IconButton(
             tooltip: 'تسميع',
             icon: Icon(
               Icons.mic_rounded,
-              color: isDark ? Colors.white : AppColors.textDark,
+              color: AppColors.textDark,
             ),
             onPressed: () {
               if (_currentPage < 1) return;
@@ -317,7 +316,7 @@ class _MushafReaderState extends State<MushafReader> {
                 isSaved ? Icons.bookmark_added_rounded : Icons.bookmark_add_outlined,
                 color: isSaved 
                     ? Colors.green 
-                    : (isDark ? Colors.white : AppColors.textDark),
+                    : (AppColors.textDark),
               ),
               onPressed: () {
                 final info = PageSurahMap.getPageInfo(_currentPage);
@@ -351,7 +350,7 @@ class _MushafReaderState extends State<MushafReader> {
             Text(
               info['surah'] ?? '',
               style: TextStyle(
-                color: isDark ? Colors.white : AppColors.textDark,
+                color: AppColors.textDark,
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
                 fontFamily: 'Cairo',
@@ -360,7 +359,7 @@ class _MushafReaderState extends State<MushafReader> {
             Text(
               'الجزء ${info['juz']} • صفحة $_currentPage',
               style: TextStyle(
-                color: isDark ? Colors.white54 : Colors.grey[600],
+                color: AppColors.textGrey,
                 fontSize: 10,
                 fontFamily: 'Cairo',
               ),
@@ -388,7 +387,7 @@ class _MushafReaderState extends State<MushafReader> {
               right: 0,
               child: Container(
                 height: 4,
-                color: Colors.black12,
+                color: AppColors.divider,
                 child: FractionallySizedBox(
                   alignment: Alignment.centerRight,
                   widthFactor: wirdProgress,
@@ -439,7 +438,7 @@ class _MushafReaderState extends State<MushafReader> {
         child: Obx(() => Row(
           children: [
             IconButton(
-              icon: const Icon(Icons.skip_previous_rounded, size: 22, color: AppColors.primary),
+              icon: Icon(Icons.skip_previous_rounded, size: 22, color: AppColors.primary),
               onPressed: audio.playPreviousAyah,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
@@ -459,7 +458,7 @@ class _MushafReaderState extends State<MushafReader> {
               onPressed: audio.togglePlay,
             ),
             IconButton(
-              icon: const Icon(Icons.skip_next_rounded, size: 22, color: AppColors.primary),
+              icon: Icon(Icons.skip_next_rounded, size: 22, color: AppColors.primary),
               onPressed: audio.playNextAyah,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
@@ -481,7 +480,7 @@ class _MushafReaderState extends State<MushafReader> {
                       if (timerService.isActive)
                         Text(
                           timerService.formattedRemainingTime,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             color: AppColors.primary,
                             fontWeight: FontWeight.bold,
@@ -493,7 +492,7 @@ class _MushafReaderState extends State<MushafReader> {
                   LinearProgressIndicator(
                     value: audio.progress.value,
                     backgroundColor: Colors.black12,
-                    valueColor: const AlwaysStoppedAnimation<Color>(
+                    valueColor:AlwaysStoppedAnimation<Color>(
                         AppColors.primary),
                   ),
                 ],
@@ -503,13 +502,13 @@ class _MushafReaderState extends State<MushafReader> {
               icon: Icon(
                 timerService.isActive ? Icons.timer_rounded : Icons.timer_outlined,
                 size: 20,
-                color: timerService.isActive ? AppColors.primary : Colors.grey,
+                color: timerService.isActive ? AppColors.primary : AppColors.textMuted,
               ),
               onPressed: () => SleepTimerDialog.show(context),
             ),
             IconButton(
-              icon: const Icon(Icons.close_rounded,
-                  size: 20, color: Colors.grey),
+              icon: Icon(Icons.close_rounded,
+                  size: 20, color: AppColors.textMuted),
               onPressed: audio.stop,
             ),
           ],

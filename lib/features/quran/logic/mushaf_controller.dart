@@ -8,7 +8,8 @@ import '../data/quran_database_service.dart'; // ← الجديد
 class MushafController extends GetxController {
   var currentPage = 1.obs;
   var fontSize = 28.0.obs;
-  var isDarkMode = false.obs;
+  // بيبدأ على وضع التطبيق الحالي، وزر المصحف بيغيّره للصفحة لوحده
+  var isDarkMode = AppColors.isDark.obs;
 
   // علامة الوقوف
   var bookmarkedSurah = 0.obs;
@@ -241,6 +242,8 @@ class MushafController extends GetxController {
   }
 
   void toggleTheme() => isDarkMode.value = !isDarkMode.value;
+
+  void setDarkMode(bool value) => isDarkMode.value = value;
 
   void updateFontSize(double size) => fontSize.value = size;
 

@@ -15,12 +15,12 @@ class KhatmahScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('الختمة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 18)),
+        title: Text('الختمة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 18)),
         centerTitle: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -35,7 +35,7 @@ class KhatmahScreen extends StatelessWidget {
             onPressed: () => _showAddKhatmahDialog(context, controller),
             label: const Text('بدء ختمة جديدة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: Colors.white)),
             icon: const Icon(Icons.add_circle_outline_rounded, color: Colors.white),
-            backgroundColor: AppColors.primary,
+            backgroundColor: AppColors.primaryFill,
             elevation: 2,
           )
         : const SizedBox.shrink()),
@@ -53,14 +53,14 @@ class KhatmahScreen extends StatelessWidget {
             child: Icon(Icons.menu_book_rounded, size: 70, color: AppColors.primary.withOpacity(0.2)),
           ),
           const SizedBox(height: 25),
-          const Text('ابدأ رحلة جديدة مع القرآن', style: TextStyle(fontFamily: 'Cairo', fontSize: 18, color: AppColors.textDark, fontWeight: FontWeight.bold)),
+           Text('ابدأ رحلة جديدة مع القرآن', style: TextStyle(fontFamily: 'Cairo', fontSize: 18, color: AppColors.textDark, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
-          const Text('لا توجد ختمات جارية حالياً', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, color: AppColors.textGrey)),
+           Text('لا توجد ختمات جارية حالياً', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, color: AppColors.textGrey)),
           const SizedBox(height: 35),
           ElevatedButton.icon(
             onPressed: () => _showAddKhatmahDialog(context, controller),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary, 
+              backgroundColor: AppColors.primaryFill, 
               padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 15), 
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
               elevation: 0,
@@ -79,11 +79,11 @@ class KhatmahScreen extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: AppColors.shadow,
             blurRadius: 25,
             offset: const Offset(0, 8),
           ),
@@ -102,7 +102,7 @@ class KhatmahScreen extends StatelessWidget {
                     color: AppColors.primary.withOpacity(0.08),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: const Icon(Icons.auto_stories_rounded, color: AppColors.primary, size: 22),
+                  child: Icon(Icons.auto_stories_rounded, color: AppColors.primary, size: 22),
                 ),
                 const SizedBox(width: 15),
                 Expanded(
@@ -111,7 +111,7 @@ class KhatmahScreen extends StatelessWidget {
                     children: [
                       Text(
                         khatmah.title,
-                        style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 17, color: AppColors.textDark),
+                        style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 17, color: AppColors.textDark),
                       ),
                       const SizedBox(height: 4),
                       _buildLaggingStatus(khatmah),
@@ -134,7 +134,7 @@ class KhatmahScreen extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(child: _buildDetailedInfo(Icons.calendar_today_rounded, 'المتبقي', '${khatmah.remainingDays} يوم')),
-                    Container(width: 1, height: 25, color: Colors.grey[50]),
+                    Container(width: 1, height: 25, color: AppColors.divider),
                     Expanded(child: _buildDetailedInfo(Icons.menu_book_rounded, 'الورد اليومي', '${khatmah.pagesPerDay} ص/يوم')),
                   ],
                 ),
@@ -145,9 +145,9 @@ class KhatmahScreen extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFAF7F2), // Softer beige
+                    color: AppColors.surfaceAlt,
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFE8E1D5), width: 1),
+                    border: Border.all(color: AppColors.border, width: 1),
                   ),
                   child: Column(
                     children: [
@@ -182,8 +182,8 @@ class KhatmahScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('تقدمك في الختمة', style: TextStyle(fontFamily: 'Cairo', color: AppColors.textGrey, fontSize: 13, fontWeight: FontWeight.w600)),
-                    Text('%${(khatmah.progress * 100).toInt()}', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.primary)),
+                     Text('تقدمك في الختمة', style: TextStyle(fontFamily: 'Cairo', color: AppColors.textGrey, fontSize: 13, fontWeight: FontWeight.w600)),
+                    Text('%${(khatmah.progress * 100).toInt()}', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.primary)),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -191,14 +191,14 @@ class KhatmahScreen extends StatelessWidget {
                   children: [
                     Container(
                       height: 10,
-                      decoration: BoxDecoration(color: Colors.grey[100], borderRadius: BorderRadius.circular(10)),
+                      decoration: BoxDecoration(color: AppColors.surfaceSunken, borderRadius: BorderRadius.circular(10)),
                     ),
                     FractionallySizedBox(
                       widthFactor: khatmah.progress.clamp(0.0, 1.0),
                       child: Container(
                         height: 10,
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(colors: [AppColors.primary, Color(0xFF3B8E74)]),
+                          gradient: LinearGradient(colors: [AppColors.primaryFill, const Color(0xFF3B8E74)]),
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
@@ -229,7 +229,7 @@ class KhatmahScreen extends StatelessWidget {
                       );
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: AppColors.primaryFill,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -271,8 +271,8 @@ class KhatmahScreen extends StatelessWidget {
   Widget _pageIndicator(String label, String value) {
     return Column(
       children: [
-        Text(label, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppColors.textGrey)),
-        Text(value, style: const TextStyle(fontFamily: 'Cairo', fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.textDark)),
+        Text(label, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppColors.textGrey)),
+        Text(value, style: TextStyle(fontFamily: 'Cairo', fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.textDark)),
       ],
     );
   }
@@ -282,8 +282,8 @@ class KhatmahScreen extends StatelessWidget {
       children: [
         Icon(icon, color: AppColors.primary.withOpacity(0.4), size: 18),
         const SizedBox(height: 6),
-        Text(title, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey[500])),
-        Text(value, style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+        Text(title, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppColors.textMuted)),
+        Text(value, style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textDark)),
       ],
     );
   }
@@ -310,7 +310,7 @@ class KhatmahScreen extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: const Text('تم تسجيل الورد اليومي بنجاح', style: TextStyle(fontFamily: 'Cairo')),
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.primaryFill,
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(label: 'تراجع', textColor: Colors.amber, onPressed: () => controller.undoLastPortion(khatmah.id)),
       ),
@@ -338,8 +338,8 @@ class KhatmahScreen extends StatelessWidget {
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(35)),
-        backgroundColor: Colors.white,
-        title: const Padding(
+        backgroundColor: AppColors.surface,
+        title: Padding(
           padding: EdgeInsets.only(top: 10),
           child: Text(
             'دعاء ختم القرآن',
@@ -359,7 +359,7 @@ class KhatmahScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(25),
                   border: Border.all(color: AppColors.primary.withOpacity(0.05)),
                 ),
-                child: const Text(
+                child: Text(
                   'اللَّهُمَّ ارْحَمْنِي بالقُرْءَانِ وَاجْعَلهُ لِي إِمَاماً وَنُوراً وَهُدًى وَرَحْمَةً * اللَّهُمَّ ذَكِّرْنِي مِنْهُ مَانَسِيتُ وَعَلِّمْنِي مِنْهُ مَاجَهِلْتُ وَارْزُقْنِي تِلاَوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ وَاجْعَلْهُ لِي حُجَّةً يَارَبَّ العَالَمِينَ',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontFamily: 'AmiriQuran', fontSize: 22, height: 1.8, color: AppColors.textDark, fontWeight: FontWeight.bold),
@@ -377,7 +377,7 @@ class KhatmahScreen extends StatelessWidget {
                   Navigator.pop(context);
                   if (isFinal) Navigator.of(context).popUntil((route) => route.isFirst);
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)), elevation: 5),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryFill, padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)), elevation: 5),
                 child: const Text('تقبل الله منّا ومنكم', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
               ),
             ),
@@ -397,8 +397,8 @@ class KhatmahScreen extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) => Container(
-          decoration: const BoxDecoration(
-            color: Colors.white, 
+          decoration: BoxDecoration(
+            color: AppColors.surface, 
             borderRadius: BorderRadius.vertical(top: Radius.circular(32))
           ),
           padding: EdgeInsets.fromLTRB(25, 12, 25, MediaQuery.of(context).viewInsets.bottom + 30),
@@ -407,16 +407,16 @@ class KhatmahScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(child: Container(width: 45, height: 4, decoration: BoxDecoration(color: Colors.grey[200], borderRadius: BorderRadius.circular(10)))),
+                Center(child: Container(width: 45, height: 4, decoration: BoxDecoration(color: AppColors.surfaceAlt, borderRadius: BorderRadius.circular(10)))),
                 const SizedBox(height: 30),
-                const Center(
+                 Center(
                   child: Text(
                     'بدء رحلة ختم جديدة', 
                     style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 19, color: AppColors.textDark)
                   )
                 ),
                 const SizedBox(height: 30),
-                const Text('المدة الزمنية (بالأيام)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textDark)),
+                 Text('المدة الزمنية (بالأيام)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textDark)),
                 const SizedBox(height: 10),
                 TextField(
                   controller: daysController,
@@ -426,22 +426,22 @@ class KhatmahScreen extends StatelessWidget {
                   decoration: InputDecoration(
                     hintText: 'مثلاً: 30 يوم',
                     filled: true,
-                    fillColor: const Color(0xFFF7F7F7),
+                    fillColor: AppColors.surfaceAlt,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
-                    prefixIcon: const Icon(Icons.timer_outlined, color: AppColors.primary, size: 20),
+                    prefixIcon: Icon(Icons.timer_outlined, color: AppColors.primary, size: 20),
                   ),
                 ),
                 const SizedBox(height: 25),
-                const Text('ابدأ من الجزء:', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textDark)),
+                 Text('ابدأ من الجزء:', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textDark)),
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                  decoration: BoxDecoration(color: const Color(0xFFF7F7F7), borderRadius: BorderRadius.circular(18)),
+                  decoration: BoxDecoration(color: AppColors.surfaceAlt, borderRadius: BorderRadius.circular(18)),
                   child: DropdownButton<int>(
                     value: selectedJuz,
                     isExpanded: true,
                     underline: const SizedBox(),
-                    icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.primary),
+                    icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.primary),
                     items: List.generate(30, (i) => i + 1).map((juz) => DropdownMenuItem(value: juz, child: Text('الجزء $juz', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)))).toList(),
                     onChanged: (val) => setModalState(() => selectedJuz = val!),
                   ),
@@ -457,7 +457,7 @@ class KhatmahScreen extends StatelessWidget {
                       Navigator.pop(context);
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary, 
+                      backgroundColor: AppColors.primaryFill, 
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)), 
                       elevation: 0,
                     ),

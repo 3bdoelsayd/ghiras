@@ -10,6 +10,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:get/get.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'core/utils/app_router.dart';
 import 'core/utils/simple_bloc_observer.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -64,6 +65,11 @@ void main() async {
   await Hive.openBox('settings');
   await initHiveValues();
 
+  // وضع العرض لازم يتحدد قبل أي واجهة عشان أول إطار يظهر بالألوان الصح
+  if (!Get.isRegistered<ThemeController>()) {
+    Get.put(ThemeController(), permanent: true);
+  }
+
   // 3. تهيئة سريعة للـ Blocs وتسجيل الخدمات الأساسية فوراً
   playerbarBloc = PlayerBarBloc();
   playerPageBloc = PlayerBlocBloc();
@@ -95,6 +101,7 @@ void main() async {
   if (!Get.isRegistered<SleepTimerService>()) {
     Get.put(SleepTimerService(), permanent: true);
   }
+
   
   PageSurahMap.getFullMap();
 
@@ -118,15 +125,26 @@ class GhirasApp extends StatelessWidget {
         minTextAdapt: true,
         splitScreenMode: true,
         builder: (context, child) {
-          return GetMaterialApp.router(
-            title: 'غِراس',
-            theme: AppTheme.lightTheme,
-            routerDelegate: AppRouter.router.routerDelegate,
-            routeInformationParser: AppRouter.router.routeInformationParser,
-            routeInformationProvider: AppRouter.router.routeInformationProvider,
-            backButtonDispatcher: AppRouter.router.backButtonDispatcher,
-            debugShowCheckedModeBanner: false,
-            locale: const Locale('ar'),
+          final themeController = Get.find<ThemeController>();
+          return Obx(
+            () => GetMaterialApp.router(
+              title: 'غِراس',
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              themeMode: themeController.mode.value,
+              routerDelegate: AppRouter.router.routerDelegate,
+              routeInformationParser: AppRouter.router.routeInformationParser,
+              routeInformationProvider: AppRouter.router.routeInformationProvider,
+              backButtonDispatcher: AppRouter.router.backButtonDispatcher,
+              debugShowCheckedModeBanner: false,
+              locale: const Locale('ar'),
+              builder: (context, child) {
+                // ألوان AppColors بتتبع الوضع الفعلي اللي فلاتر اختارته،
+                // سواء المستخدم اختار فاتح/داكن أو سايب الاختيار للنظام.
+                themeController.syncWithBrightness(Theme.of(context).brightness);
+                return child ?? const SizedBox.shrink();
+              },
+            ),
           );
         },
       ),

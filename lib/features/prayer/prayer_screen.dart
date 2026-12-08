@@ -101,10 +101,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
       appBar: AppBar(
         title: Column(
           children: [
-            const Text('مواقيت الصلاة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 18, color: AppColors.textDark)),
+             Text('مواقيت الصلاة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 18, color: AppColors.textDark)),
             Text(
               _getArabicHijriDate(),
-              style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, color: AppColors.textGrey, fontWeight: FontWeight.bold),
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 14, color: AppColors.textGrey, fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -112,7 +112,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark),
           onPressed: () => context.pop(),
         ),
       ),
@@ -161,13 +161,13 @@ class _PrayerScreenState extends State<PrayerScreen> {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.location_on_rounded, size: 18, color: AppColors.primary),
+           Icon(Icons.location_on_rounded, size: 18, color: AppColors.primary),
           const SizedBox(width: 8),
           Flexible(
             child: Obx(() => Text(
               _prayerService.currentCity.value,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Cairo', 
                 fontSize: 14, 
                 color: AppColors.primary, 
@@ -188,8 +188,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.primary, AppColors.prayerCardGrad2],
+        gradient: LinearGradient(
+          colors: [AppColors.prayerCardGrad1, AppColors.prayerCardGrad2],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -239,11 +239,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       decoration: BoxDecoration(
-        color: isCurrent ? AppColors.primary.withOpacity(0.1) : Colors.white,
+        color: isCurrent ? AppColors.primary.withOpacity(0.1) : AppColors.surface,
         borderRadius: BorderRadius.circular(24),
         border: isCurrent ? Border.all(color: AppColors.primary.withOpacity(0.5), width: 1.5) : null,
         boxShadow: [
-          if (!isCurrent) BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))
+          if (!isCurrent) BoxShadow(color: AppColors.shadow, blurRadius: 10, offset: const Offset(0, 4))
         ],
       ),
       child: Row(
@@ -251,7 +251,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
         children: [
           Row(
             children: [
-              if (isCurrent) const Icon(Icons.check_circle, color: AppColors.primary, size: 20),
+              if (isCurrent)  Icon(Icons.check_circle, color: AppColors.primary, size: 20),
               if (isCurrent) const SizedBox(width: 8),
               Text(name, style: TextStyle(fontSize: 18, fontWeight: isCurrent ? FontWeight.w900 : FontWeight.bold, color: AppColors.textDark, fontFamily: 'Cairo')),
             ],

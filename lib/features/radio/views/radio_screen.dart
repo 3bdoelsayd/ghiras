@@ -15,21 +15,21 @@ class RadioScreen extends StatelessWidget {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F1),
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          title: const Text(
+          title: Text(
             'إذاعات القرآن الكريم',
             style: TextStyle(
               fontFamily: 'Cairo',
               fontWeight: FontWeight.w900,
-              color: Color(0xFF2C3E50),
+              color: AppColors.textDark,
             ),
           ),
           centerTitle: true,
           backgroundColor: Colors.transparent,
           elevation: 0,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF2C3E50)),
+            icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark),
             onPressed: () => Navigator.pop(context),
           ),
         ),
@@ -75,8 +75,8 @@ class RadioScreen extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         width: double.infinity,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF1A5F4A), Color(0xFF0F3D2E)],
+          gradient: LinearGradient(
+            colors: [AppColors.prayerCardGrad1, AppColors.prayerCardGrad2],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -172,11 +172,11 @@ class RadioScreen extends StatelessWidget {
       child: Container(
         height: 48,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.03),
+              color: AppColors.shadow,
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -188,8 +188,8 @@ class RadioScreen extends StatelessWidget {
           style: const TextStyle(fontFamily: 'Cairo', fontSize: 14),
           decoration: InputDecoration(
             hintText: 'ابحث عن إذاعة أو قارئ...',
-            hintStyle: TextStyle(color: Colors.grey[400], fontSize: 13, fontFamily: 'Cairo'),
-            prefixIcon: const Icon(Icons.search_rounded, color: Colors.grey, size: 20),
+            hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 13, fontFamily: 'Cairo'),
+            prefixIcon: Icon(Icons.search_rounded, color: AppColors.textMuted, size: 20),
             suffixIcon: Obx(() => controller.searchQuery.value.isNotEmpty
                 ? IconButton(
                     icon: const Icon(Icons.close_rounded, size: 18),
@@ -211,7 +211,7 @@ class RadioScreen extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.grey[200],
+        color: AppColors.surfaceAlt,
         borderRadius: BorderRadius.circular(12),
       ),
       child: TabBar(
@@ -220,7 +220,7 @@ class RadioScreen extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
         ),
         labelColor: Colors.white,
-        unselectedLabelColor: Colors.grey[600],
+        unselectedLabelColor: AppColors.textGrey,
         labelStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14),
         unselectedLabelStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w600, fontSize: 13),
         tabs: const [
@@ -234,7 +234,7 @@ class RadioScreen extends StatelessWidget {
   Widget _buildRadioList(RadioController controller, RxList<QuranRadio> list) {
     return Obx(() {
       if (controller.isLoading.value) {
-        return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+        return  Center(child: CircularProgressIndicator(color: AppColors.primary));
       }
 
       if (list.isEmpty) {
@@ -242,11 +242,11 @@ class RadioScreen extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.search_off_rounded, size: 48, color: Colors.grey[300]),
+              Icon(Icons.search_off_rounded, size: 48, color: AppColors.textMuted),
               const SizedBox(height: 12),
-              const Text(
+               Text(
                 'لا توجد نتائج مطابقة لبحثك',
-                style: TextStyle(fontFamily: 'Cairo', color: Colors.grey),
+                style: TextStyle(fontFamily: 'Cairo', color: AppColors.textGrey),
               ),
             ],
           ),
@@ -273,11 +273,11 @@ class RadioScreen extends StatelessWidget {
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(16),
             border: isSelected 
                 ? Border.all(color: AppColors.primary.withOpacity(0.3), width: 1)
-                : BorderSide.none.style == BorderStyle.none ? Border.all(color: Colors.black.withOpacity(0.03)) : null,
+                : BorderSide.none.style == BorderStyle.none ? Border.all(color: AppColors.border) : null,
           ),
           child: Material(
             color: Colors.transparent, // حماية تأثير الضغط
@@ -288,12 +288,12 @@ class RadioScreen extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.grey[50],
+                  color: isSelected ? AppColors.primary.withOpacity(0.1) : AppColors.surfaceAlt,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.headphones_rounded,
-                  color: isSelected ? AppColors.primary : Colors.grey[400],
+                  color: isSelected ? AppColors.primary : AppColors.textMuted,
                   size: 20,
                 ),
               ),
@@ -303,18 +303,18 @@ class RadioScreen extends StatelessWidget {
                   fontFamily: 'Cairo',
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   fontSize: 13,
-                  color: const Color(0xFF2C3E50),
+                  color: AppColors.textDark,
                 ),
               ),
               trailing: isSelected && controller.isBuffering.value
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
                     )
                   : Icon(
                       isPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded,
-                      color: isSelected ? AppColors.primary : const Color(0xFF1A5F4A).withOpacity(0.7),
+                      color: isSelected ? AppColors.primary : AppColors.primary.withOpacity(0.7),
                       size: 28,
                     ),
               onTap: () => controller.playRadio(radio),
@@ -334,10 +334,10 @@ class RadioScreen extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: AppColors.shadow,
               blurRadius: 20,
               offset: const Offset(0, -5),
             ),
@@ -354,7 +354,7 @@ class RadioScreen extends StatelessWidget {
                   color: AppColors.primary.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.radio_rounded, color: AppColors.primary),
+                child: Icon(Icons.radio_rounded, color: AppColors.primary),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -371,9 +371,9 @@ class RadioScreen extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const Text(
+                     Text(
                       'جاري البث المباشر الآن',
-                      style: TextStyle(fontSize: 10, color: Colors.grey, fontFamily: 'Cairo'),
+                      style: TextStyle(fontSize: 10, color: AppColors.textGrey, fontFamily: 'Cairo'),
                     ),
                   ],
                 ),

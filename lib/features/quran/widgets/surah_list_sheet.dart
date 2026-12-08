@@ -19,7 +19,7 @@ class _SurahListSheetState extends State<SurahListSheet> {
     return Container(
       height: MediaQuery.of(context).size.height * 0.8,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
       ),
@@ -29,7 +29,7 @@ class _SurahListSheetState extends State<SurahListSheet> {
             width: 50,
             height: 5,
             decoration: BoxDecoration(
-              color: Colors.grey.withOpacity(0.3),
+              color: AppColors.border,
               borderRadius: BorderRadius.circular(10),
             ),
           ),
@@ -72,7 +72,7 @@ class _SurahListSheetState extends State<SurahListSheet> {
                   },
                   leading: CircleAvatar(
                     backgroundColor: AppColors.primary.withOpacity(0.1),
-                    child: Text(sNum.toString(), style: const TextStyle(color: AppColors.primary, fontSize: 12)),
+                    child: Text(sNum.toString(), style: TextStyle(color: AppColors.primary, fontSize: 12)),
                   ),
                   title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text('${quran.getVerseCount(sNum)} آية • ص ${quran.getSurahPages(sNum)[0]}', style: const TextStyle(fontSize: 12)),

@@ -65,9 +65,9 @@ class _MushafScreenState extends State<MushafScreen> {
       backgroundColor: AppColors.background,
       appBar: _showAppBar
           ? AppBar(
-        backgroundColor: const Color(0xFFFEFBF6),
+        backgroundColor: AppColors.quranPage,
         elevation: 0,
-        foregroundColor: Colors.black,
+        foregroundColor: AppColors.textDark,
         title: Obx(() => Text(
           'الصفحة ${controller.currentPage.value}',
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'cairo'),
@@ -91,7 +91,7 @@ class _MushafScreenState extends State<MushafScreen> {
               tooltip: 'حفظ الفاصل',
               icon: Icon(
                 isSaved ? Icons.bookmark_added_rounded : Icons.bookmark_add_outlined,
-                color: isSaved ? Colors.green : (controller.isDarkMode.value ? Colors.white : AppColors.textDark),
+                color: isSaved ? Colors.green : AppColors.textDark,
               ),
               onPressed: () {
                 final page = controller.currentPage.value;
@@ -249,7 +249,7 @@ class _MushafScreenState extends State<MushafScreen> {
         child: Obx(() => Row(
           children: [
             IconButton(
-              icon: const Icon(Icons.skip_previous_rounded, size: 22, color: AppColors.primary),
+              icon: Icon(Icons.skip_previous_rounded, size: 22, color: AppColors.primary),
               onPressed: audio.playPreviousAyah,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
@@ -269,7 +269,7 @@ class _MushafScreenState extends State<MushafScreen> {
               onPressed: audio.togglePlay,
             ),
             IconButton(
-              icon: const Icon(Icons.skip_next_rounded, size: 22, color: AppColors.primary),
+              icon: Icon(Icons.skip_next_rounded, size: 22, color: AppColors.primary),
               onPressed: audio.playNextAyah,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
@@ -291,7 +291,7 @@ class _MushafScreenState extends State<MushafScreen> {
                       if (timerService.isActive)
                         Text(
                           timerService.formattedRemainingTime,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             color: AppColors.primary,
                             fontWeight: FontWeight.bold,
@@ -303,7 +303,7 @@ class _MushafScreenState extends State<MushafScreen> {
                   LinearProgressIndicator(
                     value: audio.progress.value,
                     backgroundColor: Colors.black12,
-                    valueColor: const AlwaysStoppedAnimation<Color>(
+                    valueColor:AlwaysStoppedAnimation<Color>(
                         AppColors.primary),
                   ),
                 ],
@@ -313,13 +313,13 @@ class _MushafScreenState extends State<MushafScreen> {
               icon: Icon(
                 timerService.isActive ? Icons.timer_rounded : Icons.timer_outlined,
                 size: 20,
-                color: timerService.isActive ? AppColors.primary : Colors.grey,
+                color: timerService.isActive ? AppColors.primary : AppColors.textMuted,
               ),
               onPressed: () => SleepTimerDialog.show(context),
             ),
             IconButton(
-              icon: const Icon(Icons.close_rounded,
-                  size: 20, color: Colors.grey),
+              icon: Icon(Icons.close_rounded,
+                  size: 20, color: AppColors.textMuted),
               onPressed: audio.stop,
             ),
           ],

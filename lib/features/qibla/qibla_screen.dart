@@ -54,20 +54,20 @@ class _QiblaScreenState extends State<QiblaScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F3EE),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.primary),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.primary),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('اتجاه القبلة', 
+        title: Text('اتجاه القبلة', 
           style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: AppColors.primary)),
         centerTitle: true,
       ),
       body: _isLoading 
-        ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+        ? Center(child: CircularProgressIndicator(color: AppColors.primary))
         : StreamBuilder<CompassEvent>(
             stream: FlutterCompass.events,
             builder: (context, snapshot) {
@@ -99,7 +99,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: 'Cairo',
-                        color: _isAligned ? Colors.green : Colors.grey[600],
+                        color: _isAligned ? Colors.green : AppColors.textGrey,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
@@ -136,7 +136,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
                                     child: Container(
                                       margin: const EdgeInsets.only(top: 15),
                                       width: 2, height: 8,
-                                      color: Colors.grey.withOpacity(0.2),
+                                      color: AppColors.border,
                                     ),
                                   ),
                                 )),
@@ -197,14 +197,14 @@ class _QiblaScreenState extends State<QiblaScreen> {
                           // نقطة ارتكاز صغيرة في المركز (اختياري لجمال التصميم)
                           Container(
                             width: 8, height: 8,
-                            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                            decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle),
                           ),
                         ],
                       ),
                     ),
 
                     const SizedBox(height: 80),
-                    Text("اتجاه القبلة من الشمال", style: TextStyle(fontFamily: 'Cairo', color: Colors.grey[600], fontSize: 16)),
+                    Text("اتجاه القبلة من الشمال", style: TextStyle(fontFamily: 'Cairo', color: AppColors.textGrey, fontSize: 16)),
                     Text("${_qiblaDirection.toInt()}°", style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Colors.green)),
                   ],
                 ),

@@ -54,7 +54,7 @@ class _AthkarDetailsScreenState extends State<AthkarDetailsScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.primaryFill,
         elevation: 0,
         centerTitle: true,
         title: Column(
@@ -106,11 +106,11 @@ class _AthkarDetailsScreenState extends State<AthkarDetailsScreen> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(30),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.surface,
                               borderRadius: BorderRadius.circular(35),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.05),
+                                  color: AppColors.shadow,
                                   blurRadius: 20,
                                   offset: const Offset(0, 10),
                                 )
@@ -119,7 +119,7 @@ class _AthkarDetailsScreenState extends State<AthkarDetailsScreen> {
                             child: SelectableText(
                               item.text,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 24,
                                 height: 1.6,
                                 fontWeight: FontWeight.bold,

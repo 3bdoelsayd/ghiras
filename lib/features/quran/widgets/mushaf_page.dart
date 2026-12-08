@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_colors.dart';
+
 class MushafPage extends StatelessWidget {
   final int pageNumber;
   final bool isDarkMode;
@@ -26,7 +28,7 @@ class MushafPage extends StatelessWidget {
                     -1.0, 0.0, 0.0, 0.0, 255.0, // R
                     0.0, -1.0, 0.0, 0.0, 255.0, // G
                     0.0, 0.0, -1.0, 0.0, 255.0, // B
-                    0.0, 0.0, 0.0, 1.0, 0.0,    // A
+                    0.0, 0.0, 0.0, 1.0, 0.0, // A
                   ])
                 : const ColorFilter.mode(Colors.transparent, BlendMode.multiply),
             child: Image.asset(
@@ -37,9 +39,9 @@ class MushafPage extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.image_not_supported_rounded, size: 50, color: Colors.grey),
+                      Icon(Icons.image_not_supported_rounded, size: 50, color: AppColors.textMuted),
                       const SizedBox(height: 10),
-                      Text('صفحة $pageNumber غير موجودة', style: const TextStyle(color: Colors.grey)),
+                      Text('صفحة $pageNumber غير موجودة', style: TextStyle(color: AppColors.textMuted)),
                     ],
                   ),
                 );

@@ -49,7 +49,7 @@ class HadithView extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const CircularProgressIndicator(color: AppColors.primary),
+                       CircularProgressIndicator(color: AppColors.primary),
                       const SizedBox(height: 20),
                       Text(
                         'جاري التحميل: ${state.progress}',
@@ -61,7 +61,7 @@ class HadithView extends StatelessWidget {
               }
 
               if (state is HadithLoading) {
-                return const Center(
+                return  Center(
                   child: CircularProgressIndicator(color: AppColors.primary),
                 );
               }
@@ -96,13 +96,13 @@ class HadithView extends StatelessWidget {
                               children: [
                                 Text(
                                   'رقم الحديث: ${hadith['hadithNumber']}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: 'Cairo',
                                     color: AppColors.textGrey,
                                     fontSize: 12,
                                   ),
                                 ),
-                                const Icon(Icons.share_rounded, size: 20, color: AppColors.primary),
+                                 Icon(Icons.share_rounded, size: 20, color: AppColors.primary),
                               ],
                             ),
                           ],
@@ -120,7 +120,7 @@ class HadithView extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.cloud_download_rounded, size: 80, color: AppColors.primary),
+                         Icon(Icons.cloud_download_rounded, size: 80, color: AppColors.primary),
                         const SizedBox(height: 24),
                         const Text(
                           'كتاب صحيح البخاري غير محمل حالياً',
@@ -133,7 +133,7 @@ class HadithView extends StatelessWidget {
                             context.read<HadithBloc>().add(DownloadHadithBook(filename: 'bukhari.json'));
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
+                            backgroundColor: AppColors.primaryFill,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

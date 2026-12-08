@@ -47,7 +47,7 @@ class _ShareAyahDialogState extends State<ShareAyahDialog> {
     final isDark = controller.isDarkMode.value;
 
     return AlertDialog(
-      backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+      backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: const Text(
         'مشاركة الآيات',
@@ -101,7 +101,7 @@ class _ShareAyahDialogState extends State<ShareAyahDialog> {
                     label: const Text('مشاركة نص', style: TextStyle(fontFamily: 'Cairo')),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.primary,
-                      side: const BorderSide(color: AppColors.primary),
+                      side: BorderSide(color: AppColors.primary),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
@@ -130,7 +130,7 @@ class _ShareAyahDialogState extends State<ShareAyahDialog> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('إلغاء', style: TextStyle(color: Colors.grey, fontFamily: 'Cairo')),
+              child: Text('إلغاء', style: TextStyle(color: AppColors.textGrey, fontFamily: 'Cairo')),
             ),
           ],
         ),
@@ -142,7 +142,7 @@ class _ShareAyahDialogState extends State<ShareAyahDialog> {
     final count = quran.getVerseCount(widget.surahNumber);
     return Column(
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'Cairo')),
+        Text(label, style: TextStyle(fontSize: 12, color: AppColors.textGrey, fontFamily: 'Cairo')),
         DropdownButton<int>(
           value: value,
           items: List.generate(count, (i) => i + 1)

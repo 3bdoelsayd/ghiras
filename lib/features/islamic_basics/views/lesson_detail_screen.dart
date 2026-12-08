@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../controllers/lesson_controller.dart';
 import '../models/islamic_lesson_model.dart';
 import 'widgets/lesson_ui_components.dart';
+import '../../../core/constants/app_colors.dart';
 
 class LessonDetailScreen extends StatelessWidget {
   final IslamicLesson lesson;
@@ -99,7 +100,7 @@ class LessonDetailScreen extends StatelessWidget {
       children: [
         Text(
           question.question,
-          style: const TextStyle(fontFamily: 'cairo', fontSize: 18, fontWeight: FontWeight.bold, color: Colors.blueGrey),
+          style: TextStyle(fontFamily: 'cairo', fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark),
         ),
         const SizedBox(height: 16),
         ...List.generate(question.options.length, (index) {

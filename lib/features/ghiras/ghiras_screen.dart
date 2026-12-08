@@ -92,10 +92,10 @@ class _GhirasScreenState extends State<GhirasScreen> {
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
+        title: Text(
           'غِراس الجنة',
           style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
         ),
@@ -148,7 +148,7 @@ class _GhirasScreenState extends State<GhirasScreen> {
                         _currentStatus,
                         key: ValueKey(_currentStatus),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w900,
                           color: AppColors.primary,
@@ -189,7 +189,7 @@ class _GhirasScreenState extends State<GhirasScreen> {
               children: [
                 Text(
                   '$_totalTrees نخلة',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w900,
                     color: AppColors.primary,
@@ -381,7 +381,7 @@ class _GhirasScreenState extends State<GhirasScreen> {
           children: [
             Text(
               _getCurrentZikir(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.w900,
                 color: AppColors.primary,
@@ -402,8 +402,8 @@ class _GhirasScreenState extends State<GhirasScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.primary, AppColors.secondary],
+                gradient: LinearGradient(
+                  colors: [AppColors.prayerCardGrad1, AppColors.secondary],
                 ),
                 borderRadius: BorderRadius.circular(25),
                 boxShadow: [

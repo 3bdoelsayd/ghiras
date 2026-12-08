@@ -139,8 +139,8 @@ class _PlayerBarState extends State<PlayerBar> {
                               width: MediaQuery.of(context).size.width,
                               decoration: BoxDecoration(
                                   color: isMinimized
-                                      ? AppColors.primary
-                                      : Colors.white,
+                                      ? AppColors.primaryFill
+                                      : AppColors.onPrimary,
                                   borderRadius: isMinimized
                                       ? const BorderRadius.only(
                                           topLeft: Radius.circular(13),
@@ -303,8 +303,8 @@ class _PlayerBarState extends State<PlayerBar> {
                             BoxShadow(color: AppColors.primary.withOpacity(0.2), blurRadius: 30, spreadRadius: 5)
                           ],
                         ),
-                        child: const CircleAvatar(
-                          backgroundColor: AppColors.primary,
+                        child: CircleAvatar(
+                          backgroundColor: AppColors.primaryFill,
                           backgroundImage: AssetImage("assets/images/iconlauncher.png"),
                         ),
                       ),
@@ -348,8 +348,8 @@ class _PlayerBarState extends State<PlayerBar> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(formatDuration(position), style: const TextStyle(color: AppColors.textGrey)),
-                    Text(formatDuration(total), style: const TextStyle(color: AppColors.textGrey)),
+                    Text(formatDuration(position), style: TextStyle(color: AppColors.textGrey)),
+                    Text(formatDuration(total), style: TextStyle(color: AppColors.textGrey)),
                   ],
                 ),
               ),
@@ -387,7 +387,7 @@ class ControlButtons extends StatelessWidget {
                 margin: const EdgeInsets.all(8.0),
                 width: 64.0,
                 height: 64.0,
-                child: const CircularProgressIndicator(color: AppColors.primary),
+                child: CircularProgressIndicator(color: AppColors.primary),
               );
             } else if (!playing) {
               return IconButton(

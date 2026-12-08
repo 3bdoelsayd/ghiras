@@ -170,7 +170,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         avatar: withMic
             ? Icon(Icons.mic_rounded,
                 size: 16,
-                color: selected ? AppColors.primary : (dark ? Colors.white54 : Colors.black45))
+                color: selected ? AppColors.primary : AppColors.textGrey)
             : null,
         label: Text(
           label,
@@ -198,7 +198,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
             style: TextStyle(
               fontFamily: 'cairo',
               fontSize: 12,
-              color: dark ? Colors.white70 : Colors.black54,
+              color: AppColors.textGrey,
             ),
           ),
           chip('الصفحة كلها', null),
@@ -218,9 +218,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFEFBF6),
+        backgroundColor: AppColors.quranPage,
         elevation: 0,
-        foregroundColor: Colors.black,
+        foregroundColor: AppColors.textDark,
         centerTitle: true,
         title: Text(
           _isSurahMode
@@ -260,7 +260,6 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               ),
             ),
             Obx(() {
-              final isDark = mushaf.isDarkMode.value;
               final msg = _tasmee.message.value;
               final hasError = _tasmee.errorPos.value != null;
               final correctWord = _tasmee.correctWordForError;
@@ -268,7 +267,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               final heardWord = _tasmee.heard.value;
 
               return Container(
-                color: isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFEFBF6),
+                color: AppColors.quranPage,
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
                 constraints: BoxConstraints(
                   maxHeight: MediaQuery.sizeOf(context).height * 0.42,
@@ -355,7 +354,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                                 style: TextStyle(
                                   fontFamily: 'AmiriQuran',
                                   fontSize: 17,
-                                  color: isDark ? Colors.white : Colors.black87,
+                                  color: AppColors.textDark,
                                 ),
                               ),
                             ],
@@ -371,7 +370,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           style: TextStyle(
                             fontFamily: 'cairo',
                             fontSize: 13,
-                            color: isDark ? Colors.white70 : Colors.black87,
+                            color: AppColors.textGrey,
                           ),
                         ),
                       ),
@@ -388,7 +387,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                               'إعادة الآية بصوت القارئ',
                               style: TextStyle(fontFamily: 'cairo', fontWeight: FontWeight.bold),
                             ),
-                            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+                            style: FilledButton.styleFrom(backgroundColor: AppColors.primaryFill),
                           ),
                         ] else ...[
                           FilledButton.icon(
@@ -401,7 +400,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                               style: const TextStyle(fontFamily: 'cairo', fontWeight: FontWeight.bold),
                             ),
                             style: FilledButton.styleFrom(
-                              backgroundColor: _tasmee.listening.value ? Colors.redAccent : AppColors.primary,
+                              backgroundColor: _tasmee.listening.value ? Colors.redAccent : AppColors.primaryFill,
                               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                             ),
                           ),
