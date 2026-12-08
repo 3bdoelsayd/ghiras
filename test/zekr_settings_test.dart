@@ -10,7 +10,7 @@ void main() {
       expect(settings.timesPerDay, 5);
       expect(settings.startMinutes, 8 * 60);
       expect(settings.endMinutes, 22 * 60);
-      expect(settings.reciter, ZekrReciter.faresAbbad);
+      expect(settings.reciter, ZekrReciter.qatami);
       expect(settings.items.length, ZekrItem.values.length);
     });
 
@@ -20,7 +20,7 @@ void main() {
         timesPerDay: 7,
         startMinutes: 6 * 60 + 15,
         endMinutes: 21 * 60 + 45,
-        reciter: ZekrReciter.misharyRashid,
+        reciter: ZekrReciter.qatami,
         items: <ZekrItem>[ZekrItem.allahuAkbar, ZekrItem.salawat],
       );
 
@@ -47,7 +47,7 @@ void main() {
         },
       );
 
-      expect(restored.reciter, ZekrReciter.faresAbbad);
+      expect(restored.reciter, ZekrReciter.qatami);
       expect(restored.items, ZekrReminderSettings.defaultItems);
       expect(restored.timesPerDay, ZekrReminderSettings.defaultTimesPerDay);
       expect(restored.enabled, isFalse);

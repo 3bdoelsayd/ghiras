@@ -65,9 +65,12 @@ enum ZekrItem {
 }
 
 /// القارئ اللي بيقرأ الذكر.
+///
+/// قارئ واحد دلوقتي: ناصر القطامي. القايمة لسه enum عشان الإعداد المحفوظ
+/// القديم يرجع للافتراضي بدل ما يقع، وعشان نزوّد قرّاء تانيين من غير ما
+/// نغيّر شكل التخزين.
 enum ZekrReciter {
-  faresAbbad(id: 'fares', label: 'فارس عباد'),
-  misharyRashid(id: 'mishary', label: 'مشاري راشد العفاسي');
+  qatami(id: 'qatami', label: 'ناصر القطامي');
 
   const ZekrReciter({required this.id, required this.label});
 
@@ -100,7 +103,7 @@ class ZekrReminderSettings {
         timesPerDay = defaultTimesPerDay,
         startMinutes = defaultStartMinutes,
         endMinutes = defaultEndMinutes,
-        reciter = ZekrReciter.faresAbbad,
+        reciter = ZekrReciter.qatami,
         items = defaultItems;
 
   static const int defaultTimesPerDay = 5;

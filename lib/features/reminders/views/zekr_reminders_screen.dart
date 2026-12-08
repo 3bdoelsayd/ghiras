@@ -166,28 +166,28 @@ class ZekrRemindersScreen extends StatelessWidget {
               ]),
               _sectionTitle('القارئ'),
               _card([
-                for (final reciter in ZekrReciter.values) ...[
-                  RadioListTile<ZekrReciter>(
-                    value: reciter,
-                    // ignore: deprecated_member_use
-                    groupValue: settings.reciter,
-                    activeColor: AppColors.primary,
-                    title: Text(
-                      reciter.label,
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 14,
-                        color: AppColors.textDark,
-                      ),
+                ListTile(
+                  leading: Icon(Icons.record_voice_over_rounded,
+                      color: AppColors.primary),
+                  title: Text(
+                    settings.reciter.label,
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 14,
+                      color: AppColors.textDark,
                     ),
-                    // ignore: deprecated_member_use
-                    onChanged: (value) {
-                      if (value != null) controller.setReciter(value);
-                    },
                   ),
-                  if (reciter != ZekrReciter.values.last)
-                    const Divider(height: 1, indent: 50),
-                ],
+                  subtitle: Text(
+                    ZekrAudio.hasAnyBundledSound
+                        ? 'صوت القارئ بيتشغّل من الإشعار نفسه'
+                        : 'الصوت دلوقتي نغمة الإشعار الافتراضية، مش صوت القارئ',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 11,
+                      color: AppColors.textGrey,
+                    ),
+                  ),
+                ),
               ]),
               _sectionTitle('الأذكار'),
               _card([
@@ -246,8 +246,7 @@ class ZekrRemindersScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 16, bottom: 24),
                   child: Text(
                     'صوت القارئ لسه مش متضمّن في التطبيق، فالتذكير دلوقتي بينزل '
-                    'بنغمة الإشعار. لما ملفات الصوت تتحط في res/raw هيشتغل '
-                    'لوحده من غير أي تعديل تاني.',
+                    'بنغمة الإشعار الافتراضية.',
                     style: TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 12,
