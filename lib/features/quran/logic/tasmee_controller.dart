@@ -115,8 +115,9 @@ class TasmeeController {
 
   int _speechChunks = 0;
 
-  /// آخر مطابقة، عشان «خلصت» تتأكد إن الصفحة اتقرأت فعلاً مش بس المؤشر وصل.
-  AlignmentResult? _lastResult;
+  /// عدد الأجزاء اللي عدت من غير ما المؤشر يتقدّم. لو كتر بنقفل الجلسة ونفتح
+  /// واحدة جديدة من مكان القارئ: الشاشة ما تقفش مستنية عشرين ثانية وهو بيقرأ.
+  int _stalledChunks = 0;
 
   /// الجلسات اللي اتقفلت خلاص، عشان ما نقفلش واحدة مرتين.
   final Set<TajweedSession> _closedTakes = {};
@@ -326,6 +327,7 @@ class TasmeeController {
 
     _clearError();
     _retryCount = 0;
+    _stalledChunks = 0;
     heard.value = '';
     message.value = '';
 
@@ -506,10 +508,22 @@ class TasmeeController {
     final judge = _judge;
     if (judge == null) return;
     final decoded = chunk.decoded;
+    final before = cursor.value;
     final result = judge.judge(decoded,
         finalChunk: decoded.isFinal, anchorWord: cursor.value);
-    _lastResult = result;
     _apply(result, finalChunk: decoded.isFinal);
+    // مفيش تقدّم والموديل سامع صوت: بنعيد الجلسة من مكان القارئ بدل ما الشاشة
+    // تفضل واقفة.
+    if (cursor.value > before) {
+      _stalledChunks = 0;
+    } else if (chunk.speech && errorPos.value == null && _active) {
+      _stalledChunks++;
+      if (_stalledChunks >= 10) {
+        _stalledChunks = 0;
+        _takeOver = true;
+        message.value = 'بنعيد ضبط السماع… كمّل قراية عادي';
+      }
+    }
 
     // تشخيص: بيبان في logcat بوسم tasmee، وبيقول إذا كان المحرك سامع صوت
     // أصلاً، وإذا كان سامع حاجة مش مطابقة للآية.
@@ -702,7 +716,7 @@ class TasmeeController {
     final enough = isPassageComplete(
       cursorWord: cursor.value,
       lastWord: last,
-      matchedUnits: _lastResult?.matchedUnits ?? 0,
+      matchedUnits: judge.matchedUnitsThrough,
       totalUnits: judge.passage.units.length,
     );
     if (enough && errorPos.value == null) {
