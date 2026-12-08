@@ -17,8 +17,8 @@ import '../tasmee/word_audio.dart';
 import '../tasmee/tasmee_units_source.dart';
 import 'tasmee_matcher_v2.dart' show normalizeArabic;
 
-/// ألوان التسميع: الكلمة اللي بيتقراها دلوقتي خضرا، واللي اتقرأت غلط حمرا.
-/// الصفحة كلها بتفضل مكتوبة بالأسود، والأخضر بيمشي على الكلمة اللي هو فيها بس.
+/// ألوان التسميع: الكلمة اللي بيتقراها دلوقتي خضرا، واللي خلصها أسود مكتوب،
+/// واللي لسه ماوصلش ليها مخفية. الغلط أحمر.
 class TasmeeColors {
   /// أخضر التطبيق الأساسي — بيتقري كويس على ورق المصحف الفاتح.
   static const Color correct = Color(0xFF1A5F4A);
@@ -75,6 +75,10 @@ class TasmeeController {
 
   /// الكلمات اللي اتقرأت.
   final done = 0.obs;
+
+  /// أبعد كلمة وصلها القارئ. كل اللي لحد هنا بيفضل مكتوب حتى لو رجع يعيد،
+  /// واللي بعدها يفضل مخفي عشان التسميع يفضل اختبار.
+  final furthest = 0.obs;
 
   /// موضع الخطأ.
   final errorPos = RxnInt();
@@ -231,10 +235,8 @@ class TasmeeController {
 
   // ─── شكل الكلمة ───────────────────────────────────────────────────────────
 
-  /// شكل الكلمة: المؤشر أخضر، والغلط أحمر، والباقي أسود.
-  ///
-  /// الصفحة كلها ظاهرة دايماً — مفيش كلمة مخفية. الأخضر بيمشي على الكلمة اللي
-  /// هو بيقولها دلوقتي، ولما يعدّيها ترجع أسود زي باقي الصفحة.
+  /// شكل الكلمة: اللي بيتقراها دلوقتي خضرا، واللي وصلها بيفضل أسود مكتوب،
+  /// واللي لسه ماوصلش ليها مخفي. الغلط أحمر.
   TextStyle? styleFor(int surah, int ayah, int wordIndex, bool isDark) {
     if (loading.value) return null;
 
@@ -270,8 +272,14 @@ class TasmeeController {
       return TextStyle(color: TasmeeColors.correctFor(isDark));
     }
 
-    // كل الصفحة مكتوبة: اللي ورا المؤشر واللي قدامه أسود عادي.
-    return TextStyle(color: normal);
+    // اللي قراه خلاص بيفضل مكتوب أسود، حتى لو رجع لورا يعيد آية.
+    if (w.matchIndex <= furthest.value) return TextStyle(color: normal);
+
+    // اللي لسه ماوصلوش مخفي: التسميع اختبار، ما ينفعش يقرا اللي جاي.
+    return const TextStyle(
+      color: Colors.transparent,
+      decoration: TextDecoration.none,
+    );
   }
 
   String get correctWordForError {
@@ -549,6 +557,7 @@ class TasmeeController {
       if (advance <= 3 || result.matchedUnits >= advance * 3) {
         cursor.value = result.cursorWord;
         done.value = result.cursorWord;
+        if (cursor.value > furthest.value) furthest.value = cursor.value;
       }
     }
 
@@ -815,6 +824,7 @@ class TasmeeController {
     stop();
     cursor.value = 0;
     done.value = 0;
+    furthest.value = 0;
     _base = 0;
     _retryCount = 0;
     _clearError();
