@@ -123,6 +123,10 @@ class TasmeeController {
   /// آخر مطابقة، عشان «خلصت» تتأكد إن الصفحة اتقرأت فعلاً مش بس المؤشر وصل.
   AlignmentResult? _lastResult;
 
+  /// تشخيص: أبعد كلمة سمحنا بيها في آخر جزء، وهل اترفضت قفزة.
+  int _lastTarget = 0;
+  bool _lastRefused = false;
+
   /// الجلسات اللي اتقفلت خلاص، عشان ما نقفلش واحدة مرتين.
   final Set<TajweedSession> _closedTakes = {};
 
@@ -516,8 +520,10 @@ class TasmeeController {
     final heard = decoded.tokens.where((t) => t.id != 0 && t.id != 1).length;
     if (chunk.speech) _speechChunks++;
     debugPrint('[tasmee] chunk=${chunk.index} speech=${chunk.speech} '
-        'heard=$heard cursor=${result.cursorWord} '
-        'matched=${result.matchedUnits}/${judge.passage.units.length}');
+        'heard=$heard align=${result.cursorWord} '
+        'exact=${result.exactUnits}/${judge.passage.units.length} '
+        'word=${cursor.value} target=$_lastTarget '
+        'refused=$_lastRefused');
     if (listening.value &&
         errorPos.value == null &&
         result.cursorWord < 0 &&
@@ -557,13 +563,17 @@ class TasmeeController {
       cursorWord: result.cursorWord,
       aligned: result.words,
     );
+    _lastTarget = target;
+    _lastRefused = false;
     if (target > cursor.value) {
       final advance = target - cursor.value;
-      // كل تقدم لازم يكون مسنود بوحدات اتسمعت فعلاً (≈ 3 وحدات لكل كلمة).
-      if (result.matchedUnits >= advance * 3) {
+      // كل تقدم لازم يكون مسنود بوحدات اتسمعت صح (≈ 3 وحدات لكل كلمة).
+      if (result.exactUnits >= advance * 3) {
         cursor.value = target;
         done.value = target;
         if (cursor.value > furthest.value) furthest.value = cursor.value;
+      } else {
+        _lastRefused = true;
       }
     }
 
@@ -733,7 +743,7 @@ class TasmeeController {
     final enough = isPassageComplete(
       cursorWord: cursor.value,
       lastWord: last,
-      matchedUnits: _lastResult?.matchedUnits ?? 0,
+      exactUnits: _lastResult?.exactUnits ?? 0,
       totalUnits: judge.passage.units.length,
     );
     if (enough && errorPos.value == null) {
@@ -867,7 +877,7 @@ int furthestReached({
 }) {
   var lastMatched = -1;
   for (final w in result.words) {
-    if (w.matched > 0 && w.word > lastMatched) lastMatched = w.word;
+    if (w.exact > 0 && w.word > lastMatched) lastMatched = w.word;
   }
   final reach = lastMatched < cursorValue ? lastMatched : cursorValue;
   return reach > currentFurthest ? reach : currentFurthest;
@@ -886,7 +896,7 @@ int cursorLimit({
 }) {
   var lastHeard = -1;
   for (final w in aligned) {
-    if (w.matched > 0 && w.word > lastHeard) lastHeard = w.word;
+    if (w.exact > 0 && w.word > lastHeard) lastHeard = w.word;
   }
   if (lastHeard < 0) return cursorValue;
   final target = cursorWord < lastHeard ? cursorWord : lastHeard;
@@ -896,14 +906,14 @@ int cursorLimit({
   var matched = 0;
   for (var w = cursorValue + 1; w <= target && w < aligned.length; w++) {
     units += aligned[w].units;
-    matched += aligned[w].matched;
+    matched += aligned[w].exact;
   }
   // تلتمين وحدات المدى اتسمعت: تقدم عادي (ومعاه كلمة اتخطّاها ممكن تتعلّم).
   if (units > 0 && matched * 3 >= units * 2) return target;
 
   var reach = cursorValue;
   for (var w = cursorValue + 1; w <= lastHeard && w < aligned.length; w++) {
-    if (aligned[w].matched == 0) break;
+    if (aligned[w].exact == 0) break;
     reach = w;
   }
   return reach;

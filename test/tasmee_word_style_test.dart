@@ -74,7 +74,8 @@ void main() {
     expect(styleAt(c, 1).color!.a, 0);
   });
 
-  AlignmentResult resultWith(List<int> matchedPerWord, {int lastWord = 9}) =>
+  AlignmentResult resultWith(List<int> matchedPerWord,
+          {int lastWord = 9, List<int>? exactPerWord}) =>
       AlignmentResult(
         words: [
           for (var w = 0; w < matchedPerWord.length; w++)
@@ -88,6 +89,7 @@ void main() {
               substituted: 0,
               deleted: 0,
               matched: matchedPerWord[w],
+              exact: (exactPerWord ?? matchedPerWord)[w],
             ),
         ],
         cursorWord: lastWord,
@@ -121,6 +123,13 @@ void main() {
   test('قفزة على كلام ما اتسمعش ممنوعة', () {
     final words = resultWith([3, 3, 0, 0, 0, 0, 0, 0, 0, 3]).words;
     expect(cursorLimit(cursorValue: 1, cursorWord: 9, aligned: words), 1);
+  });
+
+  test('التبديل مش دليل: المؤشر ما بيمشيش على كلام ما اتقالش صح', () {
+    final words = resultWith([3, 3, 3, 3, 3, 3],
+            exactPerWord: [3, 3, 0, 0, 0, 0])
+        .words;
+    expect(cursorLimit(cursorValue: 1, cursorWord: 5, aligned: words), 1);
   });
 
   test('كلمة اتخطّاها واحدة ما بتوقفش التقدم', () {

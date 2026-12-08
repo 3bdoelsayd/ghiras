@@ -124,8 +124,9 @@ class TasmeeConfig {
 
   /// Cost of putting [heardId] where the passage expects [expectedId].
   double cost(int expectedId, int heardId, {bool heardUnknown = false}) {
-    if (heardUnknown) return unknownForAny;
+    // اللي اتسمع صح مجاني حتى لو الموديل مش متأكد منه: هو سمعه فعلاً.
     if (expectedId == heardId) return 0;
+    if (heardUnknown) return unknownForAny;
     if (!UnitIds.isSound(expectedId) || !UnitIds.isSound(heardId)) {
       return foreignForAny;
     }
@@ -270,6 +271,7 @@ class AlignedWord {
     required this.substituted,
     required this.deleted,
     this.matched = 0,
+    this.exact = 0,
   });
 
   final int word;
@@ -287,6 +289,10 @@ class AlignedWord {
   /// (اتخطّاها) وما اتقالتش.
   final int matched;
 
+  /// عدد الوحدات اللي اتسمعت صح من غير أي تبديل. ده الدليل الحقيقي إن القارئ
+  /// قال الكلمة؛ التبديل معناه إنه قال حاجة تانية في نفس المكان.
+  final int exact;
+
   bool get flagged => verdict != WordVerdict.ok;
 
   @override
@@ -300,6 +306,7 @@ class AlignmentResult {
     required this.words,
     required this.cursorWord,
     required this.matchedUnits,
+    this.exactUnits = 0,
     required this.totalCost,
     required this.touchedBandEdge,
     this.lastMatchedExpected = -1,
@@ -313,6 +320,9 @@ class AlignmentResult {
 
   /// Expected units that were matched, exactly or not.
   final int matchedUnits;
+
+  /// الوحدات اللي اتسمعت صح من غير تبديل — دليل إن القارئ قال الكلمة فعلاً.
+  final int exactUnits;
 
   final double totalCost;
 
@@ -381,6 +391,7 @@ class TasmeeAligner {
         words: _allWords(passage, WordVerdict.ok),
         cursorWord: -1,
         matchedUnits: 0,
+        exactUnits: 0,
         totalCost: 0,
         touchedBandEdge: false,
       );
@@ -620,10 +631,13 @@ class TasmeeAligner {
     final deleted = List<int>.filled(passage.wordCount, 0);
     // كام وحدة من كل كلمة اتطابقت فعلاً (حتى لو بتكلفة).
     final matchedInWord = List<int>.filled(passage.wordCount, 0);
+    // كام وحدة اتسمعت صح (بتكلفة صفر) في كل كلمة.
+    final exactInWord = List<int>.filled(passage.wordCount, 0);
     // تشكيل غلط: حركة قصيرة مكان حركة قصيرة تانية (مش فرق طول).
     final vowelMismatch = List<int>.filled(passage.wordCount, 0);
     final cost = List<double>.filled(passage.wordCount, 0);
     var matchedUnits = 0;
+    var exactUnits = 0;
     var lastMatchedExpected = -1;
     var lastMatchedHeard = -1;
 
@@ -634,6 +648,10 @@ class TasmeeAligner {
       if (op.kind == _Op.match) {
         matchedUnits++;
         matchedInWord[word]++;
+        if (op.cost == 0) {
+          exactUnits++;
+          exactInWord[word]++;
+        }
         lastMatchedExpected = op.expected;
         lastMatchedHeard = op.heard;
         if (op.cost > 0) {
@@ -701,6 +719,7 @@ class TasmeeAligner {
         substituted: substituted[w],
         deleted: deleted[w],
         matched: matchedInWord[w],
+        exact: exactInWord[w],
       ));
     }
 
@@ -708,6 +727,7 @@ class TasmeeAligner {
       words: words,
       cursorWord: cursorWord,
       matchedUnits: matchedUnits,
+      exactUnits: exactUnits,
       totalCost: totalCost,
       touchedBandEdge: touchedBandEdge,
       lastMatchedExpected: lastMatchedExpected,

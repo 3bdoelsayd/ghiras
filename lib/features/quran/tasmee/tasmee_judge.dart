@@ -178,15 +178,15 @@ class TasmeeJudge {
 }
 
 /// هل الصفحة اتقرأت فعلاً؟ المؤشر لازم يوصل لآخر كلمة، وكمان معظم وحدات
-/// الصفحة تكون اتطابقت. من غير الشرط التاني، صوت مش من الآية (أو جلسة ساكتة
+/// الصفحة تكون اتسمعت صح (مش تبديل). من غير الشرط التاني، صوت مش من الآية (أو جلسة ساكتة
 /// بمطابقة فاضية) كان بيخلي الشاشة تقول «أتممت التسميع».
 bool isPassageComplete({
   required int cursorWord,
   required int lastWord,
-  required int matchedUnits,
+  required int exactUnits,
   required int totalUnits,
 }) {
   if (lastWord < 0 || totalUnits <= 0) return false;
   if (cursorWord < lastWord) return false;
-  return matchedUnits >= (totalUnits * 0.8).round();
+  return exactUnits >= (totalUnits * 0.8).round();
 }

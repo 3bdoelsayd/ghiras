@@ -328,22 +328,22 @@ void main() {
   test('جلسة ساكتة ما بتخلصش التسميع', () {
     expect(
       isPassageComplete(
-          cursorWord: 9, lastWord: 9, matchedUnits: 0, totalUnits: 40),
+          cursorWord: 9, lastWord: 9, exactUnits: 0, totalUnits: 40),
       isFalse,
     );
     expect(
       isPassageComplete(
-          cursorWord: 9, lastWord: 9, matchedUnits: 20, totalUnits: 40),
+          cursorWord: 9, lastWord: 9, exactUnits: 20, totalUnits: 40),
       isFalse,
     );
     expect(
       isPassageComplete(
-          cursorWord: 9, lastWord: 9, matchedUnits: 36, totalUnits: 40),
+          cursorWord: 9, lastWord: 9, exactUnits: 36, totalUnits: 40),
       isTrue,
     );
     expect(
       isPassageComplete(
-          cursorWord: 4, lastWord: 9, matchedUnits: 40, totalUnits: 40),
+          cursorWord: 4, lastWord: 9, exactUnits: 40, totalUnits: 40),
       isFalse,
     );
   });
