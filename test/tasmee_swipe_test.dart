@@ -51,8 +51,8 @@ void main() {
     }
   }
 
-  Future<void> swipeLeft(WidgetTester tester) async {
-    await tester.fling(find.byType(PageView), const Offset(-600, 0), 1200);
+  Future<void> swipe(WidgetTester tester, double dx) async {
+    await tester.fling(find.byType(PageView), Offset(dx, 0), 1200);
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 60));
     }
@@ -66,7 +66,7 @@ void main() {
     // الصفحة بقت مرسومة فعلاً (مش لسه بتتحمّل)، عشان السحب يعدّي على المحتوى.
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
-    await swipeLeft(tester);
+    await swipe(tester, -600);
 
     expect(find.text('تسميع - صفحة 3'), findsOneWidget,
         reason: 'الصفحة ما اتقلبتش بالسحب');
@@ -77,9 +77,19 @@ void main() {
     expect(find.textContaining('صفحة 2'), findsWidgets);
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
-    await swipeLeft(tester);
+    await swipe(tester, -600);
 
     expect(find.textContaining('صفحة 3'), findsWidgets,
         reason: 'الصفحة ما اتقلبتش بالسحب في وضع السورة');
+  });
+
+  testWidgets('السحب لليمين بيرجع لصفحة 1', (tester) async {
+    await openScreen(tester, const TasmeeScreen(pageNumber: 2));
+    expect(find.text('تسميع - صفحة 2'), findsOneWidget);
+
+    await swipe(tester, 600);
+
+    expect(find.text('تسميع - صفحة 1'), findsOneWidget,
+        reason: 'الرجوع بالسحب لليمين ما اشتغلش');
   });
 }

@@ -33,6 +33,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   int _pageIndex = 0;
   bool _surahDone = false;
 
+  /// مسافة السحب الأفقي الحالية، عشان القلب يشتغل بالسحب في كل الحالات.
+  double _dragDx = 0;
+
   bool get _isSurahMode => widget.surah != null;
 
   int get _pageNumber => _pages[_pageIndex];
@@ -76,6 +79,17 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       return;
     }
     setState(() => _surahDone = true);
+  }
+
+  /// قلب الصفحة يدويًا: [step] = 1 لللي بعدها، -1 لللي قبلها.
+  void _turn(int step) {
+    final target = _pageIndex + step;
+    if (target < 0 || target >= _pages.length) return;
+    _pageController.animateToPage(
+      target,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeInOut,
+    );
   }
 
   /// قلب الصفحة: الصفحة اللي بنسيبها بتقفل المايك والصوت بتاعها.
@@ -133,8 +147,25 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
           children: [
             TasmeeSurahChips(tasmee: _tasmee),
             Expanded(
-              child: PageView.builder(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: (_) => _dragDx = 0,
+                onHorizontalDragUpdate: (d) => _dragDx += d.delta.dx,
+                onHorizontalDragEnd: (d) {
+                  final v = d.primaryVelocity ?? 0;
+                  final dx = _dragDx;
+                  _dragDx = 0;
+                  // سحب لليسار = الصفحة اللي بعدها، ولليمين = اللي قبلها (زي المصحف).
+                  if (dx < -80 || v < -300) {
+                    _turn(1);
+                  } else if (dx > 80 || v > 300) {
+                    _turn(-1);
+                  }
+                },
+                child: PageView.builder(
                 controller: _pageController,
+                // القلب بيتعمل بإيدينا فوق، عشان السحب ما يتاكلش من أي حاجة تانية.
+                physics: const NeverScrollableScrollPhysics(),
                 itemCount: _pages.length,
                 onPageChanged: _onPageChanged,
                 // الصفحة اللي عليها الدور هي اللي بتتسمّع؛ اللي حواليها بتتعرض
@@ -146,6 +177,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     tasmee: i == _pageIndex ? _controllerFor(page) : null,
                   );
                 },
+                ),
               ),
             ),
             Obx(() {
