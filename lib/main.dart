@@ -29,6 +29,7 @@ import 'features/quran/logic/quran_download_controller.dart';
 import 'core/services/sleep_timer_service.dart';
 
 import 'features/quran/data/quran_database_service.dart';
+import 'features/quran/tasmee/quran_lab_service.dart';
 
 // ✅ تعريف الـ instances لضمان تهيئتها بعد الـ Background Init
 AudioPlayer get audioPlayer => Get.find<AudioPlayer>();
@@ -66,6 +67,9 @@ void main() async {
   await Hive.initFlutter();
   await Hive.openBox('settings');
   await initHiveValues();
+
+  // مفتاح محرك التسميع المحفوظ في التطبيق (لو المستخدم لصقه من «مفتاح المحرك»).
+  QuranLabService.loadStoredKey();
 
   // وضع العرض لازم يتحدد قبل أي واجهة عشان أول إطار يظهر بالألوان الصح
   if (!Get.isRegistered<ThemeController>()) {

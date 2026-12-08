@@ -7,6 +7,7 @@ import 'logic/tasmee_dependencies.dart';
 import 'widgets/quran_page_widget.dart';
 import 'widgets/tasmee_surah_chips.dart';
 import 'widgets/swipe_page_view.dart';
+import 'tasmee/engine_key_dialog.dart';
 import '../../core/constants/app_colors.dart';
 
 /// شاشة التسميع: تعرض الآيات وأرقامها، وتكشف الكلمات فور نطقها كلمة بكلمة.
@@ -417,6 +418,18 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                         style: TextStyle(fontFamily: 'cairo', fontSize: 13),
                       ),
                     ),
+                    if (!_tasmee.engineAvailable)
+                      TextButton.icon(
+                        onPressed: () async {
+                          await showEngineKeyDialog(context);
+                          if (mounted) setState(() {});
+                        },
+                        icon: const Icon(Icons.key_rounded, size: 18),
+                        label: const Text(
+                          'مفتاح المحرك',
+                          style: TextStyle(fontFamily: 'cairo', fontSize: 13),
+                        ),
+                      ),
                     TextButton.icon(
                       onPressed: _tasmee.listening.value ? null : _tasmee.selfTest,
                       icon: const Icon(Icons.science_outlined, size: 18),

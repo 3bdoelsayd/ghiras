@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:quranlab_tajweedformer/quranlab_tajweedformer.dart';
 
 /// The one place that talks to Quran Lab's TajweedFormer SDK.
@@ -14,22 +15,91 @@ import 'package:quranlab_tajweedformer/quranlab_tajweedformer.dart';
 /// client per process and a model that stays open. Closing them when a page is
 /// left and opening them again on the next visit is what crashes the engine.
 class QuranLabService {
-  QuranLabService({String? key})
-      : _key = key ??
-            keyOverride ??
-            const String.fromEnvironment('QURANLAB_KEY');
+  QuranLabService({String? key}) : _explicitKey = key;
 
-  /// Set before the first take, for a key the app stores itself.
+  final String? _explicitKey;
+
+  /// المفتاح الممرّر في البناء (`--dart-define=QURANLAB_KEY=...`)، لو موجود
+  /// بيكسب على المفتاح المحفوظ في التطبيق.
+  static const String buildKey = String.fromEnvironment('QURANLAB_KEY');
+
+  /// المفتاح المحفوظ في التطبيق (المستخدم لصقه مرة من «مفتاح المحرك»).
   static String? keyOverride;
+
+  /// اسم المفتاح في صندوق الإعدادات.
+  static const String storageKey = 'quranlabKey';
+
+  /// الأولوية: مفتاح صريح، وبعده مفتاح البناء، وبعده المحفوظ في التطبيق.
+  String get _key {
+    if (_explicitKey != null && _explicitKey.isNotEmpty) return _explicitKey;
+    if (buildKey.isNotEmpty) return buildKey;
+    return keyOverride ?? '';
+  }
+
+  /// فيه مفتاح من أي مصدر؟ لو لأ، الصفحة بتتقري عادي من غير تسميع.
+  bool get hasKey => _key.isNotEmpty;
+
+  /// بيتنده مرة واحدة عند بدء التطبيق: بيقرا المفتاح المحفوظ لو موجود.
+  static void loadStoredKey() {
+    try {
+      final stored = Hive.box('settings').get(storageKey);
+      if (stored is String && stored.trim().isNotEmpty) {
+        keyOverride = stored.trim();
+      }
+    } catch (_) {}
+  }
+
+  /// بيحفظ مفتاح جديد (أو يمسحه لو فاضي). بيرجّع true لو اتحفظ.
+  static Future<bool> saveKey(String raw) async {
+    final value = raw.trim();
+    try {
+      if (value.isEmpty) {
+        await Hive.box('settings').delete(storageKey);
+        keyOverride = null;
+      } else {
+        await Hive.box('settings').put(storageKey, value);
+        keyOverride = value;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static TajweedClient? _client;
   static TajweedModel? _model;
   static Future<TajweedModel>? _loading;
 
-  final String _key;
-
-  bool get hasKey => _key.isNotEmpty;
   TajweedModel? get model => _model;
+
+  /// بيتأكد إن المفتاح مقبول من السيرفر: بيفتح العميل (مرة واحدة في العملية
+  /// زي باقي الاستخدام) وبيسأل عن التخزين — نداء خفيف ما بينزّلش الموديل.
+  ///
+  /// بيرجّع null لو تمام، أو جملة قصيرة تتعرض للمستخدم. المفتاح نفسه ما
+  /// بيتطبعش ولا بيتسجلش في أي مكان.
+  Future<String?> checkKey() async {
+    if (!hasKey) return 'مفيش مفتاح محفوظ';
+    try {
+      _client ??= await TajweedClient.create(_key);
+      await _client!.storage();
+      return null;
+    } on TajweedError catch (e) {
+      // مفتاح غلط ما يخليش عميل عالق في العملية.
+      _client = null;
+      switch (e.code) {
+        case TajweedErrorCode.needsConnection:
+          return 'محتاج نت عشان نتأكد من المفتاح';
+        case TajweedErrorCode.invalidKey:
+        case TajweedErrorCode.serverRejected:
+          return 'المفتاح مش مقبول';
+        default:
+          return 'المفتاح مش شغال دلوقتي';
+      }
+    } catch (_) {
+      _client = null;
+      return 'مش قادرين نتأكد من المفتاح دلوقتي';
+    }
+  }
 
   /// Opens the model once. The first call downloads about 56 MB; after that it
   /// comes from the device and works offline.
