@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/material.dart' show TextDecoration;
 import 'package:flutter_test/flutter_test.dart' as ft;
 import 'package:ghiras/features/quran/logic/tasmee_controller.dart';
 import 'package:ghiras/features/quran/tasmee/tasmee_align.dart';
@@ -159,7 +158,7 @@ void main() {
     expect(again.flagged.where((w) => w.word > 3), isEmpty);
   });
 
-  test('الكلمات اللي لسه مااتقريتش بتفضل مخفية', () {
+  test('الصفحة كلها مكتوبة، والمؤشر هو اللي متلوّن', () {
     ft.TestWidgetsFlutterBinding.ensureInitialized();
     final controller = TasmeeController(1);
     controller.loading.value = false;
@@ -168,9 +167,10 @@ void main() {
     controller.cursor.value = 5;
     final upcoming = controller.styleFor(1, 2, 3, false);
     expect(upcoming, isNotNull);
-    expect(upcoming!.color!.a, 0);
-    final current = controller.styleFor(1, 2, 2, false);
-    expect(current!.decoration, TextDecoration.underline);
+    expect(upcoming!.color!.a, 1);
+    final current = controller.styleFor(1, 2, 2, false)!;
+    expect(current.color!.a, 1);
+    expect(current.color, isNot(upcoming.color));
   });
 
   test('جلسة ساكتة ما بتخلصش التسميع', () {

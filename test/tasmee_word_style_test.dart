@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghiras/features/quran/logic/tasmee_controller.dart';
 
-/// ألوان التسميع: أخضر للكلمة الصح، أحمر للغلط، شفاف للي لسه مااتقراش.
+/// شكل الصفحة في التسميع: كلها مكتوبة أسود، والكلمة اللي بتتقال دلوقتي بس خضرا،
+/// والغلط أحمر زي ما كان.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -16,16 +17,26 @@ void main() {
     return c;
   }
 
-  test('الكلمة اللي اتقرأت صح بتبقى خضرا', () {
+  test('الكلمة اللي بيتقراها دلوقتي هي الوحيدة الخضرا', () {
     final c = controllerWith(6);
-    final done = c.styleFor(1, 2, 2, false)!;
-    expect(done.color, TasmeeColors.correct);
-    expect(done.backgroundColor, isNull);
+    final current = c.styleFor(1, 2, 3, false)!;
+    expect(current.color, TasmeeColors.correct);
+    expect(current.decoration, isNot(TextDecoration.underline));
+    // اللي قبلها رجعت أسود عادي.
+    expect(c.styleFor(1, 2, 2, false)!.color, Colors.black);
+  });
+
+  test('اللي قدام المؤشر مكتوب عادي مش مخفي', () {
+    final c = controllerWith(6);
+    final upcoming = c.styleFor(1, 2, 4, false)!;
+    expect(upcoming.color, Colors.black);
+    expect(upcoming.color!.a, 1);
   });
 
   test('الأخضر بيفتح في الوضع الليلي عشان يبان', () {
     final c = controllerWith(6);
-    expect(c.styleFor(1, 2, 2, true)!.color, TasmeeColors.correctDark);
+    expect(c.styleFor(1, 2, 3, true)!.color, TasmeeColors.correctDark);
+    expect(c.styleFor(1, 2, 2, true)!.color, Colors.white);
   });
 
   test('الكلمة الغلط لسه حمرا زي ما كانت', () {
@@ -36,20 +47,12 @@ void main() {
     expect(wrong.color, Colors.white);
   });
 
-  test('المؤشر على الكلمة اللي بتتقال، واللي بعدها لسه مخفية', () {
-    final c = controllerWith(6);
-    final cursor = c.styleFor(1, 2, 3, false)!;
-    expect(cursor.decoration, TextDecoration.underline);
-    final upcoming = c.styleFor(1, 2, 4, false)!;
-    expect(upcoming.color!.a, 0);
-  });
-
-  test('إعادة الصفحة من الأول بترجّع الكلمات مخفية تاني', () {
+  test('إعادة الصفحة من الأول بترجّع الأخضر على أول كلمة، والكتابة بتفضل', () {
     final c = controllerWith(7);
-    expect(c.styleFor(1, 2, 2, false)!.color, TasmeeColors.correct);
+    expect(c.styleFor(1, 2, 4, false)!.color, TasmeeColors.correct);
     c.reset();
     expect(c.cursor.value, 0);
-    // الكلمة الأولى بقت هي المؤشر، واللي بعدها مخفية — الأخضر اتشال.
-    expect(c.styleFor(1, 2, 3, false)!.color!.a, 0);
+    // مفيش كلمة مخفية: اللي كان أخضر بقى أسود ومكتوب زي ما هو.
+    expect(c.styleFor(1, 2, 4, false)!.color, Colors.black);
   });
 }

@@ -17,7 +17,8 @@ import '../tasmee/word_audio.dart';
 import '../tasmee/tasmee_units_source.dart';
 import 'tasmee_matcher_v2.dart' show normalizeArabic;
 
-/// ألوان التسميع: الكلمة اللي اتقرأت صح بتبقى خضرا، واللي اتقرأت غلط حمرا.
+/// ألوان التسميع: الكلمة اللي بيتقراها دلوقتي خضرا، واللي اتقرأت غلط حمرا.
+/// الصفحة كلها بتفضل مكتوبة بالأسود، والأخضر بيمشي على الكلمة اللي هو فيها بس.
 class TasmeeColors {
   /// أخضر التطبيق الأساسي — بيتقري كويس على ورق المصحف الفاتح.
   static const Color correct = Color(0xFF1A5F4A);
@@ -230,8 +231,10 @@ class TasmeeController {
 
   // ─── شكل الكلمة ───────────────────────────────────────────────────────────
 
-  /// Styling for a word: transparent (not reached), normal (done), cursor (current),
-  /// red (error), or green (just corrected).
+  /// شكل الكلمة: المؤشر أخضر، والغلط أحمر، والباقي أسود.
+  ///
+  /// الصفحة كلها ظاهرة دايماً — مفيش كلمة مخفية. الأخضر بيمشي على الكلمة اللي
+  /// هو بيقولها دلوقتي، ولما يعدّيها ترجع أسود زي باقي الصفحة.
   TextStyle? styleFor(int surah, int ayah, int wordIndex, bool isDark) {
     if (loading.value) return null;
 
@@ -259,27 +262,16 @@ class TasmeeController {
       );
     }
 
-    // Cursor word: underline + slightly bold
+    // الكلمة اللي هو بيقولها دلوقتي: هي بس اللي خضرا.
+    //
+    // اللون بس، من غير underline وتقيل، عشان الكلمة ما تغيّرش عرضها وهي
+    // بتتنقل — السطر مايتحركش والمؤشر ما يقفزش.
     if (w.matchIndex == cursor.value) {
-      return TextStyle(
-        color: normal,
-        decoration: TextDecoration.underline,
-        decorationColor: const Color(0xFF4CAF50),
-        decorationThickness: 2.5,
-        fontWeight: FontWeight.w600,
-      );
-    }
-
-    // الكلمة اللي اتقرأت صح: أخضر، وبتفضل خضرا لحد ما الصفحة تتعاد من الأول.
-    if (w.matchIndex < cursor.value) {
       return TextStyle(color: TasmeeColors.correctFor(isDark));
     }
 
-    // Not yet reached: hidden, so the page never shows what he has not recited.
-    return const TextStyle(
-      color: Colors.transparent,
-      decoration: TextDecoration.none,
-    );
+    // كل الصفحة مكتوبة: اللي ورا المؤشر واللي قدامه أسود عادي.
+    return TextStyle(color: normal);
   }
 
   String get correctWordForError {
