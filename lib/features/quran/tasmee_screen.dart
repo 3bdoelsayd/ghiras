@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:quran/quran.dart' as quran;
 import 'logic/mushaf_controller.dart';
 import 'logic/tasmee_controller.dart';
+import 'logic/tasmee_dependencies.dart';
 import 'widgets/quran_page_widget.dart';
 import 'widgets/tasmee_surah_chips.dart';
 import '../../core/constants/app_colors.dart';
@@ -35,6 +36,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   @override
   void initState() {
     super.initState();
+    // لازم قبل أول build: الشاشة بتقرأ QuranAudioController من صفحة المصحف.
+    ensureTasmeeDependencies();
     _pageNumber = widget.pageNumber;
     if (_isSurahMode) {
       _surahPages = quran.getSurahPages(widget.surah!);
