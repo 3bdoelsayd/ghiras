@@ -445,6 +445,51 @@ void main() {
         reason: 'missing letter in word ${wordOfUnit[target]} was not flagged');
   });
 
+  test('خمسين وهي بتتقال خمسون بتتعلم', () {
+    // «خَمْسِينَ أَلْفَ سَنَةٍ» — لو قال «خمسون»، الفرق في الحركة والياء.
+    final units = unitsOf(70, 4);
+    final words = wordsOf(units);
+    final passage = ExpectedPassage.fromAyahs([units]);
+    const aligner = TasmeeAligner();
+
+    List<HeardUnit> withSwaps(Map<int, int> swaps, double conf) {
+      final out = <HeardUnit>[];
+      var k = -1;
+      for (final word in words) {
+        for (final id in word) {
+          k++;
+          out.add(HeardUnit(swaps[k] ?? id, conf));
+        }
+      }
+      return out;
+    }
+
+    // فرقين في الكلمة، والموديل مش متأكد من كل واحد لوحده: بتتعلم برضه.
+    final two = aligner.align(
+        passage,
+        withSwaps({
+          4: UnitIds.shortA,
+          5: UnitIds.firstConsonant + 3,
+        }, 0.4));
+    expect(two.words[0].verdict, WordVerdict.different);
+
+    // فرق واحد والوحدة مش واضحة: ما بنعلّمش، مش عارفين هي إيه أصلاً.
+    final one = aligner.align(passage, withSwaps({4: UnitIds.shortA}, 0.4));
+    expect(one.words[0].verdict, WordVerdict.ok);
+
+    // فرق واحد بس الموديل متأكد منه: بيتعلم.
+    final sure = aligner.align(passage, withSwaps({4: UnitIds.shortA}, 0.9));
+    expect(sure.words[0].verdict, WordVerdict.different);
+
+    // غنّة مكان ساكن أو العكس: مش غلط، ده تجويد طبيعي.
+    final nasal = aligner.align(
+        passage, withSwaps({5: UnitIds.ikhfaNasal}, 0.9));
+    expect(nasal.words[0].verdict, WordVerdict.ok);
+
+    // القراية السليمة ما فيها ولا تعليم.
+    expect(aligner.align(passage, withSwaps(const {}, 1.0)).flagged, isEmpty);
+  });
+
   test('التشكيل الغلط بيعلم على الكلمة، والمد مش تشكيل', () {
     final judge = judgeFor(fatiha);
     final heard = hear(fatihaWords);

@@ -521,6 +521,7 @@ class TasmeeController {
     if (chunk.speech) _speechChunks++;
     debugPrint('[tasmee] chunk=${chunk.index} speech=${chunk.speech} '
         'heard=$heard align=${result.cursorWord} '
+        'flag=${result.flagged.map((w) => '${w.word}:${w.verdict.name}').toList()} '
         'exact=${result.exactUnits}/${judge.passage.units.length} '
         'word=${cursor.value} target=$_lastTarget '
         'refused=$_lastRefused');

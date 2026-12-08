@@ -67,6 +67,8 @@ class TasmeeConfig {
     this.wordWrongCost = 0.6,
     this.wordWrongFraction = 0.4,
     this.vowelMismatchFlags = true,
+    this.mismatchFloor = 0.3,
+    this.mismatchCountFlags = 2,
     this.wordSkippedFraction = 0.8,
     this.band = 40,
   });
@@ -118,6 +120,16 @@ class TasmeeConfig {
   /// A wrong short vowel (fatha for damma, and so on) flags the word on its
   /// own, however few units the word has. Length alone (a for aa) never does.
   final bool vowelMismatchFlags;
+
+  /// أقل ثقة نقبلها في وحدة عشان نحسبها «فرق» في الكلمة. أقل من
+  /// [unknownBelow] بقصد: الوحدة اللي الموديل مش متأكد منها لوحدها ما تعلمش،
+  /// لكن اتنين مختلفين في نفس الكلمة بيعلموا.
+  final double mismatchFloor;
+
+  /// عدد الوحدات المختلفة في الكلمة اللي بيعلّمها لوحدها، حتى لو كل واحدة
+  /// منهم الموديل مش متأكد منها. «خمسين» وهي بتتقال «خمسون» بتفرّق في
+  /// الحركة والياء، فالاثنين بيمسكوا الفرق.
+  final int mismatchCountFlags;
 
   /// Default half-width, in units, of the banded alignment after the first pass.
   final int band;
@@ -636,6 +648,8 @@ class TasmeeAligner {
     final exactInWord = List<int>.filled(passage.wordCount, 0);
     // تشكيل غلط: حركة قصيرة مكان حركة قصيرة تانية (مش فرق طول).
     final vowelMismatch = List<int>.filled(passage.wordCount, 0);
+    final consonantMismatch = List<int>.filled(passage.wordCount, 0);
+    final diffUnits = List<int>.filled(passage.wordCount, 0);
     final cost = List<double>.filled(passage.wordCount, 0);
     var matchedUnits = 0;
     var exactUnits = 0;
@@ -666,6 +680,31 @@ class TasmeeAligner {
               // وحدة مش متأكد منها ما تعلمش تشكيل غلط: مش عارفين هي إيه أصلاً.
               heardUnits[op.heard].confidence >= config.unknownBelow) {
             vowelMismatch[word]++;
+          }
+          // حرف بدل حرف: الموديل متأكد إنه سمع حرف تاني، مش حرف مش واضح ولا
+          // غنّة (الغنّة بتتسمع ساكن عادي كتير). ده اللي بيمسك «خمسين» وهي
+          // بتتقال «خمسون»، أو نون بدل ميم.
+          if (!UnitIds.isVowel(expectedId) &&
+              !UnitIds.isVowel(heardId) &&
+              expectedId != UnitIds.ikhfaNasal &&
+              heardId != UnitIds.ikhfaNasal &&
+              expectedId != UnitIds.foreign &&
+              heardId != UnitIds.foreign &&
+              heardUnits[op.heard].confidence >= config.unknownBelow) {
+            consonantMismatch[word]++;
+          }
+          // عدّ الفروق اللي الموديل مش متأكد منها كفاية لوحدها: اتنين في نفس
+          // الكلمة بيعلموا، وواحد لوحده ما يعلمش.
+          final notLengthOnly = !(UnitIds.isVowel(expectedId) &&
+              UnitIds.isVowel(heardId) &&
+              UnitIds.sameVowelOtherLength(expectedId, heardId));
+          if (notLengthOnly &&
+              expectedId != UnitIds.ikhfaNasal &&
+              heardId != UnitIds.ikhfaNasal &&
+              expectedId != UnitIds.foreign &&
+              heardId != UnitIds.foreign &&
+              heardUnits[op.heard].confidence >= config.mismatchFloor) {
+            diffUnits[word]++;
           }
         }
         continue;
@@ -711,6 +750,8 @@ class TasmeeAligner {
         deleted: deleted[w],
         normalizedCost: normalized,
         vowelMismatch: vowelMismatch[w],
+        consonantMismatch: consonantMismatch[w],
+        diffUnits: diffUnits[w],
         deletedSound: deletedSound[w],
         matched: matchedInWord[w],
       );
@@ -746,6 +787,8 @@ class TasmeeAligner {
     required int deleted,
     required double normalizedCost,
     int vowelMismatch = 0,
+    int consonantMismatch = 0,
+    int diffUnits = 0,
     int deletedSound = 0,
     int matched = 0,
   }) {
@@ -760,6 +803,14 @@ class TasmeeAligner {
     }
     // تشكيل غلط في كلمة اتقالت: بتتعلم على طول، مهما كانت الكلمة قصيرة.
     if (config.vowelMismatchFlags && vowelMismatch > 0 && matched > 0) {
+      return WordVerdict.different;
+    }
+    // حرف متأكد إنه اتقال غلط بدل الحرف الصح، حتى لو باقي الكلمة سليم.
+    if (consonantMismatch > 0 && matched > 0) {
+      return WordVerdict.different;
+    }
+    // فرقين أو أكتر في نفس الكلمة، حتى لو الموديل مش متأكد من كل واحد لوحده.
+    if (diffUnits >= config.mismatchCountFlags && matched > 0) {
       return WordVerdict.different;
     }
     if (normalizedCost >= config.wordWrongCost &&
