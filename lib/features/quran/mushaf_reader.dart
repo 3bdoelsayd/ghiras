@@ -298,7 +298,7 @@ class _MushafReaderState extends State<MushafReader> {
           IconButton(
             tooltip: 'تسميع',
             icon: Icon(
-              Icons.auto_stories_rounded,
+              Icons.mic_rounded,
               color: isDark ? Colors.white : AppColors.textDark,
             ),
             onPressed: () {

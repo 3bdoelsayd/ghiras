@@ -76,7 +76,7 @@ class _MushafScreenState extends State<MushafScreen> {
         actions: [
           IconButton(
             tooltip: 'تسميع',
-            icon: const Icon(Icons.auto_stories_rounded),
+            icon: const Icon(Icons.mic_rounded),
             onPressed: () {
               final page = controller.currentPage.value;
               if (page < 1) return;
