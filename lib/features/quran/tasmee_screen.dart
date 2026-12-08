@@ -10,6 +10,10 @@ import 'widgets/swipe_page_view.dart';
 import '../../core/constants/app_colors.dart';
 
 /// شاشة التسميع: تعرض الآيات وأرقامها، وتكشف الكلمات فور نطقها كلمة بكلمة.
+///
+/// الصفحة ممكن يكون فيها أكتر من سورة، ففيه اختيار فوق: «الصفحة كلها» أو سورة
+/// واحدة بس من اللي في الصفحة. ولما يخلص صفحة، اللي بعدها بتتقلب لوحدها مرة
+/// واحدة عشان يكمّل من غير ما يسحب.
 class TasmeeScreen extends StatefulWidget {
   final int pageNumber;
 
@@ -25,8 +29,8 @@ class TasmeeScreen extends StatefulWidget {
 
 class _TasmeeScreenState extends State<TasmeeScreen> {
   /// كل صفحات المصحف في وضع الصفحة، وصفحات السورة بس في وضع «تسميع سورة».
-  late final List<int> _pages;
-  late final PageController _pageController;
+  late List<int> _pages;
+  late PageController _pageController;
 
   /// كنترولر لكل صفحة اتفتحت، عشان الرجوع لصفحة يحافظ على اللي اتقرأ فيها.
   final Map<int, TasmeeController> _controllers = {};
@@ -34,8 +38,13 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   int _pageIndex = 0;
   bool _surahDone = false;
 
+  /// السورة اللي بنسمّعها دلوقتي، أو null لو الصفحة كلها.
+  int? _surah;
 
-  bool get _isSurahMode => widget.surah != null;
+  /// بعد قلب تلقائي: نكمّل السماع على الصفحة الجديدة لو كان شغال.
+  bool _continueListening = false;
+
+  bool get _isSurahMode => _surah != null;
 
   int get _pageNumber => _pages[_pageIndex];
 
@@ -47,7 +56,8 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     // لازم قبل أول build: الشاشة بتقرأ QuranAudioController من صفحة المصحف.
     ensureTasmeeDependencies();
 
-    _pages = tasmeePages(surah: widget.surah, pageNumber: widget.pageNumber);
+    _surah = widget.surah;
+    _pages = tasmeePages(surah: _surah, pageNumber: widget.pageNumber);
     _pageIndex = tasmeePageIndex(_pages, widget.pageNumber);
     _pageController = PageController(initialPage: _pageIndex);
     _controllerFor(_pageNumber);
@@ -56,20 +66,46 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
   TasmeeController _controllerFor(int page) {
     final existing = _controllers[page];
     if (existing != null) return existing;
-    final created = TasmeeController(page, surah: widget.surah)..load();
-    if (_isSurahMode) {
-      created.passageDone.listen((done) {
-        if (done && mounted) _onPageDone(page);
-      });
-    }
+    final created = TasmeeController(page, surah: _surah)..load();
+    // آخر الصفحة: نقلب على اللي بعدها لوحدنا مرة واحدة.
+    created.passageDone.listen((done) {
+      if (done && mounted) _onPageDone(page);
+    });
     _controllers[page] = created;
     return created;
   }
 
-  /// صفحة السورة خلصت: نقلب على اللي بعدها زي المصحف، وآخر صفحة تعلن الختام.
+  /// تغيير اللي بيتسمّع: الصفحة كلها أو سورة واحدة منها.
+  void _setScope(int? surah) {
+    if (surah == _surah) return;
+    final page = _pageNumber;
+    for (final c in _controllers.values) {
+      c.stop();
+      c.dispose();
+    }
+    _controllers.clear();
+
+    final pages = tasmeePages(surah: surah, pageNumber: page);
+    final index = tasmeePageIndex(pages, page);
+    final old = _pageController;
+    setState(() {
+      _surah = surah;
+      _pages = pages;
+      _pageIndex = index;
+      _surahDone = false;
+    });
+    _pageController = PageController(initialPage: index);
+    // الـ PageView القديم بيتشال في نفس الـ build، فبنستنى الفريم يخلص.
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    _controllerFor(pages[index]);
+  }
+
+  /// صفحة خلصت: نقلب على اللي بعدها لوحدنا (مرة واحدة).
   void _onPageDone(int page) {
-    if (!_isSurahMode || page != _pageNumber) return;
+    if (page != _pageNumber) return;
     if (_pageIndex + 1 < _pages.length) {
+      final wasListening = _controllers[page]?.listening.value ?? false;
+      _continueListening = wasListening;
       _pageController.animateToPage(
         _pageIndex + 1,
         duration: const Duration(milliseconds: 320),
@@ -77,7 +113,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       );
       return;
     }
-    setState(() => _surahDone = true);
+    if (_isSurahMode) setState(() => _surahDone = true);
   }
 
   /// قلب الصفحة: الصفحة اللي بنسيبها بتقفل المايك والصوت بتاعها.
@@ -92,7 +128,23 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       _pageIndex = index;
       _surahDone = false;
     });
-    _controllerFor(_pages[index]);
+    final next = _controllerFor(_pages[index]);
+    if (_continueListening) {
+      _continueListening = false;
+      _startWhenReady(next);
+    }
+  }
+
+  /// بيكمّل السماع على صفحة لسه بتتجهّز.
+  void _startWhenReady(TasmeeController c, [int tries = 0]) {
+    if (!mounted) return;
+    if (c.loading.value) {
+      if (tries >= 20) return;
+      Future.delayed(const Duration(milliseconds: 300),
+          () => _startWhenReady(c, tries + 1));
+      return;
+    }
+    if (!c.listening.value) c.start();
   }
 
   @override
@@ -104,9 +156,62 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     super.dispose();
   }
 
+  /// شرايط اختيار اللي بيتسمّع: بتظهر بس لما الصفحة فيها أكتر من سورة.
+  Widget _buildScopeBar(bool dark) {
+    if (widget.surah != null) return const SizedBox.shrink();
+    final data = quran.getPageData(_pageNumber);
+    if (data.length < 2) return const SizedBox.shrink();
+
+    Widget chip(String label, int? surah, {bool withMic = false}) {
+      final selected = _surah == surah;
+      return ChoiceChip(
+        avatar: withMic
+            ? Icon(Icons.mic_rounded,
+                size: 16,
+                color: selected ? AppColors.primary : (dark ? Colors.white54 : Colors.black45))
+            : null,
+        label: Text(
+          label,
+          style: const TextStyle(
+            fontFamily: 'cairo',
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        selected: selected,
+        onSelected: (_) => _setScope(surah),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          Text(
+            'تسميع:',
+            style: TextStyle(
+              fontFamily: 'cairo',
+              fontSize: 12,
+              color: dark ? Colors.white70 : Colors.black54,
+            ),
+          ),
+          chip('الصفحة كلها', null),
+          for (final e in data)
+            chip(quran.getSurahNameArabic(e['surah'] as int), e['surah'] as int,
+                withMic: true),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final mushaf = Get.find<MushafController>();
+    final dark = mushaf.isDarkMode.value;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -117,7 +222,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
         centerTitle: true,
         title: Text(
           _isSurahMode
-              ? 'تسميع سورة ${quran.getSurahNameArabic(widget.surah!)}'
+              ? 'تسميع سورة ${quran.getSurahNameArabic(_surah!)}'
                   '${_pages.length > 1 ? ' - صفحة $_pageNumber' : ''}'
               : 'تسميع - صفحة $_pageNumber',
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'cairo'),
@@ -133,6 +238,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            _buildScopeBar(dark),
             TasmeeSurahChips(tasmee: _tasmee),
             Expanded(
               child: SwipePageView(
@@ -152,7 +258,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               ),
             ),
             Obx(() {
-              final dark = mushaf.isDarkMode.value;
+              final isDark = mushaf.isDarkMode.value;
               final msg = _tasmee.message.value;
               final hasError = _tasmee.errorPos.value != null;
               final correctWord = _tasmee.correctWordForError;
@@ -160,7 +266,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
               final heardWord = _tasmee.heard.value;
 
               return Container(
-                color: dark ? const Color(0xFF1A1A1A) : const Color(0xFFFEFBF6),
+                color: isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFEFBF6),
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
                 constraints: BoxConstraints(
                   maxHeight: MediaQuery.sizeOf(context).height * 0.42,
@@ -174,7 +280,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Text(
                           'ما شاء الله، أتممت تسميع سورة '
-                          '${quran.getSurahNameArabic(widget.surah!)} 🎉',
+                          '${quran.getSurahNameArabic(_surah!)} 🎉',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontFamily: 'cairo',
@@ -247,7 +353,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                                 style: TextStyle(
                                   fontFamily: 'AmiriQuran',
                                   fontSize: 17,
-                                  color: dark ? Colors.white : Colors.black87,
+                                  color: isDark ? Colors.white : Colors.black87,
                                 ),
                               ),
                             ],
@@ -263,7 +369,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           style: TextStyle(
                             fontFamily: 'cairo',
                             fontSize: 13,
-                            color: dark ? Colors.white70 : Colors.black87,
+                            color: isDark ? Colors.white70 : Colors.black87,
                           ),
                         ),
                       ),

@@ -31,4 +31,17 @@ void main() {
     final pages = tasmeePages(surah: 1, pageNumber: 601);
     expect(tasmeePageIndex(pages, 601), 0);
   });
+
+  test('صفحة فيها أكتر من سورة: كل سورة ليها نطاق لوحدها', () {
+    final data = quran.getPageData(604);
+    expect(data.length, greaterThan(1));
+    final surahs = [for (final e in data) e['surah'] as int];
+    expect(surahs, contains(112));
+    // اختيار سورة واحدة على صفحة فيها كذا سورة بيفضل على نفس الصفحة.
+    for (final s in surahs) {
+      final pages = tasmeePages(surah: s, pageNumber: 604);
+      expect(pages.contains(604), isTrue, reason: 'سورة $s');
+      expect(tasmeePageIndex(pages, 604), greaterThanOrEqualTo(0));
+    }
+  });
 }
