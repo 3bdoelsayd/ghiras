@@ -131,7 +131,9 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
     final next = _controllerFor(_pages[index]);
     if (_continueListening) {
       _continueListening = false;
-      _startWhenReady(next);
+      // بنستنى الجلسة اللي فاتت تسيب المايك قبل ما نفتح واحدة جديدة.
+      Future.delayed(const Duration(milliseconds: 800),
+          () => _startWhenReady(next));
     }
   }
 
