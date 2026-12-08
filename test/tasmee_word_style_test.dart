@@ -132,6 +132,20 @@ void main() {
     expect(cursorLimit(cursorValue: 1, cursorWord: 5, aligned: words), 1);
   });
 
+  test('مطابقة بعيدة ما بتنطّش المؤشر لآخر الصفحة في جزء واحد', () {
+    // كلمتين بس ورا المؤشر عليهم دليل، ومطابقة بعيدة في آخر الصفحة.
+    final matched = List<int>.filled(80, 0);
+    matched[0] = 3;
+    matched[1] = 3;
+    matched[2] = 3;
+    for (var i = 60; i < 80; i++) {
+      matched[i] = 3;
+    }
+    final words = resultWith(matched, lastWord: 79).words;
+    expect(cursorLimit(cursorValue: 1, cursorWord: 79, aligned: words),
+        lessThan(10));
+  });
+
   test('كلمة اتخطّاها واحدة ما بتوقفش التقدم', () {
     final words = resultWith([3, 3, 3, 0, 3, 3, 3, 3, 3, 3]).words;
     expect(cursorLimit(cursorValue: 1, cursorWord: 9, aligned: words), 9);

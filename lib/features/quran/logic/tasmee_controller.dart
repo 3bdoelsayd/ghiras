@@ -588,7 +588,8 @@ class TasmeeController {
 
     final open = errorPos.value;
     if (open != null) {
-      _judgeOpenError(result, open, finalChunk: finalChunk);
+      _judgeOpenError(result, open,
+          cursorValue: cursor.value, finalChunk: finalChunk);
       return;
     }
 
@@ -609,9 +610,11 @@ class TasmeeController {
   /// الخطأ اللي مفتوح: بيتشال أول ما الكلمة تتقرأ صح، وبيتعدّ محاولة جديدة
   /// لو اتقرأت غلط تاني في جلسة جديدة.
   void _judgeOpenError(AlignmentResult result, int pos,
-      {required bool finalChunk}) {
+      {required int cursorValue, required bool finalChunk}) {
     if (pos >= result.words.length) return;
-    if (result.cursorWord < pos) return; // لسه مسمعناش الكلمة
+    // بنقيس على المؤشر اللي على الشاشة (المقصوص)، مش مؤشر المطابقة: مطابقة
+    // جزء ممكن تعدّي بعيد، وما ينفعش نعلّم على كلمة هو ماوصللهاش.
+    if (cursorValue < pos) return; // لسه مسمعناش الكلمة
     final judged = result.words[pos];
     if (!judged.flagged) {
       _clearError();
@@ -619,7 +622,7 @@ class TasmeeController {
       message.value = 'صحيح! كمّل ✅';
       return;
     }
-    if (result.cursorWord <= pos && !finalChunk) return;
+    if (cursorValue <= pos && !finalChunk) return;
     // لسه غلط
     _retryCount++;
     // مفيش تخطي تلقائي: بنمسكه على الكلمة لحد ما يقولها صح (وزرار التخطي
@@ -899,17 +902,42 @@ int cursorLimit({
     if (w.exact > 0 && w.word > lastHeard) lastHeard = w.word;
   }
   if (lastHeard < 0) return cursorValue;
-  final target = cursorWord < lastHeard ? cursorWord : lastHeard;
+  var target = cursorWord < lastHeard ? cursorWord : lastHeard;
   if (target <= cursorValue) return cursorValue;
+  if (target >= aligned.length) target = aligned.length - 1;
 
-  var units = 0;
-  var matched = 0;
-  for (var w = cursorValue + 1; w <= target && w < aligned.length; w++) {
-    units += aligned[w].units;
-    matched += aligned[w].exact;
+  ({int units, int exact, int words}) range(int from, int to) {
+    var units = 0;
+    var exact = 0;
+    var words = 0;
+    for (var w = from; w <= to && w < aligned.length; w++) {
+      units += aligned[w].units;
+      if (aligned[w].exact > 0) {
+        exact += aligned[w].exact;
+        words++;
+      }
+    }
+    return (units: units, exact: exact, words: words);
   }
+
+  // سقف الحركة: ما يقفزش في جزء واحد أكتر من اللي الوحدات المسموعة بتحمله.
+  // كل كلمة ≈ 3 وحدات، و4 كلمات سماح لأن أول جزء بيقطع الكلمة اللي بيقولها.
+  // من غير السقف ده، مطابقة بعيدة (كلمة مكرّرة أو صوت مش واضح) تقدر تنطّ
+  // المؤشر لآخر الصفحة في جزء واحد، فتتكتب الصفحة كلها.
+  final wide = range(cursorValue + 1, target);
+  final cap = 4 + wide.exact ~/ 3;
+  if (target - cursorValue > cap) target = cursorValue + cap;
+  final advance = target - cursorValue;
+  if (advance <= 0) return cursorValue;
+
+  final inRange = range(cursorValue + 1, target);
+  // القفزة الكبيرة لازم يكون معاها دليل على معظم كلماتها، مش كلمة هنا وكلمة
+  // هناك: ما ينفعش يعدّي أكتر من كلمتين من غير وحدات اتسمعت في القفزة الواحدة.
+  final spread = advance <= 8 || inRange.words >= advance - 2;
   // تلتمين وحدات المدى اتسمعت: تقدم عادي (ومعاه كلمة اتخطّاها ممكن تتعلّم).
-  if (units > 0 && matched * 3 >= units * 2) return target;
+  if (spread && inRange.units > 0 && inRange.exact * 3 >= inRange.units * 2) {
+    return target;
+  }
 
   var reach = cursorValue;
   for (var w = cursorValue + 1; w <= lastHeard && w < aligned.length; w++) {

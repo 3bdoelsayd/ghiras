@@ -71,8 +71,9 @@ class TasmeeJudge {
     final previous = last;
     lastBackwards = false;
     // المرساة: آخر كلمة وصلها المؤشر. من غيرها المطابقة بتقفز.
-    var anchor = previous?.cursorWord ?? -1;
-    if (anchor < 0) anchor = anchorWord;
+    // المؤشر اللي على الشاشة هو المرجع، مش مؤشر المطابقة نفسه: لو مطابقة
+    // جزء عدّت بعيد، ما تبقاش هي اللي توجّه النافذة في الجزء اللي بعده.
+    var anchor = anchorWord >= 0 ? anchorWord : (previous?.cursorWord ?? -1);
     final (startUnit, endUnit) = windowAround(anchor, heard.length);
     final prefer = anchor >= 0 ? passage.firstUnitOf(anchor) : null;
     var result = aligner.align(
