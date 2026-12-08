@@ -694,8 +694,8 @@ class TasmeeController {
     if (enough && errorPos.value == null) {
       stop();
       message.value = surah == null
-          ? 'ما شاء الله، أتممت تسميع الصفحة بنجاح 🎉'
-          : 'ما شاء الله، أتممت تسميع الصفحة من السورة 🎉';
+          ? 'تم بحمد الله — أتممت تسميع الصفحة 🎉'
+          : 'تم بحمد الله — أتممت تسميع الصفحة من السورة 🎉';
       passageDone.value = true;
       return true;
     }
