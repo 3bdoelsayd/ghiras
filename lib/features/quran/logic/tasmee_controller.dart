@@ -550,16 +550,24 @@ class TasmeeController {
     }
 
     if (result.cursorWord > cursor.value) {
-      // قفزة كبيرة من غير وحدات مطابقة كفاية = صوت مش من الآية، مش تقدم.
-      // قدّام بحد أقصى 3 كلمات في الجزء، وأكتر من كده لازم الوحدات المطابقة
-      // تسنده (3 وحدات على الأقل لكل كلمة زيادة).
+      // كل تقدم لازم يكون مسنود بوحدات اتسمعت فعلاً (≈ 3 وحدات لكل كلمة).
+      // القفزة المجانية اللي كانت مسموحة كانت بتكشف كلمات لسه ما اتقالتش.
       final advance = result.cursorWord - cursor.value;
-      if (advance <= 3 || result.matchedUnits >= advance * 3) {
+      if (result.matchedUnits >= advance * 3) {
         cursor.value = result.cursorWord;
         done.value = result.cursorWord;
         if (cursor.value > furthest.value) furthest.value = cursor.value;
       }
     }
+
+    // الكشف بيقف عند اللي اتسمع فعلاً: الكلمة اللي اتعدّت من غير ما تتسمع
+    // ما تتكشفش، واللي قدام المؤشر ما تتكشفش مهما حصل.
+    final reach = furthestReached(
+      result: result,
+      cursorValue: cursor.value,
+      currentFurthest: furthest.value,
+    );
+    if (reach > furthest.value) furthest.value = reach;
 
     final open = errorPos.value;
     if (open != null) {
@@ -840,4 +848,20 @@ class TasmeeController {
     _endTake(session);
     // المحرك بيفضل مفتوح للعملية كلها: قفله وفتحه تاني بيوقّع الـ SDK.
   }
+}
+
+/// أبعد كلمة تتكشف في الصفحة: آخر كلمة فيها وحدة اتسمعت فعلاً، وفي حدود
+/// المؤشر. الكلمة اللي اتعدّت من غير ما تتسمع ما تتكشفش، واللي قدام المؤشر
+/// ما تتكشفش برضه — التسميع اختبار.
+int furthestReached({
+  required AlignmentResult result,
+  required int cursorValue,
+  required int currentFurthest,
+}) {
+  var lastMatched = -1;
+  for (final w in result.words) {
+    if (w.matched > 0 && w.word > lastMatched) lastMatched = w.word;
+  }
+  final reach = lastMatched < cursorValue ? lastMatched : cursorValue;
+  return reach > currentFurthest ? reach : currentFurthest;
 }

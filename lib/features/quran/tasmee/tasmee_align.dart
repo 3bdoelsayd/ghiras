@@ -269,6 +269,7 @@ class AlignedWord {
     required this.units,
     required this.substituted,
     required this.deleted,
+    this.matched = 0,
   });
 
   final int word;
@@ -281,6 +282,10 @@ class AlignedWord {
   final int units;
   final int substituted;
   final int deleted;
+
+  /// عدد الوحدات اللي اتسمعت فعلاً في الكلمة. صفر يعني الكلمة اتعدّت
+  /// (اتخطّاها) وما اتقالتش.
+  final int matched;
 
   bool get flagged => verdict != WordVerdict.ok;
 
@@ -358,6 +363,7 @@ class TasmeeAligner {
     int? bandWidth,
     int startUnit = 0,
     int? endUnit,
+    int? preferExpected,
   }) {
     final heardUnits = <HeardUnit>[
       for (final unit in heard)
@@ -407,11 +413,26 @@ class TasmeeAligner {
     var currY = List<double>.filled(stride, inf);
 
     // النهاية مش لازم تكون آخر الصفحة: بنختار أرخص نقطة يكون عندها الكلام
-    // المسموع كله اتفسّر. من غير ده الـ DP بيفضّل يحط المطابقة في آخر الصفحة
-    // (مفيش فراغ بعده)، فالمؤشر كان بيثبت على آخر كلمة مهما اتسمع.
+    // المسموع كله اتفسّر.
     var bestEnd = inf;
     var bestI = 0;
     var endState = _fromM;
+    var bestDistance = 1 << 30;
+
+    /// لما نقطتين بنفس التكلفة، نختار الأقرب للي القارئ واقف عليه، مش أول
+    /// واحدة في الصفحة.
+    void consider(double cost, int i, int state) {
+      if (!cost.isFinite) return;
+      final distance =
+          preferExpected == null ? 0 : (i - (preferExpected - windowStart)).abs();
+      if (cost < bestEnd - 1e-9 ||
+          ((cost - bestEnd).abs() <= 1e-9 && distance < bestDistance)) {
+        bestEnd = cost;
+        bestI = i;
+        endState = state;
+        bestDistance = distance;
+      }
+    }
 
     prevM[0] = 0;
     for (var j = 1; j <= m; j++) {
@@ -503,21 +524,13 @@ class TasmeeAligner {
         }
       }
 
-      if (currM[m] < bestEnd) {
-        bestEnd = currM[m];
-        bestI = i;
-        endState = _fromM;
-      }
-      if (currX[m] < bestEnd) {
-        bestEnd = currX[m];
-        bestI = i;
-        endState = _fromX;
-      }
-      if (currY[m] < bestEnd) {
-        bestEnd = currY[m];
-        bestI = i;
-        endState = _fromY;
-      }
+      // البدء من أي مكان في الصفحة مجاني. من غير ده، مطابقة في وسط الصفحة
+      // كانت بتدفع تمن كل الوحدات اللي قبلها كفراغ، فتبقى أغلى من إن اللي
+      // اتسمع كله يتعدّى — والمؤشر بيقف مكانه كل ما يتقدّم.
+      currX[0] = 0;
+      consider(currM[m], i, _fromM);
+      consider(currX[m], i, _fromX);
+      consider(currY[m], i, _fromY);
 
       prevM = currM;
       prevX = currX;
@@ -687,6 +700,7 @@ class TasmeeAligner {
         units: count,
         substituted: substituted[w],
         deleted: deleted[w],
+        matched: matchedInWord[w],
       ));
     }
 

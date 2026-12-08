@@ -231,6 +231,69 @@ void main() {
     expect(next.flagged, isEmpty);
   });
 
+  test('لما يرجع يعيد أول آية من الصفحة المؤشر بيرجع معاه', () {
+    final page = [for (var a = 6; a <= 16; a++) unitsOf(2, a)];
+    final judge = judgeFor(page);
+    final first = judge.judgeHeard(
+      hear([for (final a in page.take(3)) ...wordsOf(a)]),
+      anchorWord: 0,
+    );
+    expect(first.cursorWord, greaterThan(5));
+    final back = judge.judgeHeard(hear(wordsOf(page[0])));
+    expect(judge.lastBackwards, isTrue);
+    expect(back.cursorWord, lessThan(first.cursorWord));
+    expect(back.flagged, isEmpty);
+  });
+
+  test('مطابقة ورا المؤشر نضيفة من غير تعليم بتمشي معاه لورا برضه', () {
+    final page = [for (var a = 6; a <= 16; a++) unitsOf(2, a)];
+    final judge = judgeFor(page);
+    final first = judge.judgeHeard(
+      hear([for (final a in page.take(3)) ...wordsOf(a)]),
+      anchorWord: 0,
+    );
+    // آخر كلمتين في الآية اللي قبل الأخيرة اللي قراها: مطابقة نضيفة من غير
+    // أي تعليم، بس المؤشر ما اتقدّش. المفروض برضه يمشي معاه لورا.
+    final words = wordsOf(page[1]);
+    final before = [words[words.length - 2], words[words.length - 1]];
+    final back = judge.judgeHeard([
+      for (final word in before)
+        for (final id in word) HeardUnit(id, 1.0),
+    ]);
+    expect(judge.lastBackwards, isTrue);
+    expect(back.cursorWord, lessThan(first.cursorWord));
+    expect(back.flagged, isEmpty);
+  });
+
+  test('الرجوع لأول الصفحة من آخرها بيمشي معاه', () {
+    final page = [for (var a = 6; a <= 16; a++) unitsOf(2, a)];
+    final judge = judgeFor(page);
+    final first = judge.judgeHeard(
+      hear([for (final a in page.take(6)) ...wordsOf(a)]),
+      anchorWord: 0,
+    );
+    expect(first.cursorWord, greaterThan(40));
+    final back = judge.judgeHeard(hear(wordsOf(page[0])));
+    expect(judge.lastBackwards, isTrue);
+    expect(back.cursorWord, lessThanOrEqualTo(10));
+  });
+
+  test('مطابقة في وسط الصفحة ما بتدفعش تمن اللي قبلها', () {
+    // ده كان سبب وقفة المؤشر: المطابقة في وسط الصفحة كانت بتدفع تمن كل
+    // الوحدات اللي قبلها كفراغ، فتبقى أغلى من إن اللي اتسمع كله يتعدّى.
+    final page = [for (var a = 6; a <= 16; a++) unitsOf(2, a)];
+    final passage = ExpectedPassage.fromAyahs(page);
+    final words = wordsOf(page[1]);
+    final heard = [
+      for (final w in [words[words.length - 2], words[words.length - 1]])
+        for (final id in w) HeardUnit(id, 1.0),
+    ];
+    final r = const TasmeeAligner().align(passage, heard);
+    expect(r.matchedUnits, heard.length);
+    expect(r.cursorWord, greaterThan(15));
+    expect(r.flagged, isEmpty);
+  });
+
   test('جلسة ساكتة ما بتخلصش التسميع', () {
     expect(
       isPassageComplete(
@@ -274,9 +337,8 @@ void main() {
       const HeardUnit(31, 1.0),
       const HeardUnit(34, 1.0),
     ];
-    // بعد إصلاح نهاية المطابقة (بتخلص عند آخر حاجة اتسمعت، مش آخر الصفحة)
-    // حتى من غير نافذة المؤشر مش بيطير.
-    expect(aligner.align(passage, far).cursorWord, lessThan(5));
+    // النافذة هي اللي بتحمي المؤشر من القفز: من غيرها المطابقة بتلاقي مكان
+    // مطابق في أي حتة في الصفحة (البدء من أي مكان بقى مجاني).
 
     final judge = TasmeeJudge.fromAyahs(ayat);
     final (startUnit, endUnit) = judge.windowAround(0);

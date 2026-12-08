@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghiras/features/quran/logic/tasmee_controller.dart';
+import 'package:ghiras/features/quran/tasmee/tasmee_align.dart';
 
 /// شكل الصفحة في التسميع: اللي قراه مكتوب أسود، واللي بيقوله دلوقتي خضرا،
 /// واللي لسه ماوصلوش مخفي، والغلط أحمر.
@@ -71,5 +72,43 @@ void main() {
     expect(c.furthest.value, 0);
     expect(styleAt(c, 0).color, TasmeeColors.correct);
     expect(styleAt(c, 1).color!.a, 0);
+  });
+
+  AlignmentResult resultWith(List<int> matchedPerWord, {int lastWord = 9}) =>
+      AlignmentResult(
+        words: [
+          for (var w = 0; w < matchedPerWord.length; w++)
+            AlignedWord(
+              word: w,
+              ayah: 0,
+              wordInAyah: w,
+              verdict: WordVerdict.ok,
+              cost: 0,
+              units: 3,
+              substituted: 0,
+              deleted: 0,
+              matched: matchedPerWord[w],
+            ),
+        ],
+        cursorWord: lastWord,
+        matchedUnits: 0,
+        totalCost: 0,
+        touchedBandEdge: false,
+      );
+
+  test('الكشف بيقف عند اللي اتسمع فعلاً مش عند المؤشر', () {
+    // المؤشر وصل 9، بس آخر كلمة فيها وحدات مسموعة هي 4.
+    final r = resultWith([3, 3, 3, 3, 3, 0, 0, 0, 0, 0]);
+    expect(furthestReached(result: r, cursorValue: 9, currentFurthest: 0), 4);
+  });
+
+  test('مفيش كشف قدام المؤشر مهما اتسمع', () {
+    final r = resultWith([3, 3, 3, 3, 3, 3, 3, 3, 3, 3]);
+    expect(furthestReached(result: r, cursorValue: 2, currentFurthest: 0), 2);
+  });
+
+  test('الكشف ما بيرجعش لورا لما يرجع يعيد', () {
+    final r = resultWith([3, 3, 0, 0], lastWord: 1);
+    expect(furthestReached(result: r, cursorValue: 1, currentFurthest: 3), 3);
   });
 }

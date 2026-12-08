@@ -48,9 +48,6 @@ class TasmeeJudge {
   /// كام كلمة ورا المؤشر، عشان لو رجع صحّح كلمة.
   static const int windowBackWords = 2;
 
-  /// كام كلمة ورا المؤشر بندوّر فيها لما نحس إنه رجع يعيد آية فاتت.
-  static const int backWords = 20;
-
   /// آخر حكم كان رجوع لورا: القارئ رجع يعيد آية فاتت، والمطابقة مشيت معاه
   /// بدل ما تعلّم عليها.
   bool lastBackwards = false;
@@ -77,11 +74,13 @@ class TasmeeJudge {
     var anchor = previous?.cursorWord ?? -1;
     if (anchor < 0) anchor = anchorWord;
     final (startUnit, endUnit) = windowAround(anchor, heard.length);
+    final prefer = anchor >= 0 ? passage.firstUnitOf(anchor) : null;
     var result = aligner.align(
       passage,
       heard,
       startUnit: startUnit,
       endUnit: endUnit,
+      preferExpected: prefer,
       bandFromExpected: finalChunk ||
               previous == null ||
               previous.lastMatchedExpected < 0
@@ -94,16 +93,20 @@ class TasmeeJudge {
     );
     if (result.touchedBandEdge) {
       result = aligner.align(passage, heard,
-          startUnit: startUnit, endUnit: endUnit);
+          startUnit: startUnit, endUnit: endUnit, preferExpected: prefer);
     }
-    // النافذة الحوالين المؤشر مش لاقية اللي بيقوله ومعلّمة على كلمات: يمكن
-    // رجع يعيد آية فاتت. بنبص ورا المؤشر قبل ما نعلّم على أي حاجة — لو لقيناه
-    // هناك ومطابق تمام، بنمشي معاه لورا وما بنعلّمش.
-    if (result.flagged.isNotEmpty && anchor > 0 && heard.length >= 4) {
+    // النافذة حوالين المؤشر إما علّمت على كلام، أو ما فسّرتش نص اللي اتسمع:
+    // يعني اللي بيقوله مش حوالين المؤشر. يمكن رجع يعيد آية فاتت، فبندوّر في
+    // كل الصفحة اللي ورا المؤشر قبل ما نعلّم على أي حاجة.
+    if (anchor > 0 && heard.length >= 4) {
       final (backStart, backEnd) = windowBehind(anchor);
       final behind = aligner.align(passage, heard,
-          startUnit: backStart, endUnit: backEnd);
-      if (_cleanBackwards(behind, heard.length, anchor)) {
+          startUnit: backStart, endUnit: backEnd, preferExpected: prefer);
+      // لازم المطابقة اللي ورا تشرح اللي اتسمع أحسن من اللي حوالين المؤشر،
+      // وإلا كنا بنسحب المؤشر لورا وهو بيقرا عادي (الآيات بتتكرر).
+      final better = behind.matchedUnits > result.matchedUnits ||
+          (result.flagged.isNotEmpty && behind.flagged.isEmpty);
+      if (better && _cleanBackwards(behind, heard.length, anchor)) {
         last = behind;
         lastBackwards = true;
         return behind;
@@ -112,25 +115,24 @@ class TasmeeJudge {
     // ولا حاجة اتطابقت في النافذة والموديل سمع كلام كتير: يمكن القارئ سبق
     // المؤشر بكتير، فنجرب الصفحة كلها مرة.
     if (result.matchedUnits == 0 && heard.length >= 12) {
-      result = aligner.align(passage, heard);
+      result = aligner.align(passage, heard, preferExpected: prefer);
     }
     last = result;
     return result;
   }
 
-  /// حدود النافذة اللي ورا المؤشر: من [backWords] كلمة قبله لكلمتين بعده.
+  /// حدود النافذة اللي ورا المؤشر: من أول الصفحة لكلمتين بعد المؤشر.
   ///
   /// بنستخدمها بس لما اللي اتسمع ما يتفسّرش حوالين المؤشر، يعني غالباً رجع
-  /// يعيد آية فاتت.
+  /// يعيد آية فاتت. بتغطي كل اللي ورا لأن الرجوع ممكن يكون أكتر من آيتين،
+  /// والمطابقة نفسها رخيصة (DP على الصفحة واللي اتسمع).
   (int, int) windowBehind(int anchorWord) {
     final lastWord = passage.wordCount - 1;
-    final firstWord = anchorWord - backWords > 0 ? anchorWord - backWords : 0;
     final endWord = anchorWord + 2 < lastWord ? anchorWord + 2 : lastWord;
-    final startUnit = passage.firstUnitOf(firstWord);
     final endUnit = endWord >= lastWord
         ? passage.units.length
         : passage.firstUnitOf(endWord) + passage.wordUnitCount[endWord];
-    return (startUnit, endUnit);
+    return (0, endUnit);
   }
 
   /// مطابقة ورا المؤشر تستاهل إننا نمشي معاه لورا؟ لازم تكون ورا فعلاً،
