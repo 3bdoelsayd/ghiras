@@ -46,23 +46,77 @@ class ZekrSlot {
   int get hashCode => Object.hash(index, minuteOfDay, item);
 }
 
-/// مواعيد التذكير في اليوم، متوزعة بالتساوي على الفترة اللي اختارها.
+/// مواعيد التذكير في اليوم.
 ///
-/// آخر تذكير بيقع على آخر الفترة بالظبط، وأول واحد على أولها. لو المستخدم
-/// طالب تذكير واحد بس، بيقع في نص الفترة.
+/// المواعيد المحفوظة هي الأصل: المستخدم بيظبط كل موعد لوحده. لو مفيش مواعيد
+/// محفوظة (إعداد قديم أو قايمة فاضية) بنوزّعها بالتساوي على الفترة.
 List<int> zekrSlotMinutes(ZekrReminderSettings settings) {
-  final count =
-      settings.timesPerDay.clamp(ZekrReminderSettings.minTimesPerDay, ZekrReminderSettings.maxTimesPerDay);
-  final start = settings.startMinutes.clamp(0, 24 * 60 - 1);
-  final end = settings.endMinutes.clamp(start, 24 * 60 - 1);
-  final span = end - start;
+  final stored = ZekrReminderSettings.normalizeTimes(settings.times);
+  if (stored.isNotEmpty) return stored;
+  return ZekrReminderSettings.evenlySpacedTimes(
+    count: settings.timesPerDay,
+    startMinutes: settings.startMinutes,
+    endMinutes: settings.endMinutes,
+  );
+}
 
-  if (count == 1) {
-    return <int>[start + span ~/ 2];
+/// المواعيد بعد ما تتوزع من جديد على الفترة. بيتستخدم لما المستخدم يغيّر
+/// الفترة نفسها، عشان كل المواعيد تفضل جواها.
+List<int> zekrSpreadTimes(ZekrReminderSettings settings) {
+  return ZekrReminderSettings.evenlySpacedTimes(
+    count: settings.timesPerDay,
+    startMinutes: settings.startMinutes,
+    endMinutes: settings.endMinutes,
+  );
+}
+
+/// المواعيد بعد تغيير وقت تذكير واحد بس. الباقي بيفضل زي ما هو.
+///
+/// لو الوقت الجديد زي وقت تذكير تاني، التذكيرين بيتحولوا لتذكير واحد عشان
+/// مايبقاش فيه إشعارين في نفس اللحظة.
+List<int> zekrTimesWithSlot(
+  ZekrReminderSettings settings,
+  int index,
+  int minuteOfDay,
+) {
+  final times = List<int>.from(zekrSlotMinutes(settings));
+  if (index < 0 || index >= times.length) return times;
+  times[index] = minuteOfDay;
+  return ZekrReminderSettings.normalizeTimes(times);
+}
+
+/// المواعيد بعد إضافة تذكير جديد.
+///
+/// المواعيد اللي المستخدم ظبطها بتفضل زي ما هي، والجديد بيقع في أكبر فجوة
+/// بينهم (أو جنب بداية الفترة أو نهايتها).
+List<int> zekrTimesWithExtraSlot(ZekrReminderSettings settings) {
+  final times = List<int>.from(zekrSlotMinutes(settings));
+  if (times.length >= ZekrReminderSettings.maxTimesPerDay) return times;
+
+  final start = settings.startMinutes.clamp(0, ZekrReminderSettings.lastMinuteOfDay);
+  final end = settings.endMinutes.clamp(start, ZekrReminderSettings.lastMinuteOfDay);
+
+  final points = <int>{start, ...times, end}.toList()..sort();
+  var bestGap = -1;
+  var insertAt = start;
+  for (var i = 0; i + 1 < points.length; i++) {
+    final gap = points[i + 1] - points[i];
+    if (gap > bestGap) {
+      bestGap = gap;
+      insertAt = points[i] + gap ~/ 2;
+    }
   }
-  return <int>[
-    for (var i = 0; i < count; i++) start + (span * i) ~/ (count - 1),
-  ];
+
+  final withExtra = ZekrReminderSettings.normalizeTimes(<int>[...times, insertAt]);
+  if (withExtra.length > times.length) return withExtra;
+
+  // اليوم كله مليان (أو مفيش فجوة): بناخد أول دقيقة فاضية.
+  for (var minute = 0; minute <= ZekrReminderSettings.lastMinuteOfDay; minute++) {
+    if (!times.contains(minute)) {
+      return ZekrReminderSettings.normalizeTimes(<int>[...times, minute]);
+    }
+  }
+  return times;
 }
 
 /// التذكيرات كاملة: الساعة والذكر بتاعها، والأذكار بتتدور بالترتيب.

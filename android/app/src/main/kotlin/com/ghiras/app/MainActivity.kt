@@ -18,7 +18,7 @@ class MainActivity : AudioServiceActivity() {
                             items = call.argument<List<String>>("items") ?: emptyList(),
                             startMinutes = call.argument<Int>("startMinutes") ?: 8 * 60,
                             endMinutes = call.argument<Int>("endMinutes") ?: 22 * 60,
-                            timesPerDay = call.argument<Int>("timesPerDay") ?: 5,
+                            times = call.argument<List<Int>>("times") ?: emptyList(),
                         )
                         result.success(true)
                     }

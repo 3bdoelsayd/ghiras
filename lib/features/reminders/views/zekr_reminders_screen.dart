@@ -13,7 +13,12 @@ class ZekrRemindersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controller = Get.put(ZekrReminderController());
+    // Get.put لوحده بيعمل كونترولر جديد كل rebuild، والكونترولر الجديد بيقرا
+    // الإعدادات ويبلّغ الـ Obx، فالـ rebuild بيفضل يدور على الفاضي. عشان كده
+    // بناخد اللي موجود ونعمل واحد بس أول مرة.
+    final controller = Get.isRegistered<ZekrReminderController>()
+        ? Get.find<ZekrReminderController>()
+        : Get.put(ZekrReminderController());
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -38,6 +43,7 @@ class ZekrRemindersScreen extends StatelessWidget {
       ),
       body: Obx(() {
         final settings = controller.settings.value;
+        final slots = buildZekrSlots(settings);
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -135,34 +141,17 @@ class ZekrRemindersScreen extends StatelessWidget {
               ]),
               _sectionTitle('مواعيد اليوم'),
               _card([
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 12),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final slot in buildZekrSlots(settings))
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '${_clock(slot.minuteOfDay)} · ${slot.item.label}',
-                            style: TextStyle(
-                              fontFamily: 'Cairo',
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                    ],
+                for (final slot in slots) ...[
+                  _timeTile(
+                    context: context,
+                    title: slot.item.label,
+                    subtitle: 'اضغط لتغيير الوقت',
+                    minutes: slot.minuteOfDay,
+                    onPicked: (minutes) =>
+                        controller.setSlotTime(slot.index, minutes),
                   ),
-                ),
+                  if (slot != slots.last) const Divider(height: 1, indent: 50),
+                ],
               ]),
               _sectionTitle('القارئ'),
               _card([
@@ -333,6 +322,7 @@ class ZekrRemindersScreen extends StatelessWidget {
     required String title,
     required int minutes,
     required ValueChanged<int> onPicked,
+    String? subtitle,
   }) {
     return ListTile(
       title: Text(
@@ -343,6 +333,16 @@ class ZekrRemindersScreen extends StatelessWidget {
           color: AppColors.textDark,
         ),
       ),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 11,
+                color: AppColors.textGrey,
+              ),
+            ),
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(

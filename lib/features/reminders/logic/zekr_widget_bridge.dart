@@ -30,6 +30,9 @@ class ZekrWidgetBridge {
         'startMinutes': settings.startMinutes,
         'endMinutes': settings.endMinutes,
         'timesPerDay': settings.timesPerDay,
+        'times': buildZekrSlots(settings)
+            .map((slot) => slot.minuteOfDay)
+            .toList(),
       });
     } on MissingPluginException {
       debugPrint('ZekrWidgetBridge: مفيش ويدجت على المنصة دي');

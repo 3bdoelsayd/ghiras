@@ -4,73 +4,114 @@ import 'package:ghiras/features/reminders/models/zekr_reminder_settings.dart';
 
 void main() {
   group('مواعيد تذكير الذكر', () {
-    test('الافتراضي: خمس مرات من ٨ الصبح لـ ١٠ بالليل', () {
+    test('الافتراضي: تلات مرات من ٨ الصبح لـ ١٠ بالليل', () {
+      const settings = ZekrReminderSettings.defaults();
+
+      expect(zekrSlotMinutes(settings), <int>[8 * 60, 15 * 60, 22 * 60]);
+      expect(buildZekrSlots(settings).length, 3);
+    });
+
+    test('المواعيد المحفوظة هي اللي بتتحسب، مش التوزيع', () {
+      const settings = ZekrReminderSettings(
+        enabled: true,
+        times: <int>[7 * 60, 7 * 60 + 30, 23 * 60],
+        startMinutes: 8 * 60,
+        endMinutes: 22 * 60,
+        reciter: ZekrReciter.qatami,
+        items: <ZekrItem>[ZekrItem.salawat, ZekrItem.subhanAllah],
+      );
+
+      expect(zekrSlotMinutes(settings), <int>[7 * 60, 7 * 60 + 30, 23 * 60]);
+    });
+
+    test('تغيير وقت تذكير واحد بيسيب الباقي زي ما هو', () {
       const settings = ZekrReminderSettings.defaults();
 
       expect(
-        zekrSlotMinutes(settings),
-        <int>[8 * 60, 11 * 60 + 30, 15 * 60, 18 * 60 + 30, 22 * 60],
+        zekrTimesWithSlot(settings, 1, 18 * 60),
+        <int>[8 * 60, 18 * 60, 22 * 60],
+      );
+      // نفس وقت تذكير تاني = تذكير واحد، عشان مايبقاش فيه إشعارين في نفس اللحظة
+      expect(
+        zekrTimesWithSlot(settings, 1, 8 * 60),
+        <int>[8 * 60, 22 * 60],
       );
     });
 
-    test('مرة واحدة في اليوم بتقع في نص الفترة', () {
+    test('وقت برة اليوم بيتحصر', () {
       const settings = ZekrReminderSettings.defaults();
-      final single = settings.copyWith(timesPerDay: 1);
 
-      expect(zekrSlotMinutes(single), <int>[15 * 60]);
+      expect(
+        zekrTimesWithSlot(settings, 0, 5000),
+        <int>[15 * 60, 22 * 60, 1439],
+      );
+    });
+
+    test('التذكير الجديد بيقع في أكبر فجوة والمواعيد القديمة بتفضل', () {
+      const settings = ZekrReminderSettings.defaults();
+      // أكبر فجوة بين ٨ و ١٥ زي اللي بين ١٥ و ٢٢، فالجدید بيقع في الأولى
+      expect(
+        zekrTimesWithExtraSlot(settings),
+        <int>[8 * 60, 11 * 60 + 30, 15 * 60, 22 * 60],
+      );
+      // بعد ما اتشال ١٥، الفجوة كلها بين ٨ و ٢٢
+      final two = settings.copyWith(times: <int>[8 * 60, 22 * 60]);
+      expect(zekrTimesWithExtraSlot(two), <int>[8 * 60, 15 * 60, 22 * 60]);
+    });
+
+    test('التذكير الجديد ما بيتعداش ٢٠', () {
+      final settings = ZekrReminderSettings.defaults().copyWith(
+        times: List<int>.generate(20, (index) => index * 30),
+      );
+
+      expect(
+        zekrTimesWithExtraSlot(settings).length,
+        ZekrReminderSettings.maxTimesPerDay,
+      );
     });
 
     test('الأذكار بتتدور على المرات بالترتيب', () {
       const settings = ZekrReminderSettings.defaults();
-      final slots = buildZekrSlots(settings);
 
       expect(
-        slots.map((slot) => slot.item).toList(),
-        <ZekrItem>[
-          ZekrItem.salawat,
-          ZekrItem.subhanAllah,
-          ZekrItem.alhamdulillah,
-          ZekrItem.laIlahaIllaAllah,
-          ZekrItem.allahuAkbar,
-        ],
-      );
-    });
-
-    test('لو الأذكار أقل من المرات بترجع تتكرر من الأول', () {
-      const settings = ZekrReminderSettings.defaults();
-      final two = settings.copyWith(
-        timesPerDay: 4,
-        items: <ZekrItem>[ZekrItem.salawat, ZekrItem.subhanAllah],
-      );
-
-      expect(
-        buildZekrSlots(two).map((slot) => slot.item).toList(),
+        buildZekrSlots(settings).map((slot) => slot.item).toList(),
         <ZekrItem>[
           ZekrItem.salawat,
           ZekrItem.subhanAllah,
           ZekrItem.salawat,
-          ZekrItem.subhanAllah,
         ],
       );
     });
 
-    test('العدد بيتحصر بين ١ و ٢٠', () {
-      const settings = ZekrReminderSettings.defaults();
+    test('لو ذكر واحد بس شغال بيتكرر على كل المرات', () {
+      final settings = ZekrReminderSettings.defaults()
+          .copyWith(items: <ZekrItem>[ZekrItem.subhanAllah]);
 
-      expect(zekrSlotMinutes(settings.copyWith(timesPerDay: 0)).length, 1);
-      expect(zekrSlotMinutes(settings.copyWith(timesPerDay: -5)).length, 1);
-      expect(zekrSlotMinutes(settings.copyWith(timesPerDay: 50)).length, 20);
+      expect(
+        buildZekrSlots(settings).map((slot) => slot.item).toSet(),
+        <ZekrItem>{ZekrItem.subhanAllah},
+      );
+    });
+
+    test('قايمة مواعيد فاضية بترجع لتوزيع على الفترة', () {
+      // مش المفروض توصل هنا، بس لو حصل بنسيب تذكير واحد في نص الفترة
+      // بدل ما التذكير يقف خالص.
+      final empty = ZekrReminderSettings.defaults()
+          .copyWith(times: const <int>[]);
+
+      expect(zekrSlotMinutes(empty), <int>[15 * 60]);
     });
 
     test('فترة فاضية أو مقلوبة ما بتطلعش مواعيد برة اليوم', () {
-      const settings = ZekrReminderSettings.defaults();
+      final empty = ZekrReminderSettings.defaults()
+          .copyWith(times: const <int>[], startMinutes: 600, endMinutes: 600);
+      final flipped = ZekrReminderSettings.defaults()
+          .copyWith(times: const <int>[], startMinutes: 900, endMinutes: 300);
+      final wide = ZekrReminderSettings.defaults()
+          .copyWith(times: const <int>[], startMinutes: -100, endMinutes: 5000);
 
-      for (final broken in <ZekrReminderSettings>[
-        settings.copyWith(startMinutes: 600, endMinutes: 600),
-        settings.copyWith(startMinutes: 900, endMinutes: 300),
-        settings.copyWith(startMinutes: -100, endMinutes: 5000),
-      ]) {
-        final minutes = zekrSlotMinutes(broken);
+      for (final settings in <ZekrReminderSettings>[empty, flipped, wide]) {
+        final minutes = zekrSlotMinutes(settings);
         expect(minutes, isNotEmpty);
         for (final minute in minutes) {
           expect(minute, greaterThanOrEqualTo(0));
@@ -83,20 +124,20 @@ void main() {
       const settings = ZekrReminderSettings.defaults();
 
       expect(zekrSlotForMinuteOfDay(settings, 100).index, 0);
-      expect(zekrSlotForMinuteOfDay(settings, 11 * 60 + 29).index, 0);
-      expect(zekrSlotForMinuteOfDay(settings, 11 * 60 + 30).index, 1);
-      expect(zekrSlotForMinuteOfDay(settings, 23 * 60 + 59).index, 4);
+      expect(zekrSlotForMinuteOfDay(settings, 15 * 60 - 1).index, 0);
+      expect(zekrSlotForMinuteOfDay(settings, 15 * 60).index, 1);
+      expect(zekrSlotForMinuteOfDay(settings, 23 * 60 + 59).index, 2);
     });
 
     test('الويدجت بتعرض الصلاة على النبي لو التذكير مقفول', () {
       const settings = ZekrReminderSettings.defaults();
 
       expect(
-        zekrTextForMinuteOfDay(settings, 11 * 60 + 30),
+        zekrTextForMinuteOfDay(settings, 15 * 60),
         ZekrItem.salawat.widgetText,
       );
       expect(
-        zekrTextForMinuteOfDay(settings.copyWith(enabled: true), 11 * 60 + 30),
+        zekrTextForMinuteOfDay(settings.copyWith(enabled: true), 15 * 60),
         ZekrItem.subhanAllah.widgetText,
       );
     });

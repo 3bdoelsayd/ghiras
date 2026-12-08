@@ -1,4 +1,4 @@
-/// إعدادات تذكير الذكر: الصلاة على النبي والتسبيحات.
+/// إعدادات تذكير الذكر: الصلاة على النبي والتسبيح.
 ///
 /// الملف ده Dart خالص من غير Flutter ولا Hive عشان الاختبارات تشتغل عليه
 /// من غير تشغيل التطبيق.
@@ -17,24 +17,6 @@ enum ZekrItem {
     label: 'سبحان الله العظيم',
     body: 'سبحان الله وبحمده، سبحان الله العظيم',
     widgetText: 'سبحان الله وبحمده',
-  ),
-  alhamdulillah(
-    id: 'alhamdulillah',
-    label: 'الحمد لله',
-    body: 'الحمد لله رب العالمين',
-    widgetText: 'الحمد لله رب العالمين',
-  ),
-  laIlahaIllaAllah(
-    id: 'la_ilaha_illa_allah',
-    label: 'لا إله إلا الله',
-    body: 'لا إله إلا الله وحده لا شريك له',
-    widgetText: 'لا إله إلا الله',
-  ),
-  allahuAkbar(
-    id: 'allahu_akbar',
-    label: 'الله أكبر',
-    body: 'الله أكبر كبيرًا، والحمد لله كثيرًا',
-    widgetText: 'الله أكبر',
   );
 
   const ZekrItem({
@@ -89,48 +71,60 @@ enum ZekrReciter {
 class ZekrReminderSettings {
   const ZekrReminderSettings({
     required this.enabled,
-    required this.timesPerDay,
+    required this.times,
     required this.startMinutes,
     required this.endMinutes,
     required this.reciter,
     required this.items,
   });
 
-  /// الافتراضي: مقفول لحد ما المستخدم يفعّله، ٥ مرات في اليوم من ٨ الصبح
-  /// لـ ١٠ بالليل، وكل الأذكار شغالة.
+  /// الافتراضي: مقفول لحد ما المستخدم يفعّله، ٣ مرات في اليوم من ٨ الصبح
+  /// لـ ١٠ بالليل، والذكرين شغالين.
   const ZekrReminderSettings.defaults()
       : enabled = false,
-        timesPerDay = defaultTimesPerDay,
+        times = defaultTimes,
         startMinutes = defaultStartMinutes,
         endMinutes = defaultEndMinutes,
         reciter = ZekrReciter.qatami,
         items = defaultItems;
 
-  static const int defaultTimesPerDay = 5;
+  static const int defaultTimesPerDay = 3;
   static const int minTimesPerDay = 1;
   static const int maxTimesPerDay = 20;
   static const int defaultStartMinutes = 8 * 60;
   static const int defaultEndMinutes = 22 * 60;
+
+  /// آخر دقيقة في اليوم.
+  static const int lastMinuteOfDay = 24 * 60 - 1;
+
+  /// المواعيد الافتراضية: ٣ مرات متوزعة على الفترة الافتراضية.
+  static const List<int> defaultTimes = <int>[8 * 60, 15 * 60, 22 * 60];
+
   static const List<ZekrItem> defaultItems = <ZekrItem>[
     ZekrItem.salawat,
     ZekrItem.subhanAllah,
-    ZekrItem.alhamdulillah,
-    ZekrItem.laIlahaIllaAllah,
-    ZekrItem.allahuAkbar,
   ];
 
   final bool enabled;
-  final int timesPerDay;
 
-  /// بداية ونهاية الفترة اللي التذكير بيشتغل فيها، بالدقايق من نص الليل.
+  /// مواعيد التذكير في اليوم بالدقايق من نص الليل، مرتبة. كل موعد هو تذكير
+  /// واحد، والمستخدم يقدر يغيّر أي واحد فيهم لوحده.
+  final List<int> times;
+
+  /// الفترة اللي بيتشغّل فيها التذكير. بتتستخدم لما العدد يتغيّر أو الفترة
+  /// نفسها تتغيّر، عشان المواعيد تتوزع من جديد.
   final int startMinutes;
   final int endMinutes;
+
   final ZekrReciter reciter;
   final List<ZekrItem> items;
 
+  /// عدد المرات في اليوم = عدد المواعيد.
+  int get timesPerDay => times.length;
+
   ZekrReminderSettings copyWith({
     bool? enabled,
-    int? timesPerDay,
+    List<int>? times,
     int? startMinutes,
     int? endMinutes,
     ZekrReciter? reciter,
@@ -138,7 +132,7 @@ class ZekrReminderSettings {
   }) {
     return ZekrReminderSettings(
       enabled: enabled ?? this.enabled,
-      timesPerDay: timesPerDay ?? this.timesPerDay,
+      times: times ?? this.times,
       startMinutes: startMinutes ?? this.startMinutes,
       endMinutes: endMinutes ?? this.endMinutes,
       reciter: reciter ?? this.reciter,
@@ -148,6 +142,7 @@ class ZekrReminderSettings {
 
   Map<String, Object?> toMap() => <String, Object?>{
         keyEnabled: enabled,
+        keyTimes: times,
         keyTimesPerDay: timesPerDay,
         keyStartMinutes: startMinutes,
         keyEndMinutes: endMinutes,
@@ -157,6 +152,9 @@ class ZekrReminderSettings {
 
   /// بيقرا الإعدادات من أي مصدر بيدّي قيمة لمفتاح، ويرجع الافتراضي لأي حاجة
   /// ناقصة أو مش معروفة.
+  ///
+  /// الإعداد القديم كان بيحفظ العدد والفترة بس، فلو مفيش مواعيد محفوظة
+  /// بنوزّعها من العدد والفترة زي الأول بالظبط.
   factory ZekrReminderSettings.fromLookup(Object? Function(String key) get) {
     const fallback = ZekrReminderSettings.defaults();
     final rawItems = get(keyItems);
@@ -167,17 +165,76 @@ class ZekrReminderSettings {
         if (item != null && !items.contains(item)) items.add(item);
       }
     }
+
+    final start = _asInt(get(keyStartMinutes), fallback.startMinutes)
+        .clamp(0, lastMinuteOfDay);
+    final end = _asInt(get(keyEndMinutes), fallback.endMinutes)
+        .clamp(0, lastMinuteOfDay);
+    final count = _asInt(get(keyTimesPerDay), fallback.timesPerDay)
+        .clamp(minTimesPerDay, maxTimesPerDay);
+
+    final storedTimes = normalizeTimes(_asIntList(get(keyTimes)));
+    final times = storedTimes.isNotEmpty
+        ? storedTimes
+        : evenlySpacedTimes(count: count, startMinutes: start, endMinutes: end);
+
     return ZekrReminderSettings(
       enabled: get(keyEnabled) is bool ? get(keyEnabled) as bool : fallback.enabled,
-      timesPerDay: _asInt(get(keyTimesPerDay), fallback.timesPerDay)
-          .clamp(minTimesPerDay, maxTimesPerDay),
-      startMinutes: _asInt(get(keyStartMinutes), fallback.startMinutes)
-          .clamp(0, 24 * 60 - 1),
-      endMinutes: _asInt(get(keyEndMinutes), fallback.endMinutes)
-          .clamp(0, 24 * 60 - 1),
+      times: times,
+      startMinutes: start,
+      endMinutes: end,
       reciter: ZekrReciter.byId(get(keyReciter)?.toString()) ?? fallback.reciter,
       items: items.isEmpty ? fallback.items : items,
     );
+  }
+
+  /// أوقات متوزعة بالتساوي: أول واحد على بداية الفترة وآخر واحد على نهايتها.
+  /// لو المطلوب مرة واحدة بس، بتقع في نص الفترة.
+  static List<int> evenlySpacedTimes({
+    required int count,
+    required int startMinutes,
+    required int endMinutes,
+  }) {
+    final safeCount = count.clamp(minTimesPerDay, maxTimesPerDay);
+    final start = startMinutes.clamp(0, lastMinuteOfDay);
+    final end = endMinutes.clamp(start, lastMinuteOfDay);
+    final span = end - start;
+
+    if (safeCount == 1) {
+      return <int>[start + span ~/ 2];
+    }
+    return <int>[
+      for (var i = 0; i < safeCount; i++)
+        start + (span * i) ~/ (safeCount - 1),
+    ];
+  }
+
+  /// ترتيب المواعيد وإزالة المكرر وحصرها في اليوم، وبحد أقصى
+  /// [maxTimesPerDay] موعد.
+  static List<int> normalizeTimes(Iterable<int> raw) {
+    final unique = <int>{};
+    for (final value in raw) {
+      unique.add(value.clamp(0, lastMinuteOfDay));
+    }
+    final sorted = unique.toList()..sort();
+    if (sorted.length <= maxTimesPerDay) return sorted;
+    return sorted.sublist(0, maxTimesPerDay);
+  }
+
+  static List<int> _asIntList(Object? value) {
+    if (value is! Iterable) return const <int>[];
+    final out = <int>[];
+    for (final raw in value) {
+      if (raw is int) {
+        out.add(raw);
+      } else if (raw is num) {
+        out.add(raw.toInt());
+      } else if (raw is String) {
+        final parsed = int.tryParse(raw);
+        if (parsed != null) out.add(parsed);
+      }
+    }
+    return out;
   }
 
   static int _asInt(Object? value, int fallback) {
@@ -188,6 +245,7 @@ class ZekrReminderSettings {
   }
 
   static const String keyEnabled = 'zekrReminderEnabled';
+  static const String keyTimes = 'zekrReminderTimes';
   static const String keyTimesPerDay = 'zekrReminderTimesPerDay';
   static const String keyStartMinutes = 'zekrReminderStartMinutes';
   static const String keyEndMinutes = 'zekrReminderEndMinutes';

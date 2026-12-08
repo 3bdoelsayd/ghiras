@@ -3,6 +3,7 @@ import 'package:hive/hive.dart';
 
 import '../../../core/services/notification_service.dart';
 import '../models/zekr_reminder_settings.dart';
+import 'zekr_schedule.dart';
 import 'zekr_widget_bridge.dart';
 
 /// بيمسك إعدادات تذكير الذكر: بيقراها من صندوق الإعدادات، وبيكتبها، وبيجدول
@@ -27,18 +28,41 @@ class ZekrReminderController extends GetxController {
     await _persist();
   }
 
+  /// بيغيّر عدد المرات في اليوم. لو زوّد، المواعيد اللي ظبطها المستخدم
+  /// بتفضل زي ما هي والتذكير الجديد بيقع في أكبر فجوة بينهم؛ لو قلّل،
+  /// آخر المواعيد بتتشال.
   Future<void> setTimesPerDay(int times) async {
+    final target = times.clamp(
+      ZekrReminderSettings.minTimesPerDay,
+      ZekrReminderSettings.maxTimesPerDay,
+    );
+    final current = settings.value;
+    var list = zekrSlotMinutes(current);
+
+    if (target <= list.length) {
+      list = list.take(target).toList();
+    } else {
+      while (list.length < target) {
+        final next = zekrTimesWithExtraSlot(current.copyWith(times: list));
+        if (next.length <= list.length) break;
+        list = next;
+      }
+    }
+
+    settings.value = current.copyWith(times: list);
+    await _persist();
+  }
+
+  /// بيغيّر وقت تذكير واحد بس، والباقي بيفضل زي ما هو.
+  Future<void> setSlotTime(int index, int minuteOfDay) async {
     settings.value = settings.value.copyWith(
-      timesPerDay: times.clamp(
-        ZekrReminderSettings.minTimesPerDay,
-        ZekrReminderSettings.maxTimesPerDay,
-      ),
+      times: zekrTimesWithSlot(settings.value, index, minuteOfDay),
     );
     await _persist();
   }
 
-  /// بيظبط الفترة. لو النهاية بقت قبل البداية بنسيب ساعة على الأقل عشان
-  /// المرات تلاقي مكان تتوزع فيه.
+  /// بيظبط الفترة، والمواعيد بتتوزع من جديد عليها عشان كلها تفضل جواها.
+  /// بعد كده المستخدم يقدر يعدّل أي موعد لوحده.
   Future<void> setWindow({int? startMinutes, int? endMinutes}) async {
     const lastMinute = 24 * 60 - 1;
     var start = startMinutes ?? settings.value.startMinutes;
@@ -54,8 +78,11 @@ class ZekrReminderController extends GetxController {
       }
     }
 
-    settings.value =
-        settings.value.copyWith(startMinutes: start, endMinutes: end);
+    final resized = settings.value.copyWith(
+      startMinutes: start,
+      endMinutes: end,
+    );
+    settings.value = resized.copyWith(times: zekrSpreadTimes(resized));
     await _persist();
   }
 

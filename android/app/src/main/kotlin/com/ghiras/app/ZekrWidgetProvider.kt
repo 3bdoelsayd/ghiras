@@ -36,11 +36,11 @@ class ZekrWidgetProvider : AppWidgetProvider() {
         private const val KEY_ITEMS = "items"
         private const val KEY_START = "startMinutes"
         private const val KEY_END = "endMinutes"
-        private const val KEY_COUNT = "timesPerDay"
+        private const val KEY_TIMES = "times"
 
         private const val DEFAULT_START = 8 * 60
         private const val DEFAULT_END = 22 * 60
-        private const val DEFAULT_COUNT = 5
+        private const val DEFAULT_COUNT = 3
         private const val MAX_COUNT = 20
         private const val LAST_MINUTE = 24 * 60 - 1
         private const val DEFAULT_TEXT = "اللهم صلِّ على محمد ﷺ"
@@ -51,7 +51,7 @@ class ZekrWidgetProvider : AppWidgetProvider() {
             items: List<String>,
             startMinutes: Int,
             endMinutes: Int,
-            timesPerDay: Int,
+            times: List<Int>,
         ) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit()
@@ -59,7 +59,7 @@ class ZekrWidgetProvider : AppWidgetProvider() {
                 .putString(KEY_ITEMS, items.joinToString("\n"))
                 .putInt(KEY_START, startMinutes)
                 .putInt(KEY_END, endMinutes)
-                .putInt(KEY_COUNT, timesPerDay)
+                .putString(KEY_TIMES, times.joinToString(","))
                 .apply()
             refreshAll(context)
         }
@@ -87,7 +87,9 @@ class ZekrWidgetProvider : AppWidgetProvider() {
                     items = items,
                     startMinutes = prefs.getInt(KEY_START, DEFAULT_START),
                     endMinutes = prefs.getInt(KEY_END, DEFAULT_END),
-                    timesPerDay = prefs.getInt(KEY_COUNT, DEFAULT_COUNT),
+                    times = (prefs.getString(KEY_TIMES, "") ?: "")
+                        .split(",")
+                        .mapNotNull { it.trim().toIntOrNull() },
                 )
             } else {
                 DEFAULT_TEXT
@@ -109,33 +111,43 @@ class ZekrWidgetProvider : AppWidgetProvider() {
         }
 
         /**
-         * نفس حساب Flutter في `zekr_schedule.dart`: المرات متوزعة بالتساوي على
-         * الفترة، والذكر الحالي هو آخر واحد فات.
+         * نفس حساب Flutter في `zekr_schedule.dart`: المواعيد المحفوظة هي
+         * الأصل (المستخدم بيظبط كل موعد لوحده)، والذكر الحالي هو آخر واحد فات.
+         * لو مفيش مواعيد محفوظة بنوزّعها بالتساوي على الفترة.
          */
         fun zekrForNow(
             items: List<String>,
             startMinutes: Int,
             endMinutes: Int,
-            timesPerDay: Int,
+            times: List<Int>,
         ): String {
             if (items.isEmpty()) return DEFAULT_TEXT
 
-            val count = timesPerDay.coerceIn(1, MAX_COUNT)
             val start = startMinutes.coerceIn(0, LAST_MINUTE)
             val end = endMinutes.coerceIn(start, LAST_MINUTE)
             val span = end - start
+
+            val minutes = if (times.isNotEmpty()) {
+                times.map { it.coerceIn(0, LAST_MINUTE) }
+                    .distinct()
+                    .sorted()
+                    .take(MAX_COUNT)
+            } else {
+                val count = DEFAULT_COUNT.coerceIn(1, MAX_COUNT)
+                if (count == 1) {
+                    listOf(start + span / 2)
+                } else {
+                    (0 until count).map { start + span * it / (count - 1) }
+                }
+            }
+            if (minutes.isEmpty()) return DEFAULT_TEXT
 
             val calendar = Calendar.getInstance()
             val now = calendar.get(Calendar.HOUR_OF_DAY) * 60 +
                 calendar.get(Calendar.MINUTE)
 
             var index = 0
-            for (i in 0 until count) {
-                val minute = if (count == 1) {
-                    start + span / 2
-                } else {
-                    start + span * i / (count - 1)
-                }
+            minutes.forEachIndexed { i, minute ->
                 if (now >= minute) index = i
             }
             return items[index % items.size]
