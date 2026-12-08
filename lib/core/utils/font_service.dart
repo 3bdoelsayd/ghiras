@@ -1,17 +1,41 @@
 import 'dart:io';
-import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 
+/// خطوط صفحات المصحف (QCF) متضمّنة في التطبيق نفسه: assets/fonts/v2woff/p1..p604
+/// ومعلنة في pubspec كعائلات QCF_P001..QCF_P604. يعني الصفحة بتترسم من غير أي
+/// نت، والكلام اللي في قاعدة البيانات (رموز QPC v2) بيتحل بالخط المتضمّن ده.
+///
+/// التحميل من الشبكة كان بيدي أخطاء في اللوج على كل صفحة (المصدر رجع 404)،
+/// ومكانش بيفيد حاجة لأن الخط موجود أصلاً. بقى مقفول، وسبناه متاح كخيار لصفحة
+/// مش متضمّنة بس — عشان صفحة القرآن ما تتعلّقش بوجود اتصال.
 class FontService {
-  static final Set<String> _loadedFonts = {};
-  
-  // رابط استضافة الخطوط (رابط سريع وموثوق لمخطوطات الملك فهد)
-  static const String _baseUrl = 'https://github.com/quran/quran-fonts/raw/master/v2/ttf';
+  /// آخر صفحة متضمّنة كخط جوه التطبيق.
+  static const int bundledPageCount = 604;
 
+  /// تحميل خط صفحة من النت. مقفول: كل خطوط الصفحات مع التطبيق.
+  static const bool allowNetworkDownload = false;
+
+  static const String _baseUrl = 'https://static-cdn.tarteel.ai/qul/fonts';
+
+  static final Set<String> _loadedFonts = {};
+
+  static bool isBundledPage(int pageNumber) =>
+      pageNumber >= 1 && pageNumber <= bundledPageCount;
+
+  static String familyFor(int pageNumber) =>
+      'QCF_P${pageNumber.toString().padLeft(3, '0')}';
+
+  /// مفيش حاجة تتعمل للصفحات المتضمّنة: العائلة معلنة في pubspec والـ Flutter
+  /// بيرسم بيها على طول. بنحمّل بس لو الصفحة مش متضمّنة والتحميل مسموح.
   static Future<void> loadPageFont(int pageNumber) async {
-    final fontName = 'QCF_P${pageNumber.toString().padLeft(3, '0')}';
+    if (isBundledPage(pageNumber)) return;
+    if (!allowNetworkDownload) return;
+
+    final fontName = familyFor(pageNumber);
     if (_loadedFonts.contains(fontName)) return;
 
     try {
@@ -22,12 +46,10 @@ class FontService {
       final filePath = '${fontDir.path}/p$pageNumber.ttf';
       final file = File(filePath);
 
-      // 1. التأكد من وجود الملف أو تحميله
       if (!await file.exists()) {
         await _downloadFont(pageNumber, filePath);
       }
 
-      // 2. تحميل الخط في الذاكرة لـ Flutter
       if (await file.exists()) {
         final fontData = await file.readAsBytes();
         final fontLoader = FontLoader(fontName);
@@ -44,7 +66,6 @@ class FontService {
   static Future<void> _downloadFont(int pageNumber, String savePath) async {
     try {
       final dio = Dio();
-      // رابط الخط بصيغة TTF
       final url = '$_baseUrl/p$pageNumber.ttf';
       await dio.download(url, savePath);
       debugPrint('📥 Downloaded font: p$pageNumber');
@@ -53,13 +74,12 @@ class FontService {
     }
   }
 
+  /// الصفحة الحالية واللي حواليها بتترسم من الخط المتضمّن، فمفيش تحميل مسبق.
   static Future<void> preloadFonts(int currentPage) async {
-    // تحميل الصفحة الحالية والصفحات المجاورة لضمان تجربة سلسة (Lazy Loading)
+    if (isBundledPage(currentPage)) return;
     await loadPageFont(currentPage);
-    
-    // تحميل 3 صفحات للأمام و 3 للخلف في الخلفية
     for (int i = 1; i <= 3; i++) {
-      if (currentPage + i <= 604) loadPageFont(currentPage + i);
+      if (currentPage + i <= bundledPageCount) loadPageFont(currentPage + i);
       if (currentPage - i >= 1) loadPageFont(currentPage - i);
     }
   }

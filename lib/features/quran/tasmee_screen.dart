@@ -4,6 +4,7 @@ import 'package:quran/quran.dart' as quran;
 import 'logic/mushaf_controller.dart';
 import 'logic/tasmee_controller.dart';
 import 'widgets/quran_page_widget.dart';
+import 'widgets/tasmee_surah_chips.dart';
 import '../../core/constants/app_colors.dart';
 
 /// شاشة التسميع: تعرض الآيات وأرقامها، وتكشف الكلمات فور نطقها كلمة بكلمة.
@@ -105,43 +106,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            Obx(() {
-              final entries = _tasmee.surahsOnPage;
-              if (entries.isEmpty) return const SizedBox.shrink();
-              final playing = _tasmee.playingSurah.value;
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    for (final e in entries)
-                      ActionChip(
-                        avatar: Icon(
-                          playing == e.surah
-                              ? Icons.stop_circle_outlined
-                              : Icons.play_circle_fill,
-                          size: 18,
-                          color: AppColors.primary,
-                        ),
-                        label: Text(
-                          quran.getSurahNameArabic(e.surah),
-                          style: const TextStyle(
-                            fontFamily: 'cairo',
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        backgroundColor: playing == e.surah
-                            ? AppColors.primary.withOpacity(0.15)
-                            : null,
-                        onPressed: () => _tasmee.toggleSurahAudio(e.surah),
-                      ),
-                  ],
-                ),
-              );
-            }),
+            TasmeeSurahChips(tasmee: _tasmee),
             Expanded(
               child: QuranPageWidget(pageNumber: _pageNumber, tasmee: _tasmee),
             ),
@@ -266,23 +231,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        if (_surahDone) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Text(
-                          'ما شاء الله، أتممت تسميع سورة '
-                          '${quran.getSurahNameArabic(widget.surah!)} 🎉',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontFamily: 'cairo',
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.green,
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (hasError) ...[
+                        if (hasError) ...[
                           FilledButton.icon(
                             onPressed: _tasmee.replayErrorAyah,
                             icon: const Icon(Icons.replay_rounded),
