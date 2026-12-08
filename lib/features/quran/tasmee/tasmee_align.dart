@@ -60,7 +60,7 @@ class TasmeeConfig {
     this.nasalForConsonant = 0.6,
     this.consonantForVowel = 1.2,
     this.foreignForAny = 1.2,
-    this.unknownForAny = 0.4,
+    this.unknownForAny = 0.2,
     this.gapOpen = 0.9,
     this.gapExtend = 0.3,
     this.unknownBelow = 0.5,
@@ -90,6 +90,11 @@ class TasmeeConfig {
   final double foreignForAny;
 
   /// A token the model was not sure of, against anything.
+  ///
+  /// لازم تفضل أقل من [gapExtend]: الوحدة اللي اتسمعت والموديل مش متأكد منها
+  /// لازم تكون أرخص إنها تتطابق مع المتوقع بدل ما تتعدى كفراغ. لو غليت عن
+  /// [gapExtend]، البفر الطويل من وحدات مش متأكد منها بيتفسر كله فراغ والمؤشر
+  /// بيقف مكانه — ده اللي كان بيوقف التسميع بعد شوية آيات.
   final double unknownForAny;
 
   /// Cost of opening a gap (a unit missing on either side).
@@ -625,7 +630,9 @@ class TasmeeAligner {
           final heardId = heardUnits[op.heard].id;
           if (UnitIds.isVowel(expectedId) &&
               UnitIds.isVowel(heardId) &&
-              !UnitIds.sameVowelOtherLength(expectedId, heardId)) {
+              !UnitIds.sameVowelOtherLength(expectedId, heardId) &&
+              // وحدة مش متأكد منها ما تعلمش تشكيل غلط: مش عارفين هي إيه أصلاً.
+              heardUnits[op.heard].confidence >= config.unknownBelow) {
             vowelMismatch[word]++;
           }
         }

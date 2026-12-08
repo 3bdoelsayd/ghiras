@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart' show TextDecoration;
 import 'package:flutter_test/flutter_test.dart' as ft;
 import 'package:ghiras/features/quran/logic/tasmee_controller.dart';
 import 'package:ghiras/features/quran/tasmee/tasmee_align.dart';
@@ -171,6 +172,35 @@ void main() {
     final current = controller.styleFor(1, 2, 2, false)!;
     expect(current.color!.a, 1);
     expect(current.color, isNot(upcoming.color));
+  });
+
+  test('بفر وحدات مش متأكد منها ومساوي لأول الصفحة بيتطابق عادي', () {
+    // من لوج الجهاز: heard وexp كانوا نفس الأرقام
+    // {2, 32, 26, 31, 24, 31, 10, 35, 26} والمطابقة رجّعت matched=1 والمؤشر
+    // واقف. السبب إن الوحدة اللي الموديل مش متأكد منها كانت أغلى من الفراغ.
+    final page = [for (var a = 6; a <= 16; a++) unitsOf(2, a)];
+    final judge = judgeFor(page);
+    expect([for (var i = 0; i < 9; i++) judge.passage.units[i].id],
+        [2, 32, 26, 31, 24, 31, 10, 35, 26]);
+    for (final count in [2, 4, 9, 13, 19, 33]) {
+      final heard = [
+        for (var i = 0; i < count; i++)
+          HeardUnit(judge.passage.units[i].id, 0.45),
+      ];
+      final (startUnit, endUnit) = judge.windowAround(0, heard.length);
+      final result = const TasmeeAligner()
+          .align(judge.passage, heard, startUnit: startUnit, endUnit: endUnit);
+      expect(result.matchedUnits, count,
+          reason: 'heard=$count matched=${result.matchedUnits}');
+      expect(result.flagged, isEmpty, reason: 'heard=$count');
+    }
+  });
+
+  test('وحدة مش متأكد منها ما بتحولش الكلمة لأحمر', () {
+    final judge = judgeFor(fatiha);
+    final heard = [for (final u in hear(fatihaWords)) HeardUnit(u.id, 0.45)];
+    final result = const TasmeeAligner().align(judge.passage, heard);
+    expect(result.flagged, isEmpty);
   });
 
   test('جلسة ساكتة ما بتخلصش التسميع', () {
