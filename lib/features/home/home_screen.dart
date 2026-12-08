@@ -32,9 +32,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   // final Box _settingsBox = Hive.box('settings');
   bool _showAllFeatures = false;
 
-  late AnimationController _headerAnimController;
-  late AnimationController _cardAnimController;
-  late AnimationController _featuresAnimController;
 
   late int _randomSurah;
   late int _randomVerse;
@@ -97,9 +94,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void dispose() {
     _timer?.cancel();
     _timer = null;
-    _headerAnimController.dispose();
-    _cardAnimController.dispose();
-    _featuresAnimController.dispose();
     super.dispose();
   }
 
