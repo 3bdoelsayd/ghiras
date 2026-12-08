@@ -12,11 +12,9 @@ List<HeardUnit> heardUnitsOf(TajweedDecoded decoded) {
 
 /// Holds the passage being recited and judges each chunk of a take.
 ///
-/// Each chunk judges the units heard since the reader's last match, in a window
-/// that starts where the take's buffer starts and ends a little past the word
-/// the reader has reached. Matching the whole take again on every chunk let the
-/// cheapest path stall where it was and treat everything after it as a gap,
-/// which froze the page while the reader kept reciting.
+/// The band keeps the per-chunk alignment small: after the first pass the next
+/// one only looks around where the reader already was, and falls back to a
+/// full alignment when the path reaches the edge of that band or the take ends.
 class TasmeeJudge {
   TasmeeJudge({required this.passage, this.aligner = const TasmeeAligner()});
 
@@ -34,135 +32,59 @@ class TasmeeJudge {
     );
   }
 
-  /// آخر كلمة وصلها القارئ. بتتحرك لقدام بس: نتيجة جزء واحد بتقف ورا ما
-  /// بترجّعش المرساة، لأن النافذة كانت بتنهار على أول الصفحة وتقفل المطابقة
-  /// خالص والباقي من الصفحة ما بيتطابقش أبداً.
-  int _anchor = 0;
-
-  /// أول توكن في البفر اللي لسه بيتطابق، والكلمة في الصفحة اللي البفر بيبدأ
-  /// منها. البفر بيبدأ من أول الجلسة، فالنافذة لازم تبدأ من هناك مش من
-  /// المرساة، وإلا المطابقة ما تلاقيش أول الكلام وتقفز لقدام.
-  int _heardRawFrom = 0;
-  int _heardStartWord = 0;
-
-  /// مكان آخر مطابقة ناجحة في البفر، عشان نعرف «الجديد» اللي لسه بيتطابق.
-  int _heardAtLastMatch = 0;
-
-  /// أبعد وحدة في الصفحة اتطابقت فعلاً، من أول الصفحة. بتزيد بس، وبتفضل مع
-  /// الجلسات، عشان «خلصت الصفحة» تتحقق من اللي اتطابق مش من المؤشر لوحده.
-  int _matchedThrough = 0;
-
-  /// كام وحدة من الصفحة اتطابقت لحد دلوقتي (أبعد نقطة وصلها المطابقة).
-  int get matchedUnitsThrough => _matchedThrough;
-
-  /// Forgets the previous take: the next one starts a fresh buffer from where
-  /// the reader is.
+  /// Forgets the previous take, so the next one starts from a full alignment
+  /// instead of a band around where the old take ended.
   void reset() {
     last = null;
-    _anchor = 0;
-    _heardRawFrom = 0;
-    _heardStartWord = 0;
-    _heardAtLastMatch = 0;
   }
 
   /// Judged words, indexed by word in the passage.
   List<AlignedWord> get words => last?.words ?? const [];
 
-  /// أقصى كلمة نقدر نطابق فيها قدام المؤشر.
+  /// أقصى كلمة نقدر نطابق فيها قدام المؤشر. النافذة نفسها بتتوسّع حسب طول
+  /// اللي اتسمع (كل كلمة ≈ 3 وحدات)، فمطابقة قصيرة ما تقدرش تقفز لآخر الصفحة.
   static const int maxWindowWords = 60;
 
   /// كام كلمة ورا المؤشر، عشان لو رجع صحّح كلمة.
   static const int windowBackWords = 2;
-
-  /// كام توكن بنسيبهم ورا آخر مطابقة قبل ما نقطّع أول البفر. البفر بيكبر مع
-  /// القراية المتواصلة، والمطابقة على بفر طويل بتغلى مع الوقت؛ التقطيع ده
-  /// بيخلّي شغل كل جزء ثابت.
-  static const int _keepTokensBehind = 48;
 
   AlignmentResult judge(
     TajweedDecoded decoded, {
     bool finalChunk = false,
     int anchorWord = -1,
   }) {
-    final raw = decoded.tokens;
-    // بداية جلسة: البفر بيبدأ من الكلمة اللي القارئ واقف عليها.
-    if (last == null && anchorWord > _heardStartWord) {
-      _heardStartWord = anchorWord;
+    final heard = heardUnitsOf(decoded);
+    final previous = last;
+    // المرساة: آخر كلمة وصلها المؤشر. من غيرها المطابقة بتقفز.
+    var anchor = previous?.cursorWord ?? -1;
+    if (anchor < 0) anchor = anchorWord;
+    final (startUnit, endUnit) = windowAround(anchor, heard.length);
+    var result = aligner.align(
+      passage,
+      heard,
+      startUnit: startUnit,
+      endUnit: endUnit,
+      bandFromExpected: finalChunk ||
+              previous == null ||
+              previous.lastMatchedExpected < 0
+          ? null
+          : previous.lastMatchedExpected,
+      bandFromHeard:
+          finalChunk || previous == null || previous.lastMatchedHeard < 0
+              ? null
+              : previous.lastMatchedHeard,
+    );
+    if (result.touchedBandEdge) {
+      result = aligner.align(passage, heard,
+          startUnit: startUnit, endUnit: endUnit);
     }
-    if (anchorWord > _anchor) _anchor = anchorWord;
-    final previousCursor = last?.cursorWord ?? -1;
-    if (previousCursor > _anchor) _anchor = previousCursor;
-    final anchor = _anchor;
-
-    final heard = <HeardUnit>[];
-    for (var i = _heardRawFrom; i < raw.length; i++) {
-      if (raw[i].id == 0 || raw[i].id == 1) continue;
-      heard.add(HeardUnit(raw[i].id, raw[i].confidence ?? 1.0));
-    }
-    // الجديد من آخر مطابقة: هو اللي بيحدد قد إيه النافذة تتوسّع لقدام.
-    var fresh = 0;
-    final freshFrom =
-        _heardAtLastMatch > _heardRawFrom ? _heardAtLastMatch : _heardRawFrom;
-    for (var i = freshFrom; i < raw.length; i++) {
-      if (raw[i].id == 0 || raw[i].id == 1) continue;
-      fresh++;
-    }
-
-    final firstWord = _heardStartWord < anchor - windowBackWords
-        ? _heardStartWord
-        : anchor - windowBackWords;
-    final startUnit = passage.firstUnitOf(firstWord < 0 ? 0 : firstWord);
-    var endWord = anchor + 4 + fresh ~/ 2;
-    if (endWord > anchor + maxWindowWords) endWord = anchor + maxWindowWords;
-    final lastWord = passage.wordCount - 1;
-    if (endWord > lastWord) endWord = lastWord;
-    final endUnit = endWord >= lastWord
-        ? passage.units.length
-        : passage.firstUnitOf(endWord) + passage.wordUnitCount[endWord];
-
-    var result = aligner.align(passage, heard,
-        startUnit: startUnit, endUnit: endUnit);
-    // النافذة ما لقتش مطابقة عدلة: يمكن القارئ سبقها بكتير، فبنجرب من أول
-    // البفر لآخر الصفحة. (لو لقيت مطابقة معقولة بنسيبها، حتى لو المؤشر ما
-    // اتقدّمش: مطابقة من غير مرساة على ديل قصير بتلاقي مكان غلط.)
-    if (result.cursorWord <= anchor && result.matchedUnits < 4) {
-      result = aligner.align(passage, heard, startUnit: startUnit);
-    }
-    // المؤشر ما بيرجعش ورا المرساة، و-1 بيفضل -1 (مفيش مطابقة خالص) عشان
-    // الشاشة تقول للقارئ إنها مش لاقية حاجة.
-    if (result.matchedUnits > 0 && result.cursorWord < anchor) {
-      result = result.withCursor(anchor);
-    }
-    // قفزة أكبر من اللي اتسمع من آخر مطابقة مش تقدّم، دي مطابقة غلط في مكان
-    // تاني من الصفحة. المؤشر كان بيقفز لآية بعيدة ويقعد مستني القارئ يوصلها،
-    // فالصفحة تتجمّد وهو بيقرأ. القدّم المسموح بيكبر كل جزء من غير مطابقة،
-    // فلو القارئ سبق فعلاً المطابقة بتلحقه في كام جزء.
-    final allowance = 4 + fresh ~/ 3;
-    if (result.matchedUnits > 0 && result.cursorWord > anchor + allowance) {
-      result = result.withCursor(anchor);
-    }
-
-    final matched = result.lastMatchedExpected;
-    if (matched >= 0 && matched + 1 > _matchedThrough) {
-      _matchedThrough = matched + 1;
-    }
-    if (result.cursorWord > anchor) {
-      _heardAtLastMatch = raw.length;
-      _trimBehind(raw);
+    // ولا حاجة اتطابقت في النافذة والموديل سمع كلام كتير: يمكن القارئ سبق
+    // المؤشر بكتير، فنجرب الصفحة كلها مرة.
+    if (result.matchedUnits == 0 && heard.length >= 12) {
+      result = aligner.align(passage, heard);
     }
     last = result;
     return result;
-  }
-
-  /// بيقطّع أول البفر بعد مطابقة ناجحة، وبيحرّك بداية النافذة معاه بعدد
-  /// حواجز الكلمات اللي اتفصلت.
-  void _trimBehind(List<TajweedToken> raw) {
-    final cut = _heardAtLastMatch - _keepTokensBehind;
-    if (cut <= _heardRawFrom) return;
-    for (var i = _heardRawFrom; i < cut; i++) {
-      if (raw[i].id == 1) _heardStartWord++;
-    }
-    _heardRawFrom = cut;
   }
 
   /// حدود النافذة (فهرس أول وحدة، وفهرس ما بعد آخر وحدة) حول [anchorWord].

@@ -318,18 +318,6 @@ class AlignmentResult {
 
   List<AlignedWord> get flagged =>
       words.where((word) => word.flagged).toList(growable: false);
-
-  /// نفس النتيجة بمؤشر تاني: بيتستخدم لما المطابقة تبقى على ديل قصير، فالمؤشر
-  /// المحسوب منها يفضل عند كلمة ناقصة بدل ما ينزل ورا اللي وصل له القارئ.
-  AlignmentResult withCursor(int cursorWord) => AlignmentResult(
-        words: words,
-        cursorWord: cursorWord,
-        matchedUnits: matchedUnits,
-        totalCost: totalCost,
-        touchedBandEdge: touchedBandEdge,
-        lastMatchedExpected: lastMatchedExpected,
-        lastMatchedHeard: lastMatchedHeard,
-      );
 }
 
 class _Op {
@@ -654,23 +642,21 @@ class TasmeeAligner {
     // تتكشفش، عشان ما نسبقش القارئ.
     // القارئ اللي بيبدأ من نص الصفحة: الكلمات اللي قبله مش «اتخطّت»، فبنبدأ
     // العد من أول كلمة فيها أي دليل.
-    // المؤشر بيقف عند الكلمة اللي عليها الدور: أبعد كلمة فيها أي دليل ناقصة،
-    // أو اللي قبلها لو الأخيرة خلصت. قبل كده كان بيمشي كلمة كلمة ويقف عند أول
-    // كلمة فيها وحدة ناقصة، فأي كلمة ناقصة في النص كانت بتجمّد المؤشر خالص
-    // والباقي من الصفحة ما بيتطابقش أبداً مهما قرأ.
     var cursorWord = -1;
-    var lastEvidence = -1;
-    for (var w = passage.wordCount - 1; w >= 0; w--) {
+    var firstEvidence = -1;
+    for (var w = 0; w < passage.wordCount; w++) {
       if (matchedInWord[w] + deleted[w] > 0) {
-        lastEvidence = w;
+        firstEvidence = w;
         break;
       }
     }
-    if (lastEvidence >= 0) {
-      final total = unitCount[lastEvidence] == 0 ? 1 : unitCount[lastEvidence];
-      cursorWord = matchedInWord[lastEvidence] + deleted[lastEvidence] >= total
-          ? lastEvidence
-          : lastEvidence - 1;
+    if (firstEvidence >= 0) {
+      cursorWord = firstEvidence - 1;
+      for (var w = firstEvidence; w < passage.wordCount; w++) {
+        final total = unitCount[w] == 0 ? 1 : unitCount[w];
+        if (matchedInWord[w] + deleted[w] < total) break;
+        cursorWord = w;
+      }
     }
 
     final words = <AlignedWord>[];
