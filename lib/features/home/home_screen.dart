@@ -18,6 +18,44 @@ import '../../core/services/notification_service.dart';
 import '../../shared/widgets/support_dialog.dart';
 import 'package:hive/hive.dart';
 
+
+/// ألوان الصفحة الرئيسية في الوضع الداكن.
+///
+/// الوضع الداكن هنا مقصود بذوق مختلف عن باقي الشاشات: خلفية رمادي غامق (مش
+/// أسود) وكروت أخضر غامق هادي بنص أبيض. الوضع الفاتح بيرجّع نفس قيم
+/// [AppColors] بالحرف، فالشكل الفاتح ما بيتغيرش.
+class HomePalette {
+  static bool get _dark => AppColors.isDark;
+
+  /// خلفية الشاشة: رمادي غامق بدل الأسود.
+  static Color get bg => _dark ? const Color(0xFF212524) : AppColors.background;
+
+  /// خلفية الكروت: أخضر غامق هادي.
+  static Color get card => _dark ? const Color(0xFF2B4438) : AppColors.surface;
+
+  /// تدرّج الكروت الخضراء (المواقيت/الختمة).
+  static Color get cardGrad1 => _dark ? const Color(0xFF2F4C40) : AppColors.prayerCardGrad1;
+  static Color get cardGrad2 => _dark ? const Color(0xFF21362C) : AppColors.prayerCardGrad2;
+
+  /// صندوق غائر جوه كارت (نص الآية/الذكر).
+  static Color get sunken => _dark ? const Color(0xFF22362C) : AppColors.background;
+
+  static Color get text => _dark ? Colors.white : AppColors.textDark;
+  static Color get textMuted => _dark ? const Color(0xFFC3D2CA) : AppColors.textGrey;
+
+  /// لون العناوين والأيقونات المميزة على الكارت الغامق.
+  static Color get accent => _dark ? const Color(0xFF9FD3B6) : AppColors.primary;
+
+  /// وهج ذهبي الزخرفة في الخلفية: أهدى بكتير على الرمادي عشان ما يطلعش
+  /// بقعة بنّي.
+  static Color get goldGlow => _dark
+      ? const Color(0xFFC9A84C).withOpacity(0.03)
+      : const Color(0xFFC9A84C).withOpacity(0.08);
+  static Color get goldGlowSoft => _dark
+      ? const Color(0xFFC9A84C).withOpacity(0.008)
+      : const Color(0xFFC9A84C).withOpacity(0.01);
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -149,7 +187,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     AppColors.syncOf(context);
     debugPrint("HomeScreen: build() called");
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: HomePalette.bg,
       body: Stack(
         children: [
           Positioned(
@@ -179,8 +217,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    const Color(0xFFC9A84C).withOpacity(0.08),
-                    const Color(0xFFC9A84C).withOpacity(0.01),
+                    HomePalette.goldGlow,
+                    HomePalette.goldGlowSoft,
                   ],
                 ),
               ),
@@ -271,7 +309,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       fontWeight: FontWeight.w900,
                       fontSize: 22,
                       fontFamily: 'Cairo',
-                      color: AppColors.textDark,
+                      color: HomePalette.text,
                     ),
                   ),
                 ],
@@ -282,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: HomePalette.card,
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: [
                       BoxShadow(
@@ -292,7 +330,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       ),
                     ],
                   ),
-                  child: Icon(Icons.settings_outlined, color: AppColors.textDark, size: 22),
+                  child: Icon(Icons.settings_outlined, color: HomePalette.text, size: 22),
                 ),
               ),
             ],
@@ -316,7 +354,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
          Text(
           'السلام عليكم ورحمة الله',
           style: TextStyle(
-            color: AppColors.textGrey,
+            color: HomePalette.textMuted,
             fontSize: 13,
             fontWeight: FontWeight.w500,
             fontFamily: 'Cairo',
@@ -326,7 +364,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         Text(
           greeting,
           style: TextStyle(
-            color: AppColors.textDark,
+            color: HomePalette.text,
             fontSize: 22,
             fontWeight: FontWeight.w900,
             fontFamily: 'Cairo',
@@ -356,7 +394,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return Container(
       height: 160,
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: HomePalette.card,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
@@ -398,7 +436,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppColors.prayerCardGrad1, AppColors.prayerCardGrad2],
+          colors: [HomePalette.cardGrad1, HomePalette.cardGrad2],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -661,7 +699,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [AppColors.prayerCardGrad1, AppColors.prayerCardGrad2],
+                      colors: [HomePalette.cardGrad1, HomePalette.cardGrad2],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -733,7 +771,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 width: double.infinity,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [AppColors.prayerCardGrad1, AppColors.prayerCardGrad2],
+                    colors: [HomePalette.cardGrad1, HomePalette.cardGrad2],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -897,7 +935,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
-                color: AppColors.textDark,
+                color: HomePalette.text,
                 fontFamily: 'Cairo',
               ),
             ),
@@ -935,7 +973,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 quran.getVerse(_randomSurah, _randomVerse),
                 'سورة ${quran.getSurahNameArabic(_randomSurah)}',
                 Icons.menu_book_rounded,
-                AppColors.prayerCardGrad1,
+                HomePalette.accent,
               ),
             ],
           ),
@@ -946,7 +984,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget _buildDailyCard(String title, String content, String subtitle, IconData icon, Color color) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: HomePalette.card,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -1027,7 +1065,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.background,
+                      color: HomePalette.sunken,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -1035,7 +1073,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       style: TextStyle(
                         fontSize: title.contains('آية') ? 15 : 13,
                         height: 1.6,
-                        color: AppColors.textDark,
+                        color: HomePalette.text,
                         fontFamily: title.contains('آية') ? 'UthmanicHafs13' : 'Cairo',
                         fontWeight: FontWeight.w600,
                       ),
