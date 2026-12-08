@@ -549,13 +549,20 @@ class TasmeeController {
       return;
     }
 
-    if (result.cursorWord > cursor.value) {
+    // المؤشر ما بيعديش آخر كلمة فيها دليل إنه قالها، وما بيقفزش بعيد على
+    // كلام ما اتسمعش في النص. المطابقة جواها ممكن تروح بعيد (تستعيد نفسها)،
+    // بس المؤشر والكشف بيقفوا عند اللي اتقال فعلاً.
+    final target = cursorLimit(
+      cursorValue: cursor.value,
+      cursorWord: result.cursorWord,
+      aligned: result.words,
+    );
+    if (target > cursor.value) {
+      final advance = target - cursor.value;
       // كل تقدم لازم يكون مسنود بوحدات اتسمعت فعلاً (≈ 3 وحدات لكل كلمة).
-      // القفزة المجانية اللي كانت مسموحة كانت بتكشف كلمات لسه ما اتقالتش.
-      final advance = result.cursorWord - cursor.value;
       if (result.matchedUnits >= advance * 3) {
-        cursor.value = result.cursorWord;
-        done.value = result.cursorWord;
+        cursor.value = target;
+        done.value = target;
         if (cursor.value > furthest.value) furthest.value = cursor.value;
       }
     }
@@ -577,7 +584,7 @@ class TasmeeController {
 
     // الكلمة اللي المسار عدّاها من غير ما تتسمع صح. آخر كلمة شغّالة ماتتحسبش
     // غير لما الجلسة تخلص، عشان مايتعلّمش على كلمة لسه بتتقال.
-    final limit = finalChunk ? result.cursorWord : result.cursorWord - 1;
+    final limit = finalChunk ? cursor.value : cursor.value - 1;
     for (final w in result.words) {
       if (w.word > limit) break;
       if (w.word < _base) continue;
@@ -864,4 +871,40 @@ int furthestReached({
   }
   final reach = lastMatched < cursorValue ? lastMatched : cursorValue;
   return reach > currentFurthest ? reach : currentFurthest;
+}
+
+/// أبعد كلمة يقدر المؤشر يوصلها من غير ما يسبق اللي اتقال فعلاً.
+///
+/// [cursorValue] مكان المؤشر دلوقتي، [cursorWord] حكم المطابقة، و[aligned]
+/// كلمات المطابقة. المؤشر ما بيعديش آخر كلمة فيها وحدات اتسمعت، وما بيقفزش
+/// على كلام ما اتسمعش في النص: لو الدليل في المدى قليل، بيقف عند آخر كلمة
+/// ورا بعضها فيها دليل (الكلمة اللي اتخطّاها بتتعلّم لوحدها).
+int cursorLimit({
+  required int cursorValue,
+  required int cursorWord,
+  required List<AlignedWord> aligned,
+}) {
+  var lastHeard = -1;
+  for (final w in aligned) {
+    if (w.matched > 0 && w.word > lastHeard) lastHeard = w.word;
+  }
+  if (lastHeard < 0) return cursorValue;
+  final target = cursorWord < lastHeard ? cursorWord : lastHeard;
+  if (target <= cursorValue) return cursorValue;
+
+  var units = 0;
+  var matched = 0;
+  for (var w = cursorValue + 1; w <= target && w < aligned.length; w++) {
+    units += aligned[w].units;
+    matched += aligned[w].matched;
+  }
+  // تلتمين وحدات المدى اتسمعت: تقدم عادي (ومعاه كلمة اتخطّاها ممكن تتعلّم).
+  if (units > 0 && matched * 3 >= units * 2) return target;
+
+  var reach = cursorValue;
+  for (var w = cursorValue + 1; w <= lastHeard && w < aligned.length; w++) {
+    if (aligned[w].matched == 0) break;
+    reach = w;
+  }
+  return reach;
 }

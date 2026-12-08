@@ -111,4 +111,20 @@ void main() {
     final r = resultWith([3, 3, 0, 0], lastWord: 1);
     expect(furthestReached(result: r, cursorValue: 1, currentFurthest: 3), 3);
   });
+
+  test('المؤشر ما بيعديش آخر كلمة فيها دليل', () {
+    // المطابقة راحت لآخر الصفحة، بس آخر كلمة فيها وحدات مسموعة هي 4.
+    final words = resultWith([3, 3, 3, 3, 3, 0, 0, 0, 0, 0]).words;
+    expect(cursorLimit(cursorValue: 1, cursorWord: 9, aligned: words), 4);
+  });
+
+  test('قفزة على كلام ما اتسمعش ممنوعة', () {
+    final words = resultWith([3, 3, 0, 0, 0, 0, 0, 0, 0, 3]).words;
+    expect(cursorLimit(cursorValue: 1, cursorWord: 9, aligned: words), 1);
+  });
+
+  test('كلمة اتخطّاها واحدة ما بتوقفش التقدم', () {
+    final words = resultWith([3, 3, 3, 0, 3, 3, 3, 3, 3, 3]).words;
+    expect(cursorLimit(cursorValue: 1, cursorWord: 9, aligned: words), 9);
+  });
 }
