@@ -409,6 +409,15 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       ],
                     ),
                     TextButton.icon(
+                      onPressed:
+                          _tasmee.loading.value ? null : _tasmee.revealNextAyah,
+                      icon: const Icon(Icons.visibility_outlined, size: 18),
+                      label: const Text(
+                        'مش فاكر؟ ورّيني الآية',
+                        style: TextStyle(fontFamily: 'cairo', fontSize: 13),
+                      ),
+                    ),
+                    TextButton.icon(
                       onPressed: _tasmee.listening.value ? null : _tasmee.selfTest,
                       icon: const Icon(Icons.science_outlined, size: 18),
                       label: const Text(

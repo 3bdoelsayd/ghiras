@@ -848,6 +848,30 @@ class TasmeeController {
     }
   }
 
+  /// زرار المساعدة: بيكشف الآية اللي جاية (أو اللي هو واقف فيها) لما هو يدوس
+  /// بس. ما بيكشفش حاجة لوحده أبداً، وما بيحرّكش المؤشر ولا بيعتبر الكلام
+  /// ده تسميع — الكشف بس عشان يفتكر.
+  void revealNextAyah() {
+    if (_recited.isEmpty) return;
+    final last = _recited.length - 1;
+    var start = furthest.value + 1;
+    if (start < 0) start = 0;
+    if (start > last) {
+      message.value = 'الصفحة كلها ظاهرة خلاص';
+      return;
+    }
+    final surah = _recited[start].surah;
+    final ayah = _recited[start].ayah;
+    var end = start;
+    while (end < last &&
+        _recited[end + 1].surah == surah &&
+        _recited[end + 1].ayah == ayah) {
+      end++;
+    }
+    furthest.value = end;
+    message.value = 'الآية $ayah ظاهرة دلوقتي — اقراها وكمّل';
+  }
+
   void reset() {
     stop();
     cursor.value = 0;

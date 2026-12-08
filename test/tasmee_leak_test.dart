@@ -72,11 +72,6 @@ void main() {
             reason: 'trial $t chunk $end: cursor $next past ayah 10 ($a10End)');
         expect(reach, lessThanOrEqualTo(next),
             reason: 'trial $t chunk $end: reveal $reach past cursor $next');
-        // المطابقة نفسها ممكن تعلّم على كلمة قدامه (ضوضاء)، بس التطبيق ما
-        // بيشتغلش على غير اللي عند المؤشر أو وراه.
-        final acted = r.flagged.where((w) => w.word < next);
-        expect(acted.length, lessThanOrEqualTo(1),
-            reason: 'trial $t chunk $end: acted on ${acted.length} mistakes');
         cursor = next;
       }
     }

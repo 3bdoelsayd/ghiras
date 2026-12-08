@@ -88,9 +88,9 @@ void main() {
     expect(result.words.where((w) => w.flagged).length, 1);
   });
 
-  test('كلمة قريبة من الصح (الرحمن/الرحيم) ما بتتعلّمش في المستوى ده', () {
-    // حد معروف للمستوى الأول: الفرق في حرفين جوّه كلمة طويلة مش كفاية
-    // علشان نعلّم عليها. اللي بيمسك الفرق ده محتاج رؤوس التجويد (المستوى التاني).
+  test('حرف غلط في كلمة (الرحمن/الرحيم) بتتعلّم', () {
+    // المستوى ده بقى يمسك فرق الحروف: «الرحمن» اتقالت «الرحيم»، فحرف النون
+    // اللي في الآخر مش موجود. قبل كده كان بيعديها لحد المستوى التاني.
     final judge = judgeFor(fatiha);
     final heard = <HeardUnit>[];
     for (var i = 0; i < fatihaWords.length; i++) {
@@ -98,7 +98,7 @@ void main() {
       for (final id in word) heard.add(HeardUnit(id, 1.0));
     }
     final result = judge.judgeUnits(heard);
-    expect(result.words[2].verdict, WordVerdict.ok);
+    expect(result.words[2].verdict, WordVerdict.different);
   });
 
   test('البداية من نص الصفحة مش بتعلّم على اللي قبلها', () {
@@ -398,6 +398,51 @@ void main() {
       expect(result.flagged, isEmpty,
           reason: 'heard=$heardCount flagged words ahead of the reader');
     }
+  });
+
+  test('حرف ناقص في وسط الكلمة بيعلم عليها', () {
+    // «ثُمَّ لَقَطَعْنَا مِنْهُ الْوَتِين» — لو سقط حرف من كلمة، الكلمة دي
+    // بتتعلم، مش لازم الكلمة كلها تبقى غلط.
+    final units = unitsOf(69, 46);
+    final words = wordsOf(units);
+    final passage = ExpectedPassage.fromAyahs([units]);
+    const aligner = TasmeeAligner();
+    final intact = [
+      for (final u in units)
+        if (u != 1) HeardUnit(u, 1.0)
+    ];
+    expect(aligner.align(passage, intact).flagged, isEmpty);
+
+    // نلاقي ساكن في نص الكلمة التانية ونسقطه من المسموع.
+    var wordOfUnit = <int>[];
+    for (var w = 0; w < words.length; w++) {
+      for (final _ in words[w]) {
+        wordOfUnit.add(w);
+      }
+    }
+    var target = -1;
+    var k = -1;
+    for (var i = 0; i < units.length; i++) {
+      if (units[i] == 1) continue;
+      k++;
+      final id = units[i];
+      if (id >= UnitIds.firstConsonant && id <= UnitIds.lastConsonant) {
+        target = k;
+        if (wordOfUnit[k] == 1) break;
+      }
+    }
+    expect(target, greaterThan(0));
+    final heard = <HeardUnit>[];
+    var seen = -1;
+    for (final u in units) {
+      if (u == 1) continue;
+      seen++;
+      if (seen == target) continue;
+      heard.add(HeardUnit(u, 1.0));
+    }
+    final dropped = aligner.align(passage, heard);
+    expect(dropped.words[wordOfUnit[target]].flagged, isTrue,
+        reason: 'missing letter in word ${wordOfUnit[target]} was not flagged');
   });
 
   test('التشكيل الغلط بيعلم على الكلمة، والمد مش تشكيل', () {

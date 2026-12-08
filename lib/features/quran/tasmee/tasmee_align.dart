@@ -629,6 +629,7 @@ class TasmeeAligner {
     final unitCount = passage.wordUnitCount;
     final substituted = List<int>.filled(passage.wordCount, 0);
     final deleted = List<int>.filled(passage.wordCount, 0);
+    final deletedSound = List<int>.filled(passage.wordCount, 0);
     // كام وحدة من كل كلمة اتطابقت فعلاً (حتى لو بتكلفة).
     final matchedInWord = List<int>.filled(passage.wordCount, 0);
     // كام وحدة اتسمعت صح (بتكلفة صفر) في كل كلمة.
@@ -672,6 +673,9 @@ class TasmeeAligner {
       // Deleted expected unit.
       if (k < firstMatch || (lastMatch >= 0 && k > lastMatch)) continue;
       deleted[word]++;
+      if (UnitIds.isSound(passage.units[op.expected].id)) {
+        deletedSound[word]++;
+      }
       cost[word] += op.cost;
     }
 
@@ -707,6 +711,7 @@ class TasmeeAligner {
         deleted: deleted[w],
         normalizedCost: normalized,
         vowelMismatch: vowelMismatch[w],
+        deletedSound: deletedSound[w],
         matched: matchedInWord[w],
       );
       words.add(AlignedWord(
@@ -741,10 +746,17 @@ class TasmeeAligner {
     required int deleted,
     required double normalizedCost,
     int vowelMismatch = 0,
+    int deletedSound = 0,
     int matched = 0,
   }) {
     if (deleted / count >= config.wordSkippedFraction) {
       return WordVerdict.notRecited;
+    }
+    // حرف ناقص من كلمة اتقالت: أي وحدة من وحدات الكلمة ما اتسمعتش وهي في
+    // نص اللي اتقال بتعلّم الكلمة. ده اللي بيمسك «ثم قطعنا» بدل «ثم لقطعنا»:
+    // اللام اتشالت من أول الكلمة.
+    if (deletedSound > 0 && matched > 0) {
+      return WordVerdict.different;
     }
     // تشكيل غلط في كلمة اتقالت: بتتعلم على طول، مهما كانت الكلمة قصيرة.
     if (config.vowelMismatchFlags && vowelMismatch > 0 && matched > 0) {
