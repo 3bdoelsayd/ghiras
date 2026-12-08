@@ -294,7 +294,6 @@ class AlignmentResult {
     required this.touchedBandEdge,
     this.lastMatchedExpected = -1,
     this.lastMatchedHeard = -1,
-    this.firstMatchedExpected = -1,
   });
 
   final List<AlignedWord> words;
@@ -314,11 +313,6 @@ class AlignmentResult {
   /// Expected unit index of the last match, or -1.
   final int lastMatchedExpected;
 
-  /// Expected unit index of the first match, or -1. Its word is where the
-  /// reader started this stretch of speech, which is how a reader who went
-  /// back to redo an ayah is recognised.
-  final int firstMatchedExpected;
-
   /// Heard unit index of the last match, or -1.
   final int lastMatchedHeard;
 
@@ -335,7 +329,6 @@ class AlignmentResult {
         touchedBandEdge: touchedBandEdge,
         lastMatchedExpected: lastMatchedExpected,
         lastMatchedHeard: lastMatchedHeard,
-        firstMatchedExpected: firstMatchedExpected,
       );
 }
 
@@ -627,14 +620,12 @@ class TasmeeAligner {
     var matchedUnits = 0;
     var lastMatchedExpected = -1;
     var lastMatchedHeard = -1;
-    var firstMatchedExpected = -1;
 
     for (var k = 0; k < ops.length; k++) {
       final op = ops[k];
       if (op.kind == _Op.inserted) continue;
       final word = passage.units[op.expected].word;
       if (op.kind == _Op.match) {
-        if (firstMatchedExpected < 0) firstMatchedExpected = op.expected;
         matchedUnits++;
         matchedInWord[word]++;
         lastMatchedExpected = op.expected;
@@ -714,7 +705,6 @@ class TasmeeAligner {
       touchedBandEdge: touchedBandEdge,
       lastMatchedExpected: lastMatchedExpected,
       lastMatchedHeard: lastMatchedHeard,
-      firstMatchedExpected: firstMatchedExpected,
     );
   }
 

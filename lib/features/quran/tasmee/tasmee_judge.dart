@@ -133,35 +133,6 @@ class TasmeeJudge {
     if (result.matchedUnits > 0 && result.cursorWord < anchor) {
       result = result.withCursor(anchor);
     }
-    // رجوع لورا: القارئ بيرجع يعيد آية غلط فيها، فالكلام الجديد (اللي اتسمع من
-    // آخر مطابقة) مكانه قبل المؤشر. بنطابق الديل ده على الصفحة كلها، ولو
-    // طلع قدامه بثقة كفاية بنمشي معاه — مش بنعلّم على اللي بيعيده.
-    if (result.cursorWord <= anchor && fresh > 0) {
-      final freshHeard = <HeardUnit>[];
-      for (var i = freshFrom; i < raw.length; i++) {
-        if (raw[i].id == 0 || raw[i].id == 1) continue;
-        freshHeard.add(HeardUnit(raw[i].id, raw[i].confidence ?? 1.0));
-      }
-      final need = freshHeard.length >= 10
-          ? (freshHeard.length * 0.6).ceil()
-          : freshHeard.length;
-      final wide = aligner.align(passage, freshHeard);
-      final startedAt = wide.firstMatchedExpected >= 0
-          ? passage.units[wide.firstMatchedExpected].word
-          : -1;
-      if (wide.matchedUnits >= need &&
-          startedAt >= 0 &&
-          startedAt < anchor - 1) {
-        // بنمشي معاه لورا، والبفر بيبدأ من جديد من مكانه.
-        final back = wide.withCursor(startedAt);
-        _anchor = startedAt;
-        _heardStartWord = startedAt;
-        _heardRawFrom = raw.length;
-        _heardAtLastMatch = raw.length;
-        last = back;
-        return back;
-      }
-    }
     // قفزة أكبر من اللي اتسمع من آخر مطابقة مش تقدّم، دي مطابقة غلط في مكان
     // تاني من الصفحة. المؤشر كان بيقفز لآية بعيدة ويقعد مستني القارئ يوصلها،
     // فالصفحة تتجمّد وهو بيقرأ. القدّم المسموح بيكبر كل جزء من غير مطابقة،

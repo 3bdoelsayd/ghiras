@@ -559,15 +559,6 @@ class TasmeeController {
       }
     }
 
-    // رجع يعيد من مكان قبل كده: بنلحقه لورا. الكلمات اللي بقى بيعيدها ترجع
-    // تتكشف من جديد، واللي قبلها بيفضل زي ما هو، وما بيتعلّمش عليها.
-    if (result.cursorWord >= 0 && result.cursorWord < cursor.value) {
-      cursor.value = result.cursorWord;
-      done.value = result.cursorWord;
-      _clearError();
-      return;
-    }
-
     final open = errorPos.value;
     if (open != null) {
       _judgeOpenError(result, open, finalChunk: finalChunk);
