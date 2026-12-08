@@ -40,6 +40,7 @@ class _ScreenShotPreviewPageState extends State<ScreenShotPreviewPage> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(

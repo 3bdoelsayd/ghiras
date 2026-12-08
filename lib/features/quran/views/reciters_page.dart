@@ -310,12 +310,16 @@ class _RecitersPageState extends State<RecitersPage> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
+    // التابلت بيتقاس بالعرض: نفس الشكل على الموبايل زي ما هو، ومقاسات ثابتة
+    // على التابلت بدل ما تتكبّر مع العرض وتطلع ضخمة.
+    final bool wide = MediaQuery.sizeOf(context).width >= 700;
     return Scaffold(
       backgroundColor: _K.bg,
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverAppBar(
-            expandedHeight: 200.h,
+            expandedHeight: wide ? 172.0 : 200.h,
             pinned: true,
             floating: true,
             snap: true,
@@ -324,11 +328,11 @@ class _RecitersPageState extends State<RecitersPage> {
             elevation: 0,
             flexibleSpace: FlexibleSpaceBar(
               collapseMode: CollapseMode.pin,
-              background: _buildHeaderContent(),
+              background: _buildHeaderContent(wide),
             ),
             bottom: PreferredSize(
-              preferredSize: Size.fromHeight(48.h),
-              child: _buildTabsRow(),
+              preferredSize: Size.fromHeight(wide ? 46 : 48.h),
+              child: _buildTabsRow(wide),
             ),
           ),
         ],
@@ -337,7 +341,7 @@ class _RecitersPageState extends State<RecitersPage> {
     );
   }
 
-  Widget _buildHeaderContent() {
+  Widget _buildHeaderContent(bool wide) {
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -356,10 +360,15 @@ class _RecitersPageState extends State<RecitersPage> {
           ),
         ),
         SafeArea(
-          child: Column(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: wide ? 700 : double.infinity),
+              child: Column(
             children: [
               Padding(
-                padding: EdgeInsets.fromLTRB(20.w, 10.h, 20.w, 0),
+                padding: wide
+                    ? const EdgeInsets.fromLTRB(20, 12, 20, 0)
+                    : EdgeInsets.fromLTRB(20.w, 10.h, 20.w, 0),
                 child: Row(
                   children: [
                     Expanded(
@@ -369,7 +378,7 @@ class _RecitersPageState extends State<RecitersPage> {
                           Text("جميع القراء",
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 18.sp,
+                                fontSize: wide ? 19 : 18.sp,
                                 fontWeight: FontWeight.w700,
                                 fontFamily: 'Cairo',
                               )),
@@ -377,7 +386,7 @@ class _RecitersPageState extends State<RecitersPage> {
                               "${reciters.isNotEmpty ? reciters.length : '—'} قارئاً من حول العالم",
                               style: TextStyle(
                                 color: _K.accentGreen,
-                                fontSize: 11.sp,
+                                fontSize: wide ? 11.5 : 11.sp,
                                 fontFamily: 'Cairo',
                               )),
                         ],
@@ -388,30 +397,40 @@ class _RecitersPageState extends State<RecitersPage> {
               ),
               const Spacer(),
               Padding(
-                padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 6.h),
+                padding: wide
+                    ? const EdgeInsets.fromLTRB(16, 0, 16, 8)
+                    : EdgeInsets.fromLTRB(16.w, 0, 16.w, 6.h),
                 child: Container(
-                  height: 40.h,
+                  height: wide ? 42 : 40.h,
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.13),
-                    borderRadius: BorderRadius.circular(12.r),
+                    borderRadius: wide ? BorderRadius.circular(12) : BorderRadius.circular(12.r),
                     border: Border.all(color: Colors.white.withOpacity(0.18)),
                   ),
                   child: TextField(
                     controller: textEditingController,
                     onChanged: filterReciters,
-                    style: TextStyle(color: Colors.white, fontSize: 13.sp, fontFamily: 'Cairo'),
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: wide ? 13 : 13.sp,
+                        fontFamily: 'Cairo'),
                     decoration: InputDecoration(
                       hintText: "ابحث عن قارئ...",
-                      hintStyle: TextStyle(color: Colors.white54, fontSize: 13.sp, fontFamily: 'Cairo'),
-                      prefixIcon: Icon(Icons.search_rounded, color: Colors.white54, size: 18.sp),
+                      hintStyle: TextStyle(
+                          color: Colors.white54,
+                          fontSize: wide ? 13 : 13.sp,
+                          fontFamily: 'Cairo'),
+                      prefixIcon: Icon(Icons.search_rounded,
+                          color: Colors.white54, size: wide ? 18 : 18.sp),
                       suffixIcon: textEditingController.text.isNotEmpty
                           ? IconButton(
-                        icon: Icon(Icons.clear_rounded, color: Colors.white54, size: 15.sp),
-                        onPressed: () {
-                          textEditingController.clear();
-                          filterReciters('');
-                        },
-                      )
+                              icon: Icon(Icons.clear_rounded,
+                                  color: Colors.white54, size: wide ? 16 : 15.sp),
+                              onPressed: () {
+                                textEditingController.clear();
+                                filterReciters('');
+                              },
+                            )
                           : null,
                       border: InputBorder.none,
                       contentPadding: EdgeInsets.zero,
@@ -419,28 +438,37 @@ class _RecitersPageState extends State<RecitersPage> {
                   ),
                 ),
               ),
-              SizedBox(height: 48.h),
+              SizedBox(height: wide ? 46 : 48.h),
             ],
+              ),
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildTabsRow() {
+  Widget _buildTabsRow(bool wide) {
     return Container(
       color: _K.darkGreen,
-      padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 10.h),
-      child: Row(
+      padding: wide
+          ? const EdgeInsets.fromLTRB(16, 0, 16, 10)
+          : EdgeInsets.fromLTRB(16.w, 0, 16.w, 10.h),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: wide ? 700 : double.infinity),
+          child: Row(
         children: [
-          _buildTab("الكل", "all"),
-          SizedBox(width: 8.w),
-          _buildTab("المفضلة", "favorite"),
+          _buildTab("الكل", "all", wide),
+          SizedBox(width: wide ? 8 : 8.w),
+          _buildTab("المفضلة", "favorite", wide),
           const Spacer(),
           GestureDetector(
             onTap: () => context.push(AppRouter.radio),
             child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 5.h),
+              padding: wide
+                  ? const EdgeInsets.symmetric(horizontal: 12, vertical: 5)
+                  : EdgeInsets.symmetric(horizontal: 12.w, vertical: 5.h),
               decoration: BoxDecoration(
                 color: Colors.white.withOpacity(0.15),
                 borderRadius: BorderRadius.circular(8.r),
@@ -449,13 +477,14 @@ class _RecitersPageState extends State<RecitersPage> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.radio_rounded, color: _K.accentGreen, size: 14.sp),
-                  SizedBox(width: 6.w),
+                  Icon(Icons.radio_rounded,
+                      color: _K.accentGreen, size: wide ? 16 : 14.sp),
+                  SizedBox(width: wide ? 6 : 6.w),
                   Text(
                     "الإذاعة",
                     style: TextStyle(
                       fontFamily: 'Cairo',
-                      fontSize: 10.sp,
+                      fontSize: wide ? 12 : 10.sp,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
@@ -465,11 +494,13 @@ class _RecitersPageState extends State<RecitersPage> {
             ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildTab(String label, String mode) {
+  Widget _buildTab(String label, String mode, bool wide) {
     final bool active = selectedMode == mode;
     return GestureDetector(
       onTap: () {
@@ -477,7 +508,9 @@ class _RecitersPageState extends State<RecitersPage> {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 4.h),
+        padding: wide
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 6)
+            : EdgeInsets.symmetric(horizontal: 14.w, vertical: 4.h),
         decoration: BoxDecoration(
           color: active ? _K.lightGreen : Colors.white.withOpacity(0.12),
           borderRadius: BorderRadius.circular(8.r),
@@ -485,7 +518,7 @@ class _RecitersPageState extends State<RecitersPage> {
         child: Text(label,
             style: TextStyle(
               fontFamily: 'Cairo',
-              fontSize: 10.sp,
+              fontSize: wide ? 13 : 10.sp,
               fontWeight: FontWeight.w700,
               color: active ? _K.darkGreen : Colors.white.withOpacity(0.75),
             )),
@@ -512,7 +545,12 @@ class _RecitersPageState extends State<RecitersPage> {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: isTablet ? 700 : double.infinity),
           child: ListView.builder(
-            padding: EdgeInsets.only(top: 10.h, bottom: 20.h),
+            // شريط التنقّل تحت عايم فوق القايمة (extendBody)، فلازم مساحة
+            // زيادة على التابلت عشان آخر صف ما يتغطاش.
+            padding: EdgeInsets.only(
+              top: 10.h,
+              bottom: 20.h + (isTablet ? 104 : 0),
+            ),
             itemCount: list.length,
             itemBuilder: (context, index) {
               try {
@@ -647,7 +685,10 @@ class _RecitersPageState extends State<RecitersPage> {
                     ),
                     title: Row(
                       children: [
-                        Expanded(
+                        // على التابلت الاسم ياخد عرضه الطبيعي بدل ما يتشد
+                        // لآخر السطر ويسيب فراغ ميّت في النص.
+                        Flexible(
+                          fit: isTablet ? FlexFit.loose : FlexFit.tight,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -739,7 +780,7 @@ class _RecitersPageState extends State<RecitersPage> {
               ),
               child: Icon(Icons.menu_book_rounded, color: _K.darkGreen, size: isTablet ? 13.0 : 15.sp),
             ),
-            SizedBox(width: 10.w),
+            SizedBox(width: isTablet ? 10.0 : 10.w),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -747,9 +788,9 @@ class _RecitersPageState extends State<RecitersPage> {
                   Text(moshaf.name,
                       style: TextStyle(
                         fontFamily: 'Cairo',
-                        fontSize: isTablet ? 11.0 : 12.sp,
+                        fontSize: isTablet ? 13.0 : 12.sp,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF444444),
+                        color: _K.textPrimary,
                       )),
                   Text(
                     "${moshaf.surahTotal} سورة ${moshaf.surahTotal == 114 ? '(مصحف كامل)' : ''}",
@@ -770,14 +811,16 @@ class _RecitersPageState extends State<RecitersPage> {
                   icon: Icons.play_circle_outline_rounded,
                   iconColor: _K.playIcon,
                   tooltip: "تشغيل",
+                  isTablet: isTablet,
                   onTap: () => _startPlaying(reciter, moshaf),
                 ),
-                SizedBox(width: 6.w),
+                SizedBox(width: isTablet ? 8.0 : 6.w),
                 _actionButton(
                   bg: _K.dlBg,
                   icon: Icons.download_for_offline_outlined,
                   iconColor: _K.dlIcon,
                   tooltip: "تنزيل",
+                  isTablet: isTablet,
                   onTap: () => playerPageBloc.add(
                     DownloadAllSurahs(moshaf: moshaf, reciter: reciter),
                   ),
@@ -796,18 +839,20 @@ class _RecitersPageState extends State<RecitersPage> {
     required Color iconColor,
     required String tooltip,
     required VoidCallback onTap,
+    bool isTablet = false,
   }) {
     return Tooltip(
       message: tooltip,
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          width: 32.w, height: 32.h,
+          width: isTablet ? 32.0 : 32.w,
+          height: isTablet ? 32.0 : 32.h,
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(9.r),
           ),
-          child: Icon(icon, color: iconColor, size: 17.sp),
+          child: Icon(icon, color: iconColor, size: isTablet ? 18.0 : 17.sp),
         ),
       ),
     );

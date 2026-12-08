@@ -9,6 +9,7 @@ class TasbeehScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final controller = Get.put(TasbeehController());
 
     return Scaffold(

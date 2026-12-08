@@ -58,6 +58,7 @@ class _MushafScreenState extends State<MushafScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final controller = Get.find<MushafController>();
     final audioController = Get.find<QuranAudioController>();
 

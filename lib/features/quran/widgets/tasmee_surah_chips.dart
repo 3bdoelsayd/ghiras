@@ -19,6 +19,7 @@ class TasmeeSurahChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Obx(() {
       final playing = tasmee.playingSurah.value;
       final loaded = !tasmee.loading.value;

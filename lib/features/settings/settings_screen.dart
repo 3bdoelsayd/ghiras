@@ -303,6 +303,7 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final controller = Get.put(SettingsController());
     final hijriDate = HijriCalendar.now();
     final meladiDate = DateTime.now();
@@ -608,7 +609,7 @@ class SettingsScreen extends StatelessWidget {
     final bool selected = controller.mode.value == mode;
     return Expanded(
       child: GestureDetector(
-        onTap: () => controller.setMode(mode),
+        onTap: () => controller.setModeAndRestart(mode),
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),

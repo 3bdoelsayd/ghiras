@@ -18,6 +18,7 @@ class MiniPlayerBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final isTablet = MediaQuery.of(context).size.width > 600;
 
     return BlocBuilder<PlayerBarBloc, PlayerBarState>(

@@ -25,6 +25,7 @@ class _AthkarScreenState extends State<AthkarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     Map<String, dynamic>? morningAthkar;
     Map<String, dynamic>? eveningAthkar;
     List<Map<String, dynamic>> otherAthkar = [];

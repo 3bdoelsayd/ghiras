@@ -10,6 +10,7 @@ class RadioScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final controller = Get.put(RadioController());
 
     return DefaultTabController(

@@ -7,6 +7,7 @@ class SettingSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12, top: 16),
       child: Text(

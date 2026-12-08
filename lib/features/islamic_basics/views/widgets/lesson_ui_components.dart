@@ -46,6 +46,7 @@ class LessonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final visual = LessonIcons.of(lessonId);
     final isDone = progress >= 1.0;
 
@@ -245,6 +246,7 @@ class _AnswerOptionCardState extends State<AnswerOptionCard>
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return AnimatedBuilder(
       animation: _shakeController,
       builder: (context, child) {
@@ -298,6 +300,7 @@ class ExplanationBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
       transitionBuilder: (child, anim) => FadeTransition(
@@ -392,6 +395,7 @@ class _LessonCompletionViewState extends State<LessonCompletionView>
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -456,6 +460,7 @@ class StepProgressHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Row(
       children: List.generate(totalSteps, (i) {
         final active = i <= currentStep;

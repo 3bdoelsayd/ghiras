@@ -38,6 +38,7 @@ class _TafseerSheetState extends State<TafseerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final controller = Get.find<MushafController>();
     final isDark = controller.isDarkMode.value;
     final totalVerses = quran.getVerseCount(widget.surahNumber);

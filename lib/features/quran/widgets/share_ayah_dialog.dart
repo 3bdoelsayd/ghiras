@@ -43,6 +43,7 @@ class _ShareAyahDialogState extends State<ShareAyahDialog> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final controller = Get.find<MushafController>();
     final isDark = controller.isDarkMode.value;
 

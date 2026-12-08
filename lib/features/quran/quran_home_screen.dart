@@ -55,6 +55,7 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Scaffold(
       backgroundColor: AppColors.background,
       body: NestedScrollView(
@@ -191,6 +192,7 @@ class _SurahTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final filteredSurahs = List.generate(114, (i) => i + 1).where((index) {
       final name = quran.getSurahNameArabic(index);
       return name.contains(searchQuery);
@@ -380,6 +382,7 @@ class _JuzTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final filteredJuz = List.generate(30, (i) => i + 1).where((index) {
       if (searchQuery.isEmpty) return true;
       final queryNum = int.tryParse(searchQuery);
@@ -441,6 +444,7 @@ class _HizbTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final filteredHizb = List.generate(60, (i) => i + 1).where((index) {
       if (searchQuery.isEmpty) return true;
       final queryNum = int.tryParse(searchQuery);
@@ -503,6 +507,7 @@ class _FawasilTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final controller = Get.find<MushafController>();
 
     return Obx(() => controller.fawasil.isEmpty
@@ -550,6 +555,7 @@ class _TasmeeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final surahs = List.generate(114, (i) => i + 1)
         .where((n) => quran.getSurahNameArabic(n).contains(searchQuery))
         .toList();

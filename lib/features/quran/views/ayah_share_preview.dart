@@ -109,6 +109,7 @@ class _AyahSharePreviewState extends State<AyahSharePreview> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final currentTheme = _themes[_selectedThemeIndex];
 
     return Scaffold(

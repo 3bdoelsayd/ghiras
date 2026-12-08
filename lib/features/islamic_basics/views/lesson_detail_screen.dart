@@ -11,6 +11,7 @@ class LessonDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final controller = Get.find<LessonController>();
     final PageController pageController = PageController();
     final visual = LessonIcons.of(lesson.id);

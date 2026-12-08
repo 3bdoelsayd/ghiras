@@ -266,6 +266,7 @@ class _MushafReaderState extends State<MushafReader> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final info = PageSurahMap.getPageInfo(_currentPage);
     final target = _todayTargetPage;
 

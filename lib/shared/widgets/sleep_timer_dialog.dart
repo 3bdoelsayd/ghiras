@@ -35,6 +35,7 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final timerService = Get.find<SleepTimerService>();
 
     return Container(

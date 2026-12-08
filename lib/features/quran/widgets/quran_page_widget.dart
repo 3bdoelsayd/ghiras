@@ -35,6 +35,7 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final controller = Get.find<MushafController>();
     final audioController = Get.find<QuranAudioController>();
     final isLeftPage = widget.pageNumber % 2 == 0;

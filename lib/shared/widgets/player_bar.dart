@@ -60,6 +60,7 @@ class _PlayerBarState extends State<PlayerBar> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Builder(
       builder: (context) => Directionality(
         textDirection: m.TextDirection.ltr,
@@ -367,6 +368,7 @@ class ControlButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [

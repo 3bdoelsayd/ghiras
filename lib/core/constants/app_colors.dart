@@ -114,6 +114,17 @@ class AppColors {
 
   static void setDark(bool value) => _isDark = value;
 
+  /// بيتنده في أول `build` لأي شاشة بتقرأ ألوان من هنا.
+  ///
+  /// الألوان دي قيم ثابتة، وفلاتر ما بتبنيش الشاشة تاني لما الثيم يتغير إلا لو
+  /// الشاشة بتقرأ من [Theme]. السطر ده بيسجّل الشاشة مع الثيم (فبتتبني تاني
+  /// لما الوضع يتغير) وبيسنك القيم مع الوضع اللي فلاتر اختاره فعلاً.
+  static bool syncOf(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    setDark(dark);
+    return dark;
+  }
+
   static AppPalette get palette => _isDark ? AppPalette.dark : AppPalette.light;
 
   // ───────────────────────────── الألوان الثابتة (مش بتتغير) ─────────────────────────────

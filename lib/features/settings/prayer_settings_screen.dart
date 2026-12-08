@@ -16,6 +16,7 @@ class PrayerSettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final controller = Get.find<SettingsController>();
 
     return Scaffold(

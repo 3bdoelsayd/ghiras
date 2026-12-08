@@ -152,6 +152,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     debugPrint("HomeScreen: build() called");
     return Scaffold(
       backgroundColor: AppColors.background,

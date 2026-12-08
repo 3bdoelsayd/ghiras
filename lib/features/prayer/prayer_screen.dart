@@ -96,6 +96,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(

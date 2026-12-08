@@ -212,6 +212,7 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final mushaf = Get.find<MushafController>();
     final dark = mushaf.isDarkMode.value;
 

@@ -11,6 +11,7 @@ class ReciterSelectionBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final comparisonController = Get.find<IntelligentComparisonController>();
     final audioController = Get.find<ReciterAudioController>();
 

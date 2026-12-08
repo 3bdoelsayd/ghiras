@@ -58,6 +58,7 @@ class _AyahOptionsSheetState extends State<AyahOptionsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     final audio = Get.find<QuranAudioController>();
     final mushaf = Get.find<MushafController>();
     final isDark = mushaf.isDarkMode.value;

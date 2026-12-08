@@ -17,7 +17,7 @@ class QiblaScreen extends StatefulWidget {
 
 class _QiblaScreenState extends State<QiblaScreen> {
   bool _isLoading = true;
-  double _qiblaDirection = 140.0; 
+  double _qiblaDirection = 140.0;
   bool _isAligned = false;
 
   @override
@@ -53,6 +53,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -66,7 +67,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
           style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: AppColors.primary)),
         centerTitle: true,
       ),
-      body: _isLoading 
+      body: _isLoading
         ? Center(child: CircularProgressIndicator(color: AppColors.primary))
         : StreamBuilder<CompassEvent>(
             stream: FlutterCompass.events,
@@ -90,8 +91,17 @@ class _QiblaScreenState extends State<QiblaScreen> {
                 _isAligned = false;
               }
 
-              return Center(
+              return LayoutBuilder(builder: (context, constraints) {
+                // البوصلة بتتقاس بالمساحة المتاحة مش بعرض الشاشة، عشان ما
+                // تطلعش بره الشاشة على التابلت في الوضع الأفقي.
+                final dial = min(
+                  constraints.maxWidth * 0.8,
+                  constraints.maxHeight * 0.62,
+                );
+                return Center(
+                child: SingleChildScrollView(
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
@@ -104,12 +114,12 @@ class _QiblaScreenState extends State<QiblaScreen> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 50),
-                    
+                    const SizedBox(height: 20),
+
                     // جسم البوصلة
                     SizedBox(
-                      width: MediaQuery.of(context).size.width * 0.8,
-                      height: MediaQuery.of(context).size.width * 0.8,
+                      width: dial,
+                      height: dial,
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
@@ -123,9 +133,9 @@ class _QiblaScreenState extends State<QiblaScreen> {
                                 Container(
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: Colors.white,
-                                    boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 20)],
-                                    border: Border.all(color: Colors.white, width: 10),
+                                    color: AppColors.quranPage,
+                                    boxShadow: [BoxShadow(color: AppColors.shadow, blurRadius: 20)],
+                                    border: Border.all(color: AppColors.border, width: 10),
                                   ),
                                 ),
                                 // رسم النقاط البسيطة
@@ -153,17 +163,17 @@ class _QiblaScreenState extends State<QiblaScreen> {
                             turns: qiblaOffset / 360,
                             duration: const Duration(milliseconds: 200),
                             child: SizedBox(
-                              height: MediaQuery.of(context).size.width * 0.8,
-                              width: MediaQuery.of(context).size.width * 0.8,
+                              height: dial,
+                              width: dial,
                               child: Stack(
                                 alignment: Alignment.center,
                                 children: [
                                   // السهم: القاعدة بتاعته في السنتر بالظبط
                                   Transform.translate(
-                                    offset: Offset(0, -MediaQuery.of(context).size.width * 0.125), // نصف طول السهم للأعلى
+                                    offset: Offset(0, -dial * 0.156), // نصف طول السهم للأعلى
                                     child: SvgPicture.asset(
                                       "assets/images/needle.svg",
-                                      height: MediaQuery.of(context).size.width * 0.25,
+                                      height: dial * 0.31,
                                       fit: BoxFit.contain,
                                       colorFilter: ColorFilter.mode(
                                         _isAligned ? Colors.green : const Color(0xFFF39C12),
@@ -173,7 +183,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
                                   ),
                                   // أيقونة الكعبة: راكبة فوق رأس السهم بالظبط
                                   Transform.translate(
-                                    offset: Offset(0, -MediaQuery.of(context).size.width * 0.25), 
+                                    offset: Offset(0, -dial * 0.31), 
                                     child: Container(
                                       padding: const EdgeInsets.all(5),
                                       decoration: BoxDecoration(
@@ -203,12 +213,14 @@ class _QiblaScreenState extends State<QiblaScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 80),
+                    const SizedBox(height: 24),
                     Text("اتجاه القبلة من الشمال", style: TextStyle(fontFamily: 'Cairo', color: AppColors.textGrey, fontSize: 16)),
                     Text("${_qiblaDirection.toInt()}°", style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Colors.green)),
                   ],
                 ),
-              );
+                ),
+                );
+              });
             },
           ),
     );

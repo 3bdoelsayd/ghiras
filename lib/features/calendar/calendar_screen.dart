@@ -24,6 +24,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(

@@ -65,6 +65,10 @@ class RecitersSurahListPage extends StatefulWidget {
 }
 
 class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
+
+  /// التابلت بيتقاس بالعرض: الموبايل بيفضل زي ما هو بالظبط، والتابلت بياخد
+  /// مقاسات ثابتة بدل ما تتكبّر مع عرض الشاشة وتطلع ضخمة وتعمل overflow.
+  bool get _wide => MediaQuery.sizeOf(context).width >= 700;
   List surahs = [];
   List filteredSurahs = [];
   List favoriteSurahList = [];
@@ -182,6 +186,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -189,7 +194,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
         body: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
             SliverAppBar(
-              expandedHeight: 310.h,
+              expandedHeight: _wide ? 250.0 : 310.h,
               pinned: true,
               floating: true,
               backgroundColor: _K.darkGreen,
@@ -229,7 +234,9 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
   Widget _buildHeaderContent() {
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(18.w, 6.h, 18.w, 0),
+        padding: _wide
+            ? const EdgeInsets.fromLTRB(18, 6, 18, 0)
+            : EdgeInsets.fromLTRB(18.w, 6.h, 18.w, 0),
         child: Column(
           children: [
             // Title row
@@ -237,29 +244,31 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
               children: [
                 _iconBtn(Icons.arrow_back_ios_new_rounded,
                     onTap: () => Navigator.pop(context)),
-                SizedBox(width: 12.w),
+                SizedBox(width: _wide ? 12 : 12.w),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(widget.reciter.name,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 15.sp,
+                            fontSize: _wide ? 18 : 15.sp,
                             fontWeight: FontWeight.w900,
                             fontFamily: 'Cairo',
                           )),
                       Text(widget.mushaf.name,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: _K.accent,
-                            fontSize: 11.sp,
+                            fontSize: _wide ? 13 : 11.sp,
                             fontFamily: 'Cairo',
                           )),
                     ],
                   ),
                 ),
                 CircleAvatar(
-                  radius: 18.r,
+                  radius: _wide ? 20 : 18.r,
                   backgroundColor: Colors.white24,
                   backgroundImage: CachedNetworkImageProvider(
                     getValue("${widget.reciter.name} photo url") ??
@@ -268,21 +277,21 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                 ),
               ],
             ),
-            SizedBox(height: 8.h),
+            SizedBox(height: _wide ? 10 : 8.h),
             // Stats
             Row(
               children: [
                 _statBox("${surahs.length}", "سورة"),
-                SizedBox(width: 8.w),
+                SizedBox(width: _wide ? 10 : 8.w),
                 _statBox("$_downloadedCount", "محملة"),
-                SizedBox(width: 8.w),
+                SizedBox(width: _wide ? 10 : 8.w),
                 _statBox("$_favCount", "مفضلة"),
               ],
             ),
             SizedBox(height: 8.h),
             // Search
             Container(
-              height: 36.h,
+              height: _wide ? 40.0 : 36.h,
               decoration: BoxDecoration(
                 color: Colors.white.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(11.r),
@@ -291,28 +300,34 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
               child: TextField(
                 controller: _searchCtrl,
                 onChanged: _filterSurahs,
-                style: TextStyle(color: Colors.white, fontSize: 13.sp, fontFamily: 'Cairo'),
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: _wide ? 14 : 13.sp,
+                    fontFamily: 'Cairo'),
                 decoration: InputDecoration(
                   hintText: "ابحث باسم السورة...",
-                  hintStyle: TextStyle(color: Colors.white38, fontSize: 13.sp, fontFamily: 'Cairo'),
+                  hintStyle: TextStyle(
+                      color: Colors.white38,
+                      fontSize: _wide ? 14 : 13.sp,
+                      fontFamily: 'Cairo'),
                   prefixIcon: Icon(Icons.search_rounded, color: Colors.white38, size: 18.sp),
                   border: InputBorder.none,
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
             ),
-            SizedBox(height: 8.h),
+            SizedBox(height: _wide ? 10 : 8.h),
             // Tabs
             Row(
               children: [
                 _tab("الكل", "all"),
-                SizedBox(width: 7.w),
+                SizedBox(width: _wide ? 8 : 7.w),
                 _tab("المفضلة", "favorite"),
-                SizedBox(width: 7.w),
+                SizedBox(width: _wide ? 8 : 7.w),
                 _tab("المحملة", "downloads"),
               ],
             ),
-            SizedBox(height: 8.h),
+            SizedBox(height: _wide ? 10 : 8.h),
           ],
         ),
       ),
@@ -322,7 +337,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
   Widget _statBox(String num, String label) {
     return Expanded(
       child: Container(
-        padding: EdgeInsets.symmetric(vertical: 8.h),
+        padding: EdgeInsets.symmetric(vertical: _wide ? 9 : 8.h),
         decoration: BoxDecoration(
           color: Colors.white.withOpacity(0.1),
           borderRadius: BorderRadius.circular(10.r),
@@ -332,15 +347,15 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
           children: [
             Text(num,
                 style: TextStyle(
-                  fontSize: 16.sp,
+                  fontSize: _wide ? 18 : 16.sp,
                   fontWeight: FontWeight.w900,
                   color: _K.lightGreen,
                   fontFamily: 'Cairo',
                 )),
             Text(label,
                 style: TextStyle(
-                  fontSize: 9.sp,
-                  color: Colors.white54,
+                  fontSize: _wide ? 12 : 9.sp,
+                  color: Colors.white70,
                   fontFamily: 'Cairo',
                 )),
           ],
@@ -359,7 +374,9 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: EdgeInsets.symmetric(horizontal: 13.w, vertical: 5.h),
+        padding: _wide
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 7)
+            : EdgeInsets.symmetric(horizontal: 13.w, vertical: 5.h),
         decoration: BoxDecoration(
           color: active ? _K.lightGreen : Colors.white.withOpacity(0.1),
           borderRadius: BorderRadius.circular(8.r),
@@ -367,7 +384,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
         child: Text(label,
             style: TextStyle(
               fontFamily: 'Cairo',
-              fontSize: 11.sp,
+              fontSize: _wide ? 13 : 11.sp,
               fontWeight: FontWeight.w700,
               color: active ? _K.darkGreen : Colors.white60,
             )),
@@ -379,13 +396,14 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 34.w, height: 34.h,
+        width: _wide ? 36 : 34.w,
+        height: _wide ? 36 : 34.h,
         decoration: BoxDecoration(
           color: Colors.white.withOpacity(0.1),
           borderRadius: BorderRadius.circular(9.r),
           border: Border.all(color: Colors.white.withOpacity(0.15)),
         ),
-        child: Icon(icon, color: Colors.white, size: 16.sp),
+        child: Icon(icon, color: Colors.white, size: _wide ? 18 : 16.sp),
       ),
     );
   }
@@ -408,9 +426,16 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
       );
     }
 
-    return ListView(
+    // على التابلت القايمة بتتقيّد بعرض معقول في النص بدل ما تتمدد على العرض
+    // كله وتسيّب فراغ ميّت بين اسم السورة وأزرارها. الموبايل زي ما هو.
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: _wide ? 900 : double.infinity),
+        child: ListView(
       physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(14.w, 14.h, 14.w, 30.h),
+      padding: _wide
+          ? const EdgeInsets.fromLTRB(20, 16, 20, 30)
+          : EdgeInsets.fromLTRB(14.w, 14.h, 14.w, 30.h),
       children: [
         // Play all + Download all
         Row(
@@ -469,6 +494,8 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
           return _buildSurahRow(surah, n);
         }),
       ],
+        ),
+      ),
     );
   }
 
@@ -484,7 +511,9 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: EdgeInsets.symmetric(vertical: 11.h, horizontal: 14.w),
+        padding: _wide
+            ? const EdgeInsets.symmetric(vertical: 12, horizontal: 16)
+            : EdgeInsets.symmetric(vertical: 11.h, horizontal: 14.w),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(11.r),
@@ -494,12 +523,12 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: iconColor, size: 16.sp),
-            SizedBox(width: 6.w),
+            Icon(icon, color: iconColor, size: _wide ? 18 : 16.sp),
+            SizedBox(width: _wide ? 8 : 6.w),
             Text(label,
                 style: TextStyle(
                   fontFamily: 'Cairo',
-                  fontSize: 12.sp,
+                  fontSize: _wide ? 14 : 12.sp,
                   fontWeight: FontWeight.w900,
                   color: labelColor,
                 )),
@@ -512,9 +541,16 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
   Widget _legendDot(Color color, String label) {
     return Row(
       children: [
-        Container(width: 7.w, height: 7.h, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        SizedBox(width: 4.w),
-        Text(label, style: TextStyle(fontSize: 10.sp, color: AppColors.textMuted, fontFamily: 'Cairo')),
+        Container(
+            width: _wide ? 8 : 7.w,
+            height: _wide ? 8 : 7.h,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        SizedBox(width: _wide ? 5 : 4.w),
+        Text(label,
+            style: TextStyle(
+                fontSize: _wide ? 12 : 10.sp,
+                color: AppColors.textMuted,
+                fontFamily: 'Cairo')),
       ],
     );
   }
@@ -529,7 +565,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
     final fileKey = "${widget.reciter.id}-${widget.mushaf.id}-$n";
 
     return Container(
-      margin: EdgeInsets.only(bottom: 8.h),
+      margin: EdgeInsets.only(bottom: _wide ? 10 : 8.h),
       decoration: BoxDecoration(
         color: _K.card,
         borderRadius: BorderRadius.circular(14.r),
@@ -544,14 +580,15 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
             children: [
               // Number badge
               Container(
-                width: 44.w,
-                height: 52.h,
+                width: _wide ? 52 : 44.w,
+                height: _wide ? 56 : 52.h,
                 decoration: BoxDecoration(
                   border: Border(left: BorderSide(color: _K.innerBorder)),
                 ),
                 alignment: Alignment.center,
                 child: Container(
-                  width: 28.w, height: 28.h,
+                  width: _wide ? 32 : 28.w,
+                  height: _wide ? 32 : 28.h,
                   decoration: BoxDecoration(
                     color: isMakkah ? _K.makkahBg : _K.madinahBg,
                     borderRadius: BorderRadius.circular(8.r),
@@ -564,7 +601,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                   child: Text(
                     _toArabic(n),
                     style: TextStyle(
-                      fontSize: n > 99 ? 8.sp : 10.sp,
+                      fontSize: _wide ? 11 : (n > 99 ? 8.sp : 10.sp),
                       fontWeight: FontWeight.w700,
                       color: isMakkah ? _K.makkahText : _K.darkGreen,
                       fontFamily: 'Cairo',
@@ -576,22 +613,25 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
               // Name + ayat count
               Expanded(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 10.w),
+                  padding: EdgeInsets.symmetric(horizontal: _wide ? 12 : 10.w),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Text(surah["suraName"],
+                      Flexible(
+                        child: Text(surah["suraName"],
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 15.sp,
+                            fontSize: _wide ? 17 : 15.sp,
                             fontWeight: FontWeight.w700,
                             color: _K.textMain,
                             fontFamily: 'AmiriQuran',
                           )),
-                      SizedBox(width: 4.w),
+                      ),
+                      SizedBox(width: _wide ? 6 : 4.w),
                       Text(
                         "${_toArabic(quran.getVerseCount(n))} آية",
                         style: TextStyle(
-                          fontSize: 10.sp,
+                          fontSize: _wide ? 12 : 10.sp,
                           color: _K.textMuted,
                           fontFamily: 'Cairo',
                         ),
@@ -603,7 +643,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
 
               // Action buttons
               Padding(
-                padding: EdgeInsets.only(left: 10.w),
+                padding: EdgeInsets.only(left: _wide ? 12 : 10.w),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -613,7 +653,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                       color: _K.playIcon,
                       onTap: () => _handlePlay(surah, n),
                     ),
-                    SizedBox(width: 4.w),
+                    SizedBox(width: _wide ? 6 : 4.w),
                     Obx(() {
                       final status = downloadController.downloadStatus[fileKey];
                       final isCurrentlyDl = isDl || status == 'completed';
@@ -628,7 +668,7 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                         ),
                       );
                     }),
-                    SizedBox(width: 4.w),
+                    SizedBox(width: _wide ? 6 : 4.w),
                     _actionBtn(
                       bg: _K.favBg,
                       icon: isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
@@ -693,9 +733,10 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 28.w, height: 28.h,
+        width: _wide ? 32 : 28.w,
+        height: _wide ? 32 : 28.h,
         decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8.r)),
-        child: Icon(icon, color: color, size: 14.sp),
+        child: Icon(icon, color: color, size: _wide ? 16 : 14.sp),
       ),
     );
   }

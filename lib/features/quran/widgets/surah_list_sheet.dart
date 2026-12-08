@@ -16,6 +16,7 @@ class _SurahListSheetState extends State<SurahListSheet> {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Container(
       height: MediaQuery.of(context).size.height * 0.8,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),

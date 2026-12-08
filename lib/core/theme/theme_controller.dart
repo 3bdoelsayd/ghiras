@@ -12,6 +12,13 @@ class ThemeController extends GetxController {
 
   final Rx<ThemeMode> mode = ThemeMode.light.obs;
 
+  /// بيتزوّد مع كل تغيير مظهر: الجذر بيتبني من الأول بالثيم الجديد، وكل
+  /// الشاشات بتقرأ ألوانها من جديد بدل ما تفضل بألوان الوضع القديم.
+  final RxInt restartCount = 0.obs;
+
+  /// بنعرض شاشة البداية وقت التغيير، عشان التحويل ما يبانش كأن التطبيق وقع.
+  final RxBool restarting = false.obs;
+
   bool get isDarkMode => mode.value == ThemeMode.dark;
 
   @override
@@ -48,17 +55,35 @@ class ThemeController extends GetxController {
   }
 
   void setMode(ThemeMode value) {
-    mode.value = value;
-    try {
-      Hive.box(settingsBox).put(storageKey, _nameOf(value));
-    } catch (_) {}
+    // الألوان تتظبط قبل ما نبلّغ الشاشات، عشان أول إعادة بناء تقرأ الوضع
+    // الجديد مش القديم.
     final bool dark = _isDarkNow(value);
     AppColors.setDark(dark);
     _syncReader(dark);
     applySystemChrome(dark);
+    try {
+      Hive.box(settingsBox).put(storageKey, _nameOf(value));
+    } catch (_) {}
+    mode.value = value;
   }
 
   void toggleDark() => setMode(isDarkMode ? ThemeMode.light : ThemeMode.dark);
+
+  /// تغيير المظهر مع إعادة بناء التطبيق من الجذر.
+  ///
+  /// الألوان هنا قيم ثابتة بتتقرأ وقت البناء، فبعض الصفحات كانت بتفضل بألوان
+  /// الوضع القديم لحد ما تتقفل وتتفتح. بنحفظ الاختيار، وبنعرض شاشة البداية،
+  /// وبنبني التطبيق من أوله بالثيم الجديد، وبعدها بنشيل الشاشة — والقارئ
+  /// بيرجع لنفس الصفحة اللي كان فيها لأن المسار محفوظ في الراوتر.
+  Future<void> setModeAndRestart(ThemeMode value) async {
+    if (value == mode.value && !restarting.value) return;
+    restarting.value = true;
+    setMode(value);
+    await Future<void>.delayed(const Duration(milliseconds: 260));
+    restartCount.value++;
+    await Future<void>.delayed(const Duration(milliseconds: 520));
+    restarting.value = false;
+  }
 
   /// بيتنده من جذر التطبيق بعد ما فلاتر تحدد الثيم الفعلي،
   /// فبيخلي ألوان [AppColors] متطابقة مع اللي على الشاشة.

@@ -14,6 +14,7 @@ class MushafPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     // Format page number to be 3 digits (e.g., 001, 002, 010, 100)
     final String formattedPage = pageNumber.toString().padLeft(3, '0');
     

@@ -8,6 +8,7 @@ class HadithScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return BlocProvider(
       create: (context) => HadithBloc()..add(GetHadithBook(filename: 'bukhari.json')),
       child: const HadithView(),
@@ -20,6 +21,7 @@ class HadithView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppColors.syncOf(context);
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Container(

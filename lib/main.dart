@@ -11,6 +11,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:get/get.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'shared/widgets/app_restart_splash.dart';
 import 'core/utils/app_router.dart';
 import 'core/utils/simple_bloc_observer.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -127,23 +128,41 @@ class GhirasApp extends StatelessWidget {
         builder: (context, child) {
           final themeController = Get.find<ThemeController>();
           return Obx(
-            () => GetMaterialApp.router(
-              title: 'غِراس',
-              theme: AppTheme.lightTheme,
-              darkTheme: AppTheme.darkTheme,
-              themeMode: themeController.mode.value,
-              routerDelegate: AppRouter.router.routerDelegate,
-              routeInformationParser: AppRouter.router.routeInformationParser,
-              routeInformationProvider: AppRouter.router.routeInformationProvider,
-              backButtonDispatcher: AppRouter.router.backButtonDispatcher,
-              debugShowCheckedModeBanner: false,
-              locale: const Locale('ar'),
-              builder: (context, child) {
-                // ألوان AppColors بتتبع الوضع الفعلي اللي فلاتر اختارته،
-                // سواء المستخدم اختار فاتح/داكن أو سايب الاختيار للنظام.
-                themeController.syncWithBrightness(Theme.of(context).brightness);
-                return child ?? const SizedBox.shrink();
-              },
+            () => Stack(
+              children: [
+                // المفتاح بيتغير مع كل تغيير مظهر: التطبيق بيتبني من الجذر
+                // تاني بالثيم الجديد، وكل الصفحات بتاخد ألوانها الجديدة.
+                KeyedSubtree(
+                  key: ValueKey(themeController.restartCount.value),
+                  child: GetMaterialApp.router(
+                    title: 'غِراس',
+                    theme: AppTheme.lightTheme,
+                    darkTheme: AppTheme.darkTheme,
+                    themeMode: themeController.mode.value,
+                    routerDelegate: AppRouter.router.routerDelegate,
+                    routeInformationParser:
+                        AppRouter.router.routeInformationParser,
+                    routeInformationProvider:
+                        AppRouter.router.routeInformationProvider,
+                    backButtonDispatcher:
+                        AppRouter.router.backButtonDispatcher,
+                    debugShowCheckedModeBanner: false,
+                    locale: const Locale('ar'),
+                    builder: (context, child) {
+                      // ألوان AppColors بتتبع الوضع الفعلي اللي فلاتر اختارته،
+                      // سواء المستخدم اختار فاتح/داكن أو سايب الاختيار للنظام.
+                      themeController
+                          .syncWithBrightness(Theme.of(context).brightness);
+                      return child ?? const SizedBox.shrink();
+                    },
+                  ),
+                ),
+                if (themeController.restarting.value)
+                  const Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: AppRestartSplash(),
+                  ),
+              ],
             ),
           );
         },
