@@ -57,6 +57,18 @@
             </intent-filter>
         </activity>
 
+        <!-- ويدجت الشاشة الرئيسية لتذكير الذكر -->
+        <receiver
+            android:name=".ZekrWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/zekr_widget_info" />
+        </receiver>
+
         <!-- ADD THIS FOR just_audio_background -->
         <service android:name="com.ryanheise.audioservice.AudioService"
             android:foregroundServiceType="mediaPlayback"

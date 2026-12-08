@@ -20,6 +20,7 @@ import 'features/quran/logic/mushaf_controller.dart';
 import 'features/quran/data/page_surah_map.dart';
 import 'core/services/prayer_service.dart';
 import 'core/services/notification_service.dart';
+import 'features/reminders/logic/zekr_reminder_controller.dart';
 import 'features/khatmah/logic/khatmah_controller.dart';
 import 'features/quran/logic/player_bar_bloc/player_bar_bloc.dart';
 import 'features/quran/logic/player_bloc/player_bloc_bloc.dart';
@@ -85,6 +86,9 @@ void main() async {
 
   if (!Get.isRegistered<PrayerService>()) {
     Get.put(PrayerService(), permanent: true);
+  }
+  if (!Get.isRegistered<ZekrReminderController>()) {
+    Get.put(ZekrReminderController(), permanent: true);
   }
   if (!Get.isRegistered<KhatmahController>()) {
     Get.put(KhatmahController(), permanent: true);

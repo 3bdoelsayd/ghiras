@@ -10,6 +10,10 @@ import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../features/reminders/logic/zekr_audio.dart';
+import '../../features/reminders/logic/zekr_schedule.dart';
+import '../../features/reminders/models/zekr_reminder_settings.dart';
+
 // معالج خارجي للضغط على الإشعارات في الخلفية (مطلوب لبعض الأنظمة)
 @pragma('vm:entry-point')
 void notificationTapBackground(NotificationResponse details) {
@@ -401,5 +405,113 @@ class NotificationService extends GetxService {
 
   Future<void> cancelNotification(int id) async {
     await _notificationsPlugin.cancel(id);
+  }
+
+  // ================== تذكير الذكر: الصلاة على النبي والتسبيح ==================
+
+  /// بيجدول تذكيرات الذكر من الأول: بيلغي القديم، وبينشئ قناة إشعارات لكل
+  /// (قارئ، ذكر) عشان كل تذكير يطلع بصوت الذكر بتاعه زي الأذان، وبعدين
+  /// بيحط إشعار يومي متكرر لكل موعد.
+  Future<void> updateZekrReminders(ZekrReminderSettings settings) async {
+    await cancelZekrReminders();
+    if (!settings.enabled) return;
+
+    for (final slot in buildZekrSlots(settings)) {
+      await _ensureZekrChannel(settings.reciter, slot.item);
+      await _scheduleZekrSlot(settings, slot);
+    }
+  }
+
+  /// بيلغي كل تذكيرات الذكر المحجوزة.
+  Future<void> cancelZekrReminders() async {
+    for (final id in allZekrNotificationIds) {
+      await _notificationsPlugin.cancel(id);
+    }
+  }
+
+  /// إشعار واحد دلوقتي بنفس شكل التذكير الحقيقي، لتجربته من الإعدادات.
+  Future<void> showZekrReminderNow(ZekrReminderSettings settings) async {
+    final slot = zekrSlotForMinuteOfDay(settings, _minuteOfDayNow());
+    await _ensureZekrChannel(settings.reciter, slot.item);
+    await _notificationsPlugin.show(
+      zekrTestNotificationId,
+      slot.item.label,
+      slot.item.body,
+      _zekrNotificationDetails(settings.reciter, slot.item),
+    );
+  }
+
+  /// صوت القناة بيثبت عند إنشائها، فلو ملف الصوت اتغيّر لازم
+  /// [ZekrAudio.channelVersion] يزيد عشان قناة جديدة تتعمل.
+  Future<void> _ensureZekrChannel(ZekrReciter reciter, ZekrItem item) async {
+    final androidPlugin = _notificationsPlugin
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin == null) return;
+
+    final rawSound = ZekrAudio.rawSoundName(reciter, item);
+    await androidPlugin.createNotificationChannel(
+      AndroidNotificationChannel(
+        ZekrAudio.channelId(reciter, item),
+        ZekrAudio.channelName(reciter, item),
+        description: 'تذكير ${item.label} بصوت ${reciter.label}',
+        importance: Importance.max,
+        playSound: true,
+        sound: rawSound == null ? null : RawResourceAndroidNotificationSound(rawSound),
+        enableVibration: true,
+        audioAttributesUsage: AudioAttributesUsage.notification,
+      ),
+    );
+  }
+
+  Future<void> _scheduleZekrSlot(
+    ZekrReminderSettings settings,
+    ZekrSlot slot,
+  ) async {
+    try {
+      await _notificationsPlugin.zonedSchedule(
+        zekrNotificationId(slot.index),
+        slot.item.label,
+        slot.item.body,
+        _nextInstanceOfTime(slot.hour, slot.minute),
+        _zekrNotificationDetails(settings.reciter, slot.item),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+    } catch (e) {
+      debugPrint("Zekr reminder scheduling error for slot ${slot.index}: $e");
+    }
+  }
+
+  NotificationDetails _zekrNotificationDetails(
+    ZekrReciter reciter,
+    ZekrItem item,
+  ) {
+    final rawSound = ZekrAudio.rawSoundName(reciter, item);
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        ZekrAudio.channelId(reciter, item),
+        ZekrAudio.channelName(reciter, item),
+        channelDescription: 'تذكير ${item.label} بصوت ${reciter.label}',
+        importance: Importance.max,
+        priority: Priority.max,
+        playSound: true,
+        sound: rawSound == null ? null : RawResourceAndroidNotificationSound(rawSound),
+        enableVibration: true,
+        category: AndroidNotificationCategory.reminder,
+        styleInformation: BigTextStyleInformation(item.body),
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentSound: true,
+        sound: ZekrAudio.iOSSoundName(reciter, item),
+      ),
+    );
+  }
+
+  int _minuteOfDayNow() {
+    final now = tz.TZDateTime.now(tz.local);
+    return now.hour * 60 + now.minute;
   }
 }

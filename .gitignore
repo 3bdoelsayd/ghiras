@@ -12,6 +12,7 @@ bin/
 # Android-related
 android/app/build/
 android/app/src/main/res/raw/azan.mp3
+android/app/src/main/res/raw/zekr_*.mp3
 android/.gradle/
 **/android/**/generated/
 **/android/gen/

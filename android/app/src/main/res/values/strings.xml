@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="zekr_widget_label">ذكر اليوم</string>
+    <string name="zekr_widget_description">ذكر بيتغيّر مع تذكير الذكر</string>
+    <string name="zekr_widget_default_text">اللهم صلِّ على محمد ﷺ</string>
+</resources>

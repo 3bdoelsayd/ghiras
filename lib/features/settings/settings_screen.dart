@@ -376,6 +376,17 @@ class SettingsScreen extends StatelessWidget {
               _buildTimeTile(context, "توقيت أذكار المساء", false, controller),
           ])),
 
+          const SettingSectionHeader(title: "تذكير الذكر"),
+          _buildCard([
+            _buildSettingTile(
+              title: "الصلاة على النبي والتسبيح",
+              subtitle: "تذكير بصوت قارئ، ٥ مرات في اليوم افتراضيًا",
+              icon: Icons.notifications_active_rounded,
+              iconColor: AppColors.gold,
+              onTap: () => context.push(AppRouter.zekrReminders),
+            ),
+          ]),
+
           const SettingSectionHeader(title: "المصحف والختمات"),
           _buildCard([
             _buildSwitchTileSimple("تذكير الورد اليومي", controller.quranReminderEnabled, Icons.menu_book_rounded, Colors.green, controller),

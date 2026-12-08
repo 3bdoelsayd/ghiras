@@ -8,6 +8,7 @@ import '../../features/quran/quran_home_screen.dart';
 import '../../features/quran/mushaf_reader.dart';
 import '../../features/khatmah/views/khatmah_screen.dart';
 import '../../features/tasbeeh/views/tasbeeh_screen.dart';
+import '../../features/reminders/views/zekr_reminders_screen.dart';
 import '../../features/main_layout.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/settings/prayer_settings_screen.dart';
@@ -29,6 +30,7 @@ class AppRouter {
   static const String radio = '/radio';
   static const String khatmah = '/khatmah';
   static const String tasbeeh = '/tasbeeh';
+  static const String zekrReminders = '/zekr-reminders';
   static const String settings = '/settings';
   static const String prayerSettings = '/prayer-settings';
   static const String qibla = '/qibla';
@@ -107,6 +109,10 @@ class AppRouter {
       GoRoute(
         path: tasbeeh,
         builder: (context, state) => const TasbeehScreen(),
+      ),
+      GoRoute(
+        path: zekrReminders,
+        builder: (context, state) => const ZekrRemindersScreen(),
       ),
 
       // ✅ /mushaf بدون رقم — يفتح من الصفحة 1
