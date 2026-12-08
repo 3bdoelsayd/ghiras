@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/material.dart' show TextDecoration;
 import 'package:flutter_test/flutter_test.dart' as ft;
 import 'package:ghiras/features/quran/logic/tasmee_controller.dart';
 import 'package:ghiras/features/quran/tasmee/tasmee_align.dart';
@@ -201,6 +200,34 @@ void main() {
     final heard = [for (final u in hear(fatihaWords)) HeardUnit(u.id, 0.45)];
     final result = const TasmeeAligner().align(judge.passage, heard);
     expect(result.flagged, isEmpty);
+  });
+
+  test('لما يرجع يعيد آية فاتت المؤشر بيرجع معاه بدل ما يعلّم غلط', () {
+    final judge = judgeFor(fatiha);
+    // قرأ أول ثلاث آيات، فالمؤشر وقف عند آخر التالتة.
+    final upTo3 = [
+      for (final ayah in fatiha.take(3)) ...wordsOf(ayah),
+    ];
+    final forward = judge.judgeHeard(hear(upTo3), anchorWord: 0);
+    expect(judge.lastBackwards, isFalse);
+    expect(forward.cursorWord, greaterThan(3));
+
+    // رجع يعيد أول آية: المفروض المطابقة تمشي معاه لورا.
+    final back = judge.judgeHeard(hear(wordsOf(fatiha[0])));
+    expect(judge.lastBackwards, isTrue);
+    expect(back.cursorWord, lessThan(forward.cursorWord));
+    expect(back.flagged, isEmpty);
+  });
+
+  test('القراءة اللي ماشية قدام ما تترجعش لورا', () {
+    final judge = judgeFor(fatiha);
+    final upTo3 = [
+      for (final ayah in fatiha.take(3)) ...wordsOf(ayah),
+    ];
+    judge.judgeHeard(hear(upTo3), anchorWord: 0);
+    final next = judge.judgeHeard(hear(wordsOf(fatiha[3])));
+    expect(judge.lastBackwards, isFalse);
+    expect(next.flagged, isEmpty);
   });
 
   test('جلسة ساكتة ما بتخلصش التسميع', () {

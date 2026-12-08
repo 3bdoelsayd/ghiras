@@ -526,6 +526,21 @@ class TasmeeController {
   }
 
   void _apply(AlignmentResult result, {required bool finalChunk}) {
+    // رجع يعيد آية فاتت: المؤشر بيرجع معاه والخطأ المفتوح بيتشال، بدل ما التطبيق
+    // يعلّم على الكلام الصح ويشدّه قدام.
+    final judge = _judge;
+    if (judge != null &&
+        judge.lastBackwards &&
+        result.cursorWord >= 0 &&
+        result.cursorWord < cursor.value) {
+      cursor.value = result.cursorWord;
+      done.value = result.cursorWord;
+      _clearError();
+      _retryCount = 0;
+      message.value = 'رجعت تعيد آية — كمّل قراية عادي';
+      return;
+    }
+
     if (result.cursorWord > cursor.value) {
       // قفزة كبيرة من غير وحدات مطابقة كفاية = صوت مش من الآية، مش تقدم.
       // قدّام بحد أقصى 3 كلمات في الجزء، وأكتر من كده لازم الوحدات المطابقة
