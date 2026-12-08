@@ -17,6 +17,20 @@ import '../tasmee/word_audio.dart';
 import '../tasmee/tasmee_units_source.dart';
 import 'tasmee_matcher_v2.dart' show normalizeArabic;
 
+/// ألوان التسميع: الكلمة اللي اتقرأت صح بتبقى خضرا، واللي اتقرأت غلط حمرا.
+class TasmeeColors {
+  /// أخضر التطبيق الأساسي — بيتقري كويس على ورق المصحف الفاتح.
+  static const Color correct = Color(0xFF1A5F4A);
+
+  /// نفس الأخضر بدرجة أفتح على الوضع الليلي.
+  static const Color correctDark = Color(0xFF7BD88F);
+
+  /// أحمر الكلمة الغلط (زي ما كان).
+  static const Color wrong = Color(0xFFE53935);
+
+  static Color correctFor(bool isDark) => isDark ? correctDark : correct;
+}
+
 /// كلمة في صفحة التسميع، مربوطة بكلمة الرسم العثماني اللي بتتقارن بيها.
 class TasmeeWord {
   final int surah;
@@ -240,7 +254,7 @@ class TasmeeController {
     if (errorPos.value != null && w.matchIndex == errorPos.value) {
       return const TextStyle(
         color: Colors.white,
-        backgroundColor: Color(0xFFE53935),
+        backgroundColor: TasmeeColors.wrong,
         fontWeight: FontWeight.bold,
       );
     }
@@ -256,9 +270,9 @@ class TasmeeController {
       );
     }
 
-    // Done words: normal
+    // الكلمة اللي اتقرأت صح: أخضر، وبتفضل خضرا لحد ما الصفحة تتعاد من الأول.
     if (w.matchIndex < cursor.value) {
-      return TextStyle(color: normal);
+      return TextStyle(color: TasmeeColors.correctFor(isDark));
     }
 
     // Not yet reached: hidden, so the page never shows what he has not recited.
