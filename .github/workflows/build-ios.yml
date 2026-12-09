@@ -21,8 +21,9 @@ jobs:
           flutter --version
           xcodebuild -version
 
-      - name: Disable Swift Package Manager
-        run: flutter config --no-enable-swift-package-manager
+      # Swift Package Manager بيفضل شغال: محرك التسميع (quranlab_tajweedformer)
+      # بييجي Swift package بس، والـ podspec بتاعه بيرفض يتحمّل لو SPM مقفول.
+      # الـ pod install اللي تحت لسه مطلوب للبلجنز اللي على CocoaPods.
 
       - name: Clean project
         run: flutter clean

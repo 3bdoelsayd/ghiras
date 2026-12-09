@@ -17,9 +17,14 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      # النسخة مثبّتة عن قصد على 3.47.9، مش آخر stable. المشروع على Gradle
+      # 8.14.1 و AGP 8.11.1 (اللي لابتوبه بيبني بيهم)، و3.47.9 هو آخر إصدار
+      # stable لسه بيقبل الاتنين. 3.50 بيرفض أي Gradle أقل من 9.3.1 وبيوقف
+      # البناء، وترقية Gradle هتغيّر طريقة بناء جهازه، وده مش مطلوب.
+      # لو Gradle/AGP اتحدّثوا في المشروع، اقفز لأحدث stable وامسح التثبيت.
       - uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          flutter-version: '3.47.9'
 
       - name: Show tool versions
         run: flutter --version
