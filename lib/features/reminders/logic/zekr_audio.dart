@@ -52,7 +52,7 @@ class ZekrAudio {
   ///
   /// الملفين دول هما اللي بيشحنوا مع التطبيق، وكل واحد بيرن مع الذكر بتاعه:
   /// `zekr_qatami_salawat.mp3` (٦ ثواني) و`zekr_qatami_subhan_allah.mp3`
-  /// (٣ ثواني). أي ذكر مالوش ملف بيرجع لنغمة الإشعار الافتراضية.
+  /// (٥ ثواني). أي ذكر مالوش ملف بيرجع لنغمة الإشعار الافتراضية.
   static const Set<String> bundledRawSounds = <String>{
     'zekr_qatami_salawat',
     'zekr_qatami_subhan_allah',
