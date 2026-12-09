@@ -8,12 +8,18 @@ on:
 jobs:
   build:
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4gi
+      - uses: actions/checkout@v4
 
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+
+      - name: Show tool versions
+        run: |
+          flutter --version
+          xcodebuild -version
 
       - name: Disable Swift Package Manager
         run: flutter config --no-enable-swift-package-manager
@@ -27,7 +33,6 @@ jobs:
           rm -rf ios/Pods
           rm -rf ios/Podfile.lock
           rm -rf ios/.symlinks
-          rm -rf ~/.pub-cache
           rm -f pubspec.lock
 
       - name: Pub get
@@ -39,29 +44,32 @@ jobs:
       - name: Build iOS app
         run: flutter build ios --release --no-codesign
 
-      - name: Verify app was built & inject assets
+      - name: Verify app was built and inject notification sound
         run: |
           ls -la build/ios/iphoneos/ || true
-          if [ -d "build/ios/iphoneos/Runner.app" ]; then
-            echo "App exists — continuing."
-            if [ -f "assets/audio/azan_ios.mp3" ]; then
-              cp assets/audio/azan_ios.mp3 build/ios/iphoneos/Runner.app/azan_ios.mp3
-              echo "Successfully injected azan_ios.mp3 into Runner.app bundle."
-            fi
-          else
-            echo "App was NOT built."
+          if [ ! -d "build/ios/iphoneos/Runner.app" ]; then
+            echo "::error::Runner.app was not produced, so the iOS build failed. Scroll up to the first red error in this job."
             exit 1
           fi
+          if [ -f "assets/audio/azan_ios.mp3" ]; then
+            cp assets/audio/azan_ios.mp3 build/ios/iphoneos/Runner.app/azan_ios.mp3
+            echo "Injected azan_ios.mp3 into Runner.app."
+          else
+            echo "::warning::assets/audio/azan_ios.mp3 is missing, so the adhan notification will use the default sound."
+          fi
 
-      - name: Create IPA Package
+      - name: Package unsigned IPA
         run: |
           cd build/ios/iphoneos
+          rm -rf Payload Ghiras.ipa
           mkdir -p Payload
           cp -r Runner.app Payload/
-          zip -r Ghiras.ipa Payload
+          zip -qry Ghiras.ipa Payload
+          ls -lh Ghiras.ipa
 
-      - name: Upload IPA Artifact
+      - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: Ghiras-iOS.ipa
           path: build/ios/iphoneos/Ghiras.ipa
+          if-no-files-found: error
