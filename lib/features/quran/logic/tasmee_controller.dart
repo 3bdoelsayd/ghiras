@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:audio_session/audio_session.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -165,6 +167,25 @@ class TasmeeController {
     if (!_closedTakes.add(session)) return;
     try {
       await session.finish();
+    } catch (_) {}
+    // الجلسة اللي قفلت سابت فئة الصوت على .record، فبنرجّع التشغيل.
+    await _restorePlaybackSession();
+  }
+
+  /// iOS: محرك التسميع بيحط جلسة الصوت على `AVAudioSession.Category.record`
+  /// (تسجيل بس، من غير أي مخرج صوت) في أول كل شوط، وبيقفل الجلسة بـ
+  /// `setActive(false)` من غير ما يرجّع الفئة اللي كانت قبلها. يعني بعد أول
+  /// شوط، أي صوت بيتشغّل في التطبيق بيشتغل على جلسة مالهاش مخرج = صامت،
+  /// والتشغيل بيمشي عادي كأنه شغال.
+  ///
+  /// فبنرجّع فئة التشغيل (زي اللي main بيحطها) قبل أي تشغيل. `.playback`
+  /// بتروح للسماعة ومابتتأثرش بزرار الصامت، عكس `.record`.
+  Future<void> _restorePlaybackSession() async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    try {
+      final session = await AudioSession.instance;
+      await session.configure(const AudioSessionConfiguration.music());
+      await session.setActive(true);
     } catch (_) {}
   }
 
@@ -666,7 +687,9 @@ class TasmeeController {
             'الكلمة الصحيحة: "$correctWordForError"\n\n'
             'أعد قراءة الكلمة من مكان الخطأ:';
     _takeOver = true;
-    unawaited(_playCorrectAyah(pos));
+    // بنسجّل الطلب واللوب هو اللي بيشغّل بعد ما الشوط يقفل المايك: التشغيل
+    // دلوقتي بيحط فئة الصوت playback والمايك لسه شغال، فيقطع الاستماع.
+    _replayPos ??= pos;
   }
 
   /// مشغّل الصوت المرجعي (نفس اللي التطبيق بيستخدمه للقراء).
@@ -730,6 +753,7 @@ class TasmeeController {
     final w = _recited[pos];
     _holdForAudio = true;
     try {
+      await _restorePlaybackSession();
       // الكلمة الغلط لوحدها هي الأصل؛ الآية كلها بديل.
       if (await _playWordOnly(w)) return;
       final player = _player();
