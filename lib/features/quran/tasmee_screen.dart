@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:quran/quran.dart' as quran;
@@ -433,14 +434,18 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           ),
                         ),
                       ),
-                    TextButton.icon(
-                      onPressed: _tasmee.listening.value ? null : _tasmee.selfTest,
-                      icon: const Icon(Icons.science_outlined, size: 18),
-                      label: const Text(
-                        'فحص المحرك (من غير مايك)',
-                        style: TextStyle(fontFamily: 'cairo', fontSize: 12),
+                    // زرار فحص المحرك أداة تطوير: بيبان في نسخ التطوير بس،
+                    // ومش بيبان أصلاً لو المحرك مش متاح.
+                    if (kDebugMode && _tasmee.engineAvailable)
+                      TextButton.icon(
+                        onPressed:
+                            _tasmee.listening.value ? null : _tasmee.selfTest,
+                        icon: const Icon(Icons.science_outlined, size: 18),
+                        label: const Text(
+                          'فحص المحرك (من غير مايك)',
+                          style: TextStyle(fontFamily: 'cairo', fontSize: 12),
+                        ),
                       ),
-                    ),
                   ],
                   ),
                 ),
