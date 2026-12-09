@@ -82,9 +82,58 @@ void main() {
       for (final item in ZekrItem.values) {
         final raw = ZekrAudio.rawSoundName(reciter, item);
         expect(raw, isNotNull, reason: item.id);
-        expect(ZekrAudio.iOSSoundName(reciter, item), '$raw.mp3');
+        expect(ZekrAudio.iOSSoundName(reciter, item), '$raw.wav');
       }
     }
+  });
+
+  test('ملفات صوت iOS موجودة في ios/Runner بالصيغة اللي iOS بيقبلها', () {
+    expect(ZekrAudio.iOSBundleFiles, {
+      'zekr_qatami_salawat.wav',
+      'zekr_qatami_subhan_allah.wav',
+    });
+
+    for (final fileName in ZekrAudio.iOSBundleFiles) {
+      final file = File('ios/Runner/$fileName');
+      expect(file.existsSync(), isTrue,
+          reason: 'مفيش ios/Runner/$fileName، فالتذكير على الآيفون '
+              'هيرجع لنغمة النظام');
+      expect(file.lengthSync() > 1000, isTrue, reason: fileName);
+    }
+  });
+
+  test('ملفات صوت iOS مسجّلة في Resources عشان تنزل في جذر الحزمة', () {
+    final pbx =
+        File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
+
+    for (final fileName in ZekrAudio.iOSBundleFiles) {
+      expect(pbx.contains('$fileName in Resources'), isTrue,
+          reason: '$fileName مش في Resources build phase، مش هيدخل الحزمة');
+      expect(pbx.contains('path = $fileName;'), isTrue,
+          reason: '$fileName مش مسجّل كملف في مشروع Xcode');
+    }
+  });
+
+  test('اسم صوت iOS بيرجّع ملف موجود على القرص لكل ذكر', () {
+    for (final reciter in ZekrReciter.values) {
+      for (final item in ZekrItem.values) {
+        final ios = ZekrAudio.iOSSoundName(reciter, item);
+        expect(ios, isNotNull, reason: item.id);
+        expect(ios, endsWith('.wav'), reason: item.id);
+        expect(File('ios/Runner/$ios').existsSync(), isTrue, reason: ios);
+      }
+    }
+  });
+
+  test('مفيش mp3 في حزمة iOS (iOS مش بيدعمه كصوت إشعار)', () {
+    final dir = Directory('ios/Runner');
+    final strays = dir
+        .listSync()
+        .whereType<File>()
+        .map((f) => f.uri.pathSegments.last)
+        .where((name) => name.startsWith('zekr_') && name.endsWith('.mp3'))
+        .toList();
+    expect(strays, isEmpty, reason: strays.join(', '));
   });
 
   test('ملفين الصوت متضمّنين في git عشان يوصلوه مع الـ pull', () {

@@ -65,11 +65,22 @@ class ZekrAudio {
   static String? rawSoundName(ZekrReciter reciter, ZekrItem item) =>
       isBundled(reciter, item) ? rawName(reciter, item) : null;
 
-  /// ملف الصوت على iOS لازم يبقى في حزمة التطبيق بنفس الاسم + الامتداد.
+  /// ملف الصوت على iOS لازم يبقى في جذر حزمة التطبيق بنفس الاسم + الامتداد.
+  ///
+  /// iOS مش بيقبل mp3 كصوت إشعار رسمياً: آبل بتقول إن الصوت لازم يبقى في
+  /// حاوية `aiff` أو `wav` أو `caf` وبصيغة Linear PCM أو MA4 أو µLaw أو aLaw.
+  /// عشان كده الملفين متحوّلين لـ wav (PCM 16-bit، مونو، 22.05kHz) وحاطّينهم
+  /// في `ios/Runner/`، ومسجّلين في Resources build phase عشان ينزلوا في جذر
+  /// الحزمة. نفس التسجيل بالظبط، بس حاوية مقروءة للـ iOS.
   static String? iOSSoundName(ZekrReciter reciter, ZekrItem item) {
     final raw = rawSoundName(reciter, item);
-    return raw == null ? null : '$raw.mp3';
+    return raw == null ? null : '$raw.wav';
   }
+
+  /// أسماء ملفات iOS المتضمّنة (الاسم + الامتداد)، لعمل اختبارات التطابق
+  /// بين اللي في الكود واللي على القرص.
+  static Set<String> get iOSBundleFiles =>
+      bundledRawSounds.map((name) => '$name.wav').toSet();
 
   static bool get hasAnyBundledSound => bundledRawSounds.isNotEmpty;
 }
