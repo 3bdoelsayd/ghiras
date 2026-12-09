@@ -434,6 +434,22 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           ),
                         ),
                       ),
+                    // معرّف التطبيق ورقم البناء من النسخة المركّبة نفسها: لو
+                    // السايدلود غيّر المعرّف وقت التوقيع، الرقم اللي هنا هو اللي
+                    // بيتغيّر.
+                    if (_tasmee.appIdentity.value.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'النسخة الشغّالة: ${_tasmee.appIdentity.value}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'cairo',
+                            fontSize: 11,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
                     // زرار فحص المحرك أداة تطوير: بيبان في نسخ التطوير بس،
                     // ومش بيبان أصلاً لو المحرك مش متاح.
                     if (kDebugMode && _tasmee.engineAvailable)

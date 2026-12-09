@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:quran/quran.dart' as quran;
 import 'package:quranlab_tajweedformer/quranlab_tajweedformer.dart';
 
@@ -51,7 +52,9 @@ class TasmeeWord {
 /// نصّية بين المسموع والمكتوب — وده اللي كان بيعلّم غلط على قراءة صحيحة.
 /// الحكم هنا على تطابق الوحدات: الكلمة تتعلّم بس لو اتحرّفت أو مااتسمعتش.
 class TasmeeController {
-  TasmeeController(this.pageNumber, {this.surah});
+  TasmeeController(this.pageNumber, {this.surah}) {
+    unawaited(loadAppIdentity());
+  }
 
   final int pageNumber;
 
@@ -95,6 +98,21 @@ class TasmeeController {
   final engineLoading = false.obs;
 
   final message = ''.obs;
+
+  /// معرّف التطبيق ورقم البناء اللي شغّالين دلوقتي، من الـ Info.plist بتاع
+  /// النسخة المركّبة نفسها — مش من إعدادات البناء — عشان نعرف إذا كان اللي
+  /// على الجهاز فعلاً com.ghiras.app ولا اتغيّر وقت التوقيع.
+  final appIdentity = ''.obs;
+
+  Future<void> loadAppIdentity() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      appIdentity.value =
+          '${info.packageName} • ${info.version} (${info.buildNumber})';
+    } catch (_) {
+      appIdentity.value = '';
+    }
+  }
 
   final QuranLabService _service = QuranLabService();
 
@@ -358,8 +376,8 @@ class TasmeeController {
       } on TajweedError catch (e) {
         engineLoading.value = false;
         debugPrint('[tasmee] model error code=${e.code} message=${e.message}');
-        final diag = await _service.diagnoseText();
-        message.value = '${tasmeeMessageFor(e.code)}\n(${e.code})\n$diag';
+        final report = await _service.failureReport(e);
+        message.value = '${tasmeeMessageFor(e.code)}\n(${e.code})\n$report';
         return;
       } catch (_) {
         engineLoading.value = false;
