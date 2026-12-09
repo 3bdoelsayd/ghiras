@@ -13,6 +13,9 @@ bin/
 android/app/build/
 android/app/src/main/res/raw/azan.mp3
 android/app/src/main/res/raw/zekr_*.mp3
+# تسجيلات الذكر اللي التطبيق بيشحنها معاه (الاتنين دول بس، الباقي لسه مرفوض)
+!android/app/src/main/res/raw/zekr_qatami_salawat.mp3
+!android/app/src/main/res/raw/zekr_qatami_subhan_allah.mp3
 android/.gradle/
 **/android/**/generated/
 **/android/gen/

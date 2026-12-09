@@ -441,26 +441,48 @@ class NotificationService extends GetxService {
     );
   }
 
-  /// صوت القناة بيثبت عند إنشائها، فلو ملف الصوت اتغيّر لازم
+  /// صوت القناة بيثبت عند إنشائها، فلو الصوت اتغيّر لازم
   /// [ZekrAudio.channelVersion] يزيد عشان قناة جديدة تتعمل.
   Future<void> _ensureZekrChannel(ZekrReciter reciter, ZekrItem item) async {
     final androidPlugin = _notificationsPlugin
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (androidPlugin == null) return;
 
+    await _deleteLegacyZekrChannels(androidPlugin);
+
     final rawSound = ZekrAudio.rawSoundName(reciter, item);
     await androidPlugin.createNotificationChannel(
       AndroidNotificationChannel(
         ZekrAudio.channelId(reciter, item),
-        ZekrAudio.channelName(reciter, item),
-        description: 'تذكير ${item.label} بصوت ${reciter.label}',
+        ZekrAudio.channelName(item),
+        description: ZekrAudio.channelDescription(reciter, item),
         importance: Importance.max,
         playSound: true,
+        // null = نغمة الإشعار الافتراضية بتاعة التليفون: البلجن بيحوّلها لـ
+        // RingtoneManager.getDefaultUri(TYPE_NOTIFICATION).
         sound: rawSound == null ? null : RawResourceAndroidNotificationSound(rawSound),
         enableVibration: true,
         audioAttributesUsage: AudioAttributesUsage.notification,
       ),
     );
+  }
+
+  /// قنوات النسخة الأولى بتتشال مرة واحدة، عشان مايفضلش عنده قناتين لنفس
+  /// التذكير في إعدادات الإشعارات. حذف قناة مش موجودة مش بيعمل حاجة.
+  static bool _legacyZekrChannelsDeleted = false;
+
+  Future<void> _deleteLegacyZekrChannels(
+    AndroidFlutterLocalNotificationsPlugin androidPlugin,
+  ) async {
+    if (_legacyZekrChannelsDeleted) return;
+    _legacyZekrChannelsDeleted = true;
+    for (final channelId in ZekrAudio.legacyChannelIds) {
+      try {
+        await androidPlugin.deleteNotificationChannel(channelId);
+      } catch (error) {
+        debugPrint('Zekr: تعذّر حذف القناة القديمة $channelId - $error');
+      }
+    }
   }
 
   Future<void> _scheduleZekrSlot(
@@ -492,11 +514,12 @@ class NotificationService extends GetxService {
     return NotificationDetails(
       android: AndroidNotificationDetails(
         ZekrAudio.channelId(reciter, item),
-        ZekrAudio.channelName(reciter, item),
-        channelDescription: 'تذكير ${item.label} بصوت ${reciter.label}',
+        ZekrAudio.channelName(item),
+        channelDescription: ZekrAudio.channelDescription(reciter, item),
         importance: Importance.max,
         priority: Priority.max,
         playSound: true,
+        // null = نغمة الإشعار الافتراضية (زي قناة التذكير نفسها)
         sound: rawSound == null ? null : RawResourceAndroidNotificationSound(rawSound),
         enableVibration: true,
         category: AndroidNotificationCategory.reminder,

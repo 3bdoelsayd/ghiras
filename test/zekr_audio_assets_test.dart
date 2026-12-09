@@ -73,4 +73,59 @@ void main() {
 
     expect(ignore.contains('android/app/src/main/res/raw/zekr_'), isTrue);
   });
+
+  test('التذكير بيرن بصوت الذكر بتاعه من ملفات متضمّنة', () {
+    expect(ZekrAudio.bundledRawSounds.length, 2);
+    expect(ZekrAudio.hasAnyBundledSound, isTrue);
+
+    for (final reciter in ZekrReciter.values) {
+      for (final item in ZekrItem.values) {
+        final raw = ZekrAudio.rawSoundName(reciter, item);
+        expect(raw, isNotNull, reason: item.id);
+        expect(ZekrAudio.iOSSoundName(reciter, item), '$raw.mp3');
+      }
+    }
+  });
+
+  test('ملفين الصوت متضمّنين في git عشان يوصلوه مع الـ pull', () {
+    final ignore = File('.gitignore').readAsStringSync();
+
+    for (final name in ZekrAudio.bundledRawSounds) {
+      expect(
+        ignore.contains('!android/app/src/main/res/raw/$name.mp3'),
+        isTrue,
+        reason: '$name.mp3 لازم يكون مستثنى من الـ ignore',
+      );
+    }
+  });
+
+  test('قنوات التذكير بقت على النسخة ٢ والقنوات القديمة بتتشال', () {
+    expect(ZekrAudio.channelVersion, 2);
+
+    final current = <String>{};
+    for (final reciter in ZekrReciter.values) {
+      for (final item in ZekrItem.values) {
+        final id = ZekrAudio.channelId(reciter, item);
+        current.add(id);
+        expect(id, endsWith('_v2'));
+      }
+    }
+
+    // كل قناة قديمة معرّفها بـ v1 ومش متعارض مع أي قناة حالية
+    expect(ZekrAudio.legacyChannelIds.length, 5);
+    for (final id in ZekrAudio.legacyChannelIds) {
+      expect(id, endsWith('_v1'));
+      expect(current.contains(id), isFalse, reason: id);
+    }
+  });
+
+  test('اسم القناة ووصفها بيوصفوا اللي بيحصل فعلاً', () {
+    for (final item in ZekrItem.values) {
+      expect(ZekrAudio.channelName(item), contains(item.label));
+      expect(
+        ZekrAudio.channelDescription(ZekrReciter.qatami, item),
+        contains(ZekrReciter.qatami.label),
+      );
+    }
+  });
 }

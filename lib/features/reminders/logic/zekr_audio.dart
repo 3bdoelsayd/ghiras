@@ -4,18 +4,33 @@ import '../models/zekr_reminder_settings.dart';
 ///
 /// الصوت بيتشغّل من الإشعار نفسه زي الأذان، وده معناه إن الملف لازم يبقى
 /// ملف أندرويد أصلي في `android/app/src/main/res/raw/` مش asset عادي.
-/// الملفات مش متضمّنة في الريبو (زي `azan.mp3`) لأنها تسجيلات القارئ.
 ///
-/// لما تحط الملفات، سجّل أسماءها في [bundledRawSounds]، والاختبار
-/// `test/zekr_audio_assets_test.dart` بيتأكد إن كل اسم مسجّل موجود فعلاً
-/// على القرص، وإن كل ملف موجود متسجّل. من غير كده التذكير بيرن نغمة
-/// الإشعار الافتراضية بدل صوت القارئ.
+/// الملفين اللي التطبيق بيشحنهم معاه (الصلاة على النبي وسبحان الله) متضمّنين
+/// في الريبو ومستثنيين من الـ ignore في `.gitignore`، والباقي لسه مرفوض.
+/// الاختبار `test/zekr_audio_assets_test.dart` بيتأكد إن كل اسم في
+/// [bundledRawSounds] موجود فعلاً على القرص، وإن كل ملف `zekr_*.mp3` موجود
+/// متسجّل. من غير كده التذكير بيرن نغمة الإشعار الافتراضية بتاعة التليفون.
 class ZekrAudio {
   ZekrAudio._();
 
   /// رقم نسخة القناة. أندرويد بيثبّت صوت القناة أول ما تتعمل، فلو الصوت
   /// اتغيّر لازم الرقم ده يزيد عشان قناة جديدة تتعمل (زي `prayer_v8`).
-  static const int channelVersion = 1;
+  ///
+  /// اتزوّد لـ ٢ لما الصوت اتضمّن: القنوات اللي اتعرّفت في النسخة الأولى
+  /// على تابلته كانت من غير صوت، وأندرويد مش بيغيّر صوت قناة موجودة، فالحل
+  /// قناة جديدة بمعرّف جديد.
+  static const int channelVersion = 2;
+
+  /// معرّفات قنوات النسخة الأولى اللي بتتشال عشان مايفضلش عنده قناتين
+  /// لنفس التذكير في إعدادات الإشعارات. القايمة مكتوبة بالإيد لأن الأذكار
+  /// اللي كانت في النسخة الأولى اتشالت من الـ enum.
+  static const List<String> legacyChannelIds = <String>[
+    'zekr_qatami_salawat_v1',
+    'zekr_qatami_subhan_allah_v1',
+    'zekr_qatami_alhamdulillah_v1',
+    'zekr_qatami_la_ilaha_illa_allah_v1',
+    'zekr_qatami_allahu_akbar_v1',
+  ];
 
   /// الأسماء المتوقعة في `res/raw`، من غير امتداد.
   static String rawName(ZekrReciter reciter, ZekrItem item) =>
@@ -26,14 +41,22 @@ class ZekrAudio {
   static String channelId(ZekrReciter reciter, ZekrItem item) =>
       '${rawName(reciter, item)}_v$channelVersion';
 
-  static String channelName(ZekrReciter reciter, ZekrItem item) =>
-      'تذكير ${item.label} - ${reciter.label}';
+  /// اسم القناة اللي بيظهر في إعدادات الإشعارات.
+  static String channelName(ZekrItem item) => 'تذكير ${item.label}';
+
+  /// وصف القناة في إعدادات الإشعارات.
+  static String channelDescription(ZekrReciter reciter, ZekrItem item) =>
+      'تذكير ${item.label} بصوت ${reciter.label}';
 
   /// الأسماء اللي ملفاتها متضمّنة فعلاً في `res/raw`.
   ///
-  /// فاضية دلوقتي: مفيش صوت مرخّص متضمّن، فالتذكير بيطلع بنغمة الإشعار
-  /// الافتراضية. زوّد الأسماء هنا بعد ما تحط الملفات.
-  static const Set<String> bundledRawSounds = <String>{};
+  /// الملفين دول هما اللي بيشحنوا مع التطبيق، وكل واحد بيرن مع الذكر بتاعه:
+  /// `zekr_qatami_salawat.mp3` (٦ ثواني) و`zekr_qatami_subhan_allah.mp3`
+  /// (٣ ثواني). أي ذكر مالوش ملف بيرجع لنغمة الإشعار الافتراضية.
+  static const Set<String> bundledRawSounds = <String>{
+    'zekr_qatami_salawat',
+    'zekr_qatami_subhan_allah',
+  };
 
   static bool isBundled(ZekrReciter reciter, ZekrItem item) =>
       bundledRawSounds.contains(rawName(reciter, item));
