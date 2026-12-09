@@ -7,7 +7,10 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # macos-latest بقى arm64، ومخزون رانرز arm64 بيرفض ياخد الشغل دلوقتي
+    # ("not acquired by Runner of type hosted"). macos-14 هو نفس عيلة
+    # Xcode بس على Intel، ومخزونه متاح.
+    runs-on: macos-14
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
