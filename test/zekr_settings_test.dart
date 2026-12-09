@@ -23,7 +23,7 @@ void main() {
         ZekrItem.salawat,
         ZekrItem.subhanAllah,
       ]);
-      expect(ZekrItem.subhanAllah.label, 'سبحان الله العظيم');
+      expect(ZekrItem.subhanAllah.label, 'سبحان الله وبحمده');
     });
 
     test('الحفظ والقراءة بيرجعوا نفس الإعدادات والمواعيد', () {

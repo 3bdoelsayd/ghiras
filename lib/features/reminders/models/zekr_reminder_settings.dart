@@ -14,7 +14,7 @@ enum ZekrItem {
   ),
   subhanAllah(
     id: 'subhan_allah',
-    label: 'سبحان الله العظيم',
+    label: 'سبحان الله وبحمده',
     body: 'سبحان الله وبحمده، سبحان الله العظيم',
     widgetText: 'سبحان الله وبحمده',
   );
