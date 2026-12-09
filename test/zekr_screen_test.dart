@@ -42,11 +42,24 @@ void main() {
     await pumpScreen(tester);
   }
 
-  testWidgets('الشاشة بتفتح، والتذكير مقفول في الأول', (tester) async {
+  testWidgets('الشاشة بتفتح والتذكير شغّال من أول مرة', (tester) async {
     await pumpScreen(tester);
 
     expect(find.text('تذكير الذكر'), findsOneWidget);
     expect(find.text('تذكير بالصلاة على النبي والتسبيح'), findsOneWidget);
+    // مفعّل افتراضيًا: المواعيد ظاهرة من غير ما المستخدم يفتح إعدادات.
+    expect(find.text('عدد المرات في اليوم'), findsOneWidget);
+    expect(find.text('مواعيد اليوم'), findsOneWidget);
+    expect(find.text('اضغط لتغيير الوقت'), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('لو المستخدم قفّله بنفسه، الشاشة بتفتح مقفولة', (tester) async {
+    await tester.runAsync(() async {
+      await settingsBox.put('zekrReminderEnabled', false);
+    });
+    await pumpScreen(tester);
+
     expect(find.text('عدد المرات في اليوم'), findsNothing);
     expect(tester.takeException(), isNull);
   });

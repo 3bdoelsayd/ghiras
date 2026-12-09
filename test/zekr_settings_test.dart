@@ -3,10 +3,10 @@ import 'package:ghiras/features/reminders/models/zekr_reminder_settings.dart';
 
 void main() {
   group('إعدادات تذكير الذكر', () {
-    test('الافتراضي مقفول وتلات مرات والذكرين بس', () {
+    test('الافتراضي شغّال وتلات مرات والذكرين بس', () {
       const settings = ZekrReminderSettings.defaults();
 
-      expect(settings.enabled, isFalse);
+      expect(settings.enabled, isTrue);
       expect(settings.timesPerDay, 3);
       expect(settings.times, <int>[8 * 60, 15 * 60, 22 * 60]);
       expect(settings.startMinutes, 8 * 60);
@@ -97,7 +97,23 @@ void main() {
       expect(restored.items, ZekrReminderSettings.defaultItems);
       expect(restored.timesPerDay, ZekrReminderSettings.defaultTimesPerDay);
       expect(restored.times, ZekrReminderSettings.defaultTimes);
+      expect(restored.enabled, isTrue);
+    });
+
+    test('اللي قفّل التذكير بنفسه بيفضل مقفول بعد التحديث', () {
+      final restored = ZekrReminderSettings.fromLookup(
+        (key) => key == ZekrReminderSettings.keyEnabled ? false : null,
+      );
+
       expect(restored.enabled, isFalse);
+    });
+
+    test('أول تشغيل من غير أي إعداد محفوظ بيطلع مفعّل', () {
+      final restored = ZekrReminderSettings.fromLookup((key) => null);
+
+      expect(restored.enabled, isTrue);
+      expect(restored.timesPerDay, ZekrReminderSettings.defaultTimesPerDay);
+      expect(restored.times, ZekrReminderSettings.defaultTimes);
     });
 
     test('العدد الغريب في الإعداد القديم بيتحصر في المدى المسموح', () {

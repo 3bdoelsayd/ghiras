@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 
@@ -18,6 +21,26 @@ class ZekrReminderController extends GetxController {
     super.onInit();
     settings.value = ZekrReminderSettings.fromLookup(_box.get);
     _syncWidget();
+    // التذكير بيبدأ شغّال من أول تشغيل، فبنجدوله بعد أول إطار من غير ما
+    // المستخدم يفتح الإعدادات أو يفعّل أي حاجة.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(ensureScheduledOnStart());
+    });
+  }
+
+  /// بيتنده مرة عند بدء التطبيق: بيطلب صلاحية الإشعارات (آي أو إس بتسأل
+  /// المستخدم هنا، وأندرويد بيطلب الإشعارات والمنبهات الدقيقة)، وبينشر
+  /// المواعيد بعدها على طول.
+  ///
+  /// لو المستخدم رفض، الحالة بتفضل مفعّلة والمواعيد بتتحفظ برضه: أول ما
+  /// يفعّل الإشعارات من إعدادات النظام (أو من التطبيق) التذكير بيشتغل.
+  Future<void> ensureScheduledOnStart() async {
+    if (!settings.value.enabled) return;
+    if (!Get.isRegistered<NotificationService>()) return;
+    final notificationService = Get.find<NotificationService>();
+    await notificationService.requestZekrPermissions();
+    await notificationService.updateZekrReminders(settings.value);
+    await _syncWidget();
   }
 
   Future<void> toggleEnabled(bool value) async {

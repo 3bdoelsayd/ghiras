@@ -78,10 +78,13 @@ class ZekrReminderSettings {
     required this.items,
   });
 
-  /// الافتراضي: مقفول لحد ما المستخدم يفعّله، ٣ مرات في اليوم من ٨ الصبح
-  /// لـ ١٠ بالليل، والذكرين شغالين.
+  /// الافتراضي: شغّال من أول تشغيل من غير ما المستخدم يفتح الإعدادات،
+  /// ٣ مرات في اليوم من ٨ الصبح لـ ١٠ بالليل، والذكرين شغالين.
+  ///
+  /// ده الافتراضي بس: أي قيمة محفوظة في الصندوق بتغلب عليه، فلو المستخدم
+  /// قفّله بنفسه بيفضل مقفول.
   const ZekrReminderSettings.defaults()
-      : enabled = false,
+      : enabled = true,
         times = defaultTimes,
         startMinutes = defaultStartMinutes,
         endMinutes = defaultEndMinutes,

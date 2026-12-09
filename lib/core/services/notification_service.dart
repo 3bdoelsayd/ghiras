@@ -138,6 +138,30 @@ class NotificationService extends GetxService {
     }
   }
 
+  /// بيطلب الصلاحيات اللي التذكير محتاجها، وبيرجّع هل الإشعارات مسموحة.
+  ///
+  /// أندرويد: نفس [requestFullPermissions] (إشعارات + منبهات دقيقة).
+  /// آي أو إس: طلب التنبيه والصوت والبادج. لو المستخدم رفض قبل كده،
+  /// آي أو إس ما بتوريش السؤال تاني وبترجّع الرفض، والحالة في التطبيق
+  /// بتفضل مفعّلة عشان لو فعّل الإشعارات بعدين من إعدادات النظام تشتغل.
+  Future<bool> requestZekrPermissions() async {
+    if (Platform.isAndroid) {
+      await requestFullPermissions();
+      return true;
+    }
+    if (Platform.isIOS) {
+      final iosPlugin = _notificationsPlugin.resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin>();
+      final granted = await iosPlugin?.requestPermissions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      return granted ?? false;
+    }
+    return false;
+  }
+
   Future<void> requestFullPermissions() async {
     if (!Platform.isAndroid) return;
     // 1. صلاحية الإشعارات (لأندرويد 13+)

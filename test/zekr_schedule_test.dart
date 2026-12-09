@@ -130,14 +130,14 @@ void main() {
     });
 
     test('الويدجت بتعرض الصلاة على النبي لو التذكير مقفول', () {
-      const settings = ZekrReminderSettings.defaults();
+      final off = ZekrReminderSettings.defaults().copyWith(enabled: false);
 
       expect(
-        zekrTextForMinuteOfDay(settings, 15 * 60),
+        zekrTextForMinuteOfDay(off, 15 * 60),
         ZekrItem.salawat.widgetText,
       );
       expect(
-        zekrTextForMinuteOfDay(settings.copyWith(enabled: true), 15 * 60),
+        zekrTextForMinuteOfDay(ZekrReminderSettings.defaults(), 15 * 60),
         ZekrItem.subhanAllah.widgetText,
       );
     });
