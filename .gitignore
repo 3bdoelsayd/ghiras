@@ -65,3 +65,8 @@ Runner.xcworkspace/xcuserdata/
 radios_all.json
 # Quran Lab apps key (never commit)
 quranlab.json
+
+# مفتاح محرك التسميع اللي بيتحط على الجهاز (assets/secrets/quranlab.json).
+# المجلد نفسه بيفضل في الريبو بملف .gitkeep، وأي حاجة تانية جواه ما تتكمّتش.
+assets/secrets/*
+!assets/secrets/.gitkeep

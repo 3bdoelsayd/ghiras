@@ -41,11 +41,15 @@ jobs:
           QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
         run: |
           if [ -n "$QURANLAB_KEY" ]; then
+            mkdir -p assets/secrets
+            # المفتاح بيتكتب في ملف الـ asset اللي التطبيق بيقراه وقت التشغيل.
+            # ما بيتطبعش في اللوج ولا بيتكتب في أي ملف متعقّب في git.
+            jq -n --arg k "$QURANLAB_KEY" '{QURANLAB_KEY: $k}' > assets/secrets/quranlab.json
             echo "provided=true" >> "$GITHUB_OUTPUT"
             echo "QURANLAB_KEY secret is present, so the tasmee engine key is baked into this build."
           else
             echo "provided=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::QURANLAB_KEY secret is not set. Building without a tasmee engine key; the app will ask for it in «مفتاح المحرك»."
+            echo "::warning::QURANLAB_KEY secret is not set. Building without a tasmee engine key; the tasmee page will still read, without the engine."
           fi
 
       - name: Build APK and AAB

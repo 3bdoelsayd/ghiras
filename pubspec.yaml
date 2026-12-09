@@ -99,6 +99,7 @@ flutter:
     - assets/audio/reciters/
     - assets/db/
     - assets/data/
+    - assets/secrets/
 
   fonts:
     - family: AmiriQuran

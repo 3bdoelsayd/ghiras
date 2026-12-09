@@ -1,13 +1,21 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:quranlab_tajweedformer/quranlab_tajweedformer.dart';
 
 /// The one place that talks to Quran Lab's TajweedFormer SDK.
 ///
-/// The key comes from the build:
-/// `flutter run --dart-define=QURANLAB_KEY=qlk_v1_...`, or from
-/// `QuranLabService.keyOverride` (a settings field, a test). It is an apps key
-/// made for `com.ghiras.app`, so it only works inside this app.
+/// The key comes, in this order, from a key passed to the constructor (tests),
+/// the build (`--dart-define=QURANLAB_KEY=qlk_v1_...`), the bundled asset
+/// `assets/secrets/quranlab.json`, or `QuranLabService.keyOverride` (a settings
+/// value left on a device by an older build). It is an apps key made for
+/// `com.ghiras.app`, so it only works inside this app.
+///
+/// The asset is the no-command route: a file dropped in that folder is bundled
+/// at build time, so a plain Run carries the key without touching any setting.
+/// The file is gitignored; only the empty placeholder is committed.
 ///
 /// With no key the page still opens and reads; it just does not listen.
 ///
@@ -22,6 +30,52 @@ class QuranLabService {
   /// المفتاح الممرّر في البناء (`--dart-define=QURANLAB_KEY=...`)، لو موجود
   /// بيكسب على المفتاح المحفوظ في التطبيق.
   static const String buildKey = String.fromEnvironment('QURANLAB_KEY');
+
+  /// مسار ملف المفتاح اللي بيتحط في `assets/secrets/` (متجاهَل في git).
+  static const String assetKeyPath = 'assets/secrets/quranlab.json';
+
+  /// المفتاح اللي اتقرا من الملف اللي جوه الحزمة. فاضي لو الملف مش موجود.
+  static String assetKey = '';
+
+  /// بيقرا المفتاح من الـ asset مرة واحدة عند بدء التطبيق.
+  ///
+  /// آمن تماماً لو الملف مش موجود أو فاضي أو مش صالح: بيرجّع '' وما بيرميش.
+  /// محتوى المفتاح ما بيتطبعش في اللوج في أي حالة.
+  static Future<String> loadBundledKey({AssetBundle? bundle}) async {
+    try {
+      final raw = await (bundle ?? rootBundle).loadString(assetKeyPath);
+      assetKey = parseKeyAsset(raw);
+    } catch (_) {
+      assetKey = '';
+    }
+    return assetKey;
+  }
+
+  /// بيطلّع المفتاح من نص الملف: JSON فيه `QURANLAB_KEY` أو `key`، أو توكن
+  /// خام لو الملف نص عادي. أي حاجة تانية بترجّع ''.
+  static String parseKeyAsset(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return '';
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is Map) {
+        for (final name in const ['QURANLAB_KEY', 'key']) {
+          final value = decoded[name];
+          if (value is String && value.trim().isNotEmpty) return value.trim();
+        }
+        return '';
+      }
+      if (decoded is String) return decoded.trim();
+    } catch (_) {
+      // مش JSON: بنجرّب التوكن الخام تحت.
+    }
+    if (!text.contains('\n') &&
+        text.length >= 8 &&
+        RegExp(r'^[A-Za-z0-9_.:-]+$').hasMatch(text)) {
+      return text;
+    }
+    return '';
+  }
 
   /// مفتاح قديم محفوظ في صندوق الإعدادات من نسخة كانت فيها خانة للمفتاح.
   ///
@@ -39,16 +93,19 @@ class QuranLabService {
   static String resolveKey({
     String? explicit,
     String? fromBuild,
+    String? fromAsset,
     String? stored,
   }) {
     if (explicit != null && explicit.isNotEmpty) return explicit;
     if (fromBuild != null && fromBuild.isNotEmpty) return fromBuild;
+    if (fromAsset != null && fromAsset.isNotEmpty) return fromAsset;
     return stored ?? '';
   }
 
   String get _key => resolveKey(
         explicit: _explicitKey,
         fromBuild: buildKey,
+        fromAsset: assetKey,
         stored: keyOverride,
       );
 

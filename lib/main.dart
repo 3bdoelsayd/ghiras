@@ -68,7 +68,9 @@ void main() async {
   await Hive.openBox('settings');
   await initHiveValues();
 
-  // مفتاح محرك التسميع: بيجي وقت البناء من --dart-define، والمحفوظ على الجهاز خطة تانية.
+  // مفتاح محرك التسميع: --dart-define وقت البناء، وبعده ملف
+  // assets/secrets/quranlab.json لو موجود، والمحفوظ على الجهاز خطة أخيرة.
+  await QuranLabService.loadBundledKey();
   QuranLabService.loadStoredKey();
 
   // وضع العرض لازم يتحدد قبل أي واجهة عشان أول إطار يظهر بالألوان الصح
