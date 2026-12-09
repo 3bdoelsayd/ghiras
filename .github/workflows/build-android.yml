@@ -1,8 +1,11 @@
 name: Build Android
 
+# بيتشغّل بالإيد بس (workflow_dispatch) مش مع كل push.
+# السبب: بلجن perfect_volume_control 1.0.6 لسه كاتب package="..." في
+# AndroidManifest بتاعه، وAGP 8 بيرفض ده (processReleaseManifest بيفشل)،
+# فالبناء بيفضل أحمر مع كل push من غير فايدة. الـ APK بتاعه بيطلع من
+# لابتوبه مش من هنا. لما البلجن يتشال أو يتظبط، رجّع الـ push trigger.
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:
