@@ -13,7 +13,7 @@ import 'package:ghiras/core/services/notification_service.dart';
 import 'package:ghiras/features/quran/logic/player_bar_bloc/player_bar_bloc.dart';
 import 'package:ghiras/features/quran/logic/player_bloc/player_bloc_bloc.dart';
 import 'package:ghiras/features/quran/logic/quran_page_player/quran_page_player_bloc.dart';
-import 'package:ghiras/shared/widgets/app_restart_splash.dart';
+import 'package:ghiras/features/home/splash_screen.dart';
 
 class _StubNotificationService extends NotificationService {
   @override
@@ -76,17 +76,20 @@ void main() {
       await tester.pump();
 
       final controller = Get.find<ThemeController>();
-      expect(find.byType(AppRestartSplash), findsNothing);
+      const restartSplash = ValueKey('restart-splash');
+      expect(find.byKey(restartSplash), findsNothing);
 
       controller.setModeAndRestart(ThemeMode.dark);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       await tester.pump();
-      expect(find.byType(AppRestartSplash), findsOneWidget);
+      expect(find.byKey(restartSplash), findsOneWidget);
+      // الغلاف بيبقى شاشة البداية بتاعة التطبيق نفسها، مش شاشة من عندنا.
+      expect(find.byType(SplashScreen), findsWidgets);
       expect(controller.mode.value, ThemeMode.dark);
 
       await Future<void>.delayed(const Duration(milliseconds: 900));
       await tester.pump();
-      expect(find.byType(AppRestartSplash), findsNothing);
+      expect(find.byKey(restartSplash), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

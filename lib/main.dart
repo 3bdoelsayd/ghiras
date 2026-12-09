@@ -11,7 +11,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:get/get.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
-import 'shared/widgets/app_restart_splash.dart';
+import 'features/home/splash_screen.dart';
 import 'core/utils/app_router.dart';
 import 'core/utils/simple_bloc_observer.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -156,8 +156,9 @@ class GhirasApp extends StatelessWidget {
                 // سواء المستخدم اختار فاتح/داكن أو سايب الاختيار للنظام.
                 themeController
                     .syncWithBrightness(Theme.of(context).brightness);
-                // شاشة إعادة الشكل جوه التطبيق نفسه (تحت MaterialApp): بتاخد
-                // الاتجاه والثيم منه، وبتغطي الصفحة وقت التغيير.
+                // وقت تغيير المظهر بنغطي الصفحة بشاشة البداية بتاعة التطبيق
+                // نفسها (نفس اللوجو والأنميشن)، جوه MaterialApp عشان تاخد
+                // الاتجاه والثيم منه، ومن غير ما تنقل المستخدم للرئيسية.
                 return Obx(
                   () => Stack(
                     fit: StackFit.expand,
@@ -165,7 +166,10 @@ class GhirasApp extends StatelessWidget {
                     children: [
                       child ?? const SizedBox.shrink(),
                       if (themeController.restarting.value)
-                        const AppRestartSplash(),
+                        const SplashScreen(
+                          key: ValueKey('restart-splash'),
+                          navigateHome: false,
+                        ),
                     ],
                   ),
                 );

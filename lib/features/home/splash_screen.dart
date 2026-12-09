@@ -7,7 +7,11 @@ import '../../core/constants/app_strings.dart';
 import '../../core/utils/app_router.dart';
 
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+  const SplashScreen({super.key, this.navigateHome = true});
+
+  /// شاشة البداية نفسها بتتستخدم كمان كغلاف وقت تغيير المظهر، وساعتها
+  /// مش عايزينها تنقل المستخدم للرئيسية بعد ثانيتين.
+  final bool navigateHome;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -39,11 +43,13 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     FlutterNativeSplash.remove();
 
     // زيادة الوقت قليلاً لرؤية الأنميشن بوضوح
-    Future.delayed(const Duration(milliseconds: 2000), () {
-      if (mounted) {
-        context.go(AppRouter.home);
-      }
-    });
+    if (widget.navigateHome) {
+      Future.delayed(const Duration(milliseconds: 2000), () {
+        if (mounted) {
+          context.go(AppRouter.home);
+        }
+      });
+    }
   }
 
   @override
