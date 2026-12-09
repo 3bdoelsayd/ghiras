@@ -21,8 +21,10 @@ jobs:
           flutter --version
           xcodebuild -version
 
-      - name: Disable Swift Package Manager
-        run: flutter config --no-enable-swift-package-manager
+      - name: Enable Swift Package Manager
+        run: |
+          flutter config --enable-swift-package-manager
+          flutter config --list | grep -i swift || true
 
       - name: Clean project
         run: flutter clean
