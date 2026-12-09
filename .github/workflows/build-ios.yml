@@ -41,8 +41,29 @@ jobs:
       - name: Install CocoaPods
         run: cd ios && pod install
 
+      - name: Resolve Quran Lab key
+        id: quranlab
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
+        run: |
+          if [ -n "$QURANLAB_KEY" ]; then
+            echo "provided=true" >> "$GITHUB_OUTPUT"
+            echo "QURANLAB_KEY secret is present, so the tasmee engine key is baked into this build."
+          else
+            echo "provided=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::QURANLAB_KEY secret is not set. Building without a tasmee engine key; the app will ask for it in «مفتاح المحرك»."
+          fi
+
       - name: Build iOS app
-        run: flutter build ios --release --no-codesign
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
+        run: |
+          # المفتاح بيتقرا من سيكرت الريبو، ما بيتطبعش في اللوج ولا بيتكتب في أي ملف.
+          if [ -n "$QURANLAB_KEY" ]; then
+            flutter build ios --release --no-codesign --dart-define=QURANLAB_KEY="$QURANLAB_KEY"
+          else
+            flutter build ios --release --no-codesign
+          fi
 
       - name: Verify app was built and inject notification sound
         run: |
