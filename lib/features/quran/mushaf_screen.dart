@@ -6,6 +6,7 @@ import 'logic/quran_audio_controller.dart';
 import 'logic/tasmee_controller.dart';
 import 'logic/tasmee_dependencies.dart';
 import 'widgets/quran_page_widget.dart';
+import 'widgets/reader_correction_bar.dart';
 import 'tasmee_screen.dart';
 import 'data/page_surah_map.dart';
 import '../../core/constants/app_colors.dart';
@@ -228,7 +229,10 @@ class _MushafScreenState extends State<MushafScreen> {
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 520),
-                    child: _buildReaderBar(_reader!),
+                    child: ReaderCorrectionBar(
+                      tasmee: _reader!,
+                      onExit: _toggleReader,
+                    ),
                   ),
                 ),
               ),
@@ -312,84 +316,6 @@ class _MushafScreenState extends State<MushafScreen> {
         _startReader(index);
       });
     });
-  }
-
-  Widget _buildReaderBar(TasmeeController c) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.quranPage,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2)),
-        ],
-      ),
-      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-      child: Obx(() {
-        final listening = c.listening.value;
-        final msg = c.message.value;
-        final hasError = c.errorPos.value != null;
-        final correct = c.correctWordForError;
-        final title = hasError
-            ? 'الكلمة الصحيحة: "$correct"'
-            : (msg.isEmpty ? 'قراءة مع التصحيح' : msg);
-        return Row(
-          children: [
-            Icon(
-              listening ? Icons.mic_rounded : Icons.mic_off_rounded,
-              size: 20,
-              color: listening ? AppColors.primary : AppColors.textMuted,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'cairo',
-                      fontSize: 12.5,
-                      color: hasError ? Colors.redAccent[700] : AppColors.textDark,
-                    ),
-                  ),
-                  if (hasError && msg.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      msg,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'cairo',
-                        fontSize: 11,
-                        color: AppColors.textGrey,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            IconButton(
-              tooltip: listening ? 'إيقاف الميكروفون' : 'ابدأ القراءة',
-              icon: Icon(
-                listening ? Icons.pause_circle_filled : Icons.play_circle_fill,
-                size: 30,
-                color: listening ? Colors.redAccent : AppColors.primary,
-              ),
-              onPressed: () => listening ? c.stop() : c.start(),
-            ),
-            IconButton(
-              tooltip: 'خروج من وضع القراءة',
-              icon: Icon(Icons.close_rounded,
-                  size: 20, color: AppColors.textMuted),
-              onPressed: _toggleReader,
-            ),
-          ],
-        );
-      }),
-    );
   }
 
   Widget _buildCoverPage() {
