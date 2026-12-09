@@ -43,4 +43,20 @@ void main() {
     expect(Hive.box('settings').get(QuranLabService.storageKey), isNull);
     expect(QuranLabService().hasKey, isFalse);
   });
+
+  test('مفتاح البناء بيكسب على مفتاح قديم محفوظ على الجهاز', () {
+    expect(
+      QuranLabService.resolveKey(fromBuild: 'build-key', stored: 'old-stored'),
+      'build-key',
+    );
+    expect(
+      QuranLabService.resolveKey(
+          explicit: 'explicit', fromBuild: 'build-key', stored: 'old'),
+      'explicit',
+    );
+    expect(QuranLabService.resolveKey(stored: 'old-stored'), 'old-stored');
+    expect(QuranLabService.resolveKey(fromBuild: '', stored: 'old-stored'),
+        'old-stored');
+    expect(QuranLabService.resolveKey(), '');
+  });
 }

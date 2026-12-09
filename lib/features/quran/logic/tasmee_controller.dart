@@ -336,7 +336,7 @@ class TasmeeController {
     }
     if (!_service.hasKey) {
       message.value =
-          'محرك التسميع مش مفعّل في التطبيق — الصفحة بتتقري عادي';
+          'محرك التسميع مش متاح في النسخة دي — الصفحة بتتقري عادي';
       return;
     }
 

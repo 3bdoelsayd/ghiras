@@ -23,18 +23,34 @@ class QuranLabService {
   /// بيكسب على المفتاح المحفوظ في التطبيق.
   static const String buildKey = String.fromEnvironment('QURANLAB_KEY');
 
-  /// المفتاح المحفوظ في التطبيق (المستخدم لصقه مرة من «مفتاح المحرك»).
+  /// مفتاح قديم محفوظ في صندوق الإعدادات من نسخة كانت فيها خانة للمفتاح.
+  ///
+  /// مفيش واجهة بتكتبه أو بتمسحه دلوقتي، بس بيفضل شغال كخطة تانية لو
+  /// مفيش مفتاح في البناء.
   static String? keyOverride;
 
   /// اسم المفتاح في صندوق الإعدادات.
   static const String storageKey = 'quranlabKey';
 
   /// الأولوية: مفتاح صريح، وبعده مفتاح البناء، وبعده المحفوظ في التطبيق.
-  String get _key {
-    if (_explicitKey != null && _explicitKey.isNotEmpty) return _explicitKey;
-    if (buildKey.isNotEmpty) return buildKey;
-    return keyOverride ?? '';
+  ///
+  /// مفتاح البناء بيكسب على المحفوظ عن قصد، عشان جهاز فيه مفتاح قديم غلط
+  /// ما يغطّيش على المفتاح الصح اللي جاي مع النسخة.
+  static String resolveKey({
+    String? explicit,
+    String? fromBuild,
+    String? stored,
+  }) {
+    if (explicit != null && explicit.isNotEmpty) return explicit;
+    if (fromBuild != null && fromBuild.isNotEmpty) return fromBuild;
+    return stored ?? '';
   }
+
+  String get _key => resolveKey(
+        explicit: _explicitKey,
+        fromBuild: buildKey,
+        stored: keyOverride,
+      );
 
   /// فيه مفتاح من أي مصدر؟ لو لأ، الصفحة بتتقري عادي من غير تسميع.
   bool get hasKey => _key.isNotEmpty;

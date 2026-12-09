@@ -7,7 +7,6 @@ import 'logic/tasmee_dependencies.dart';
 import 'widgets/quran_page_widget.dart';
 import 'widgets/tasmee_surah_chips.dart';
 import 'widgets/swipe_page_view.dart';
-import 'tasmee/engine_key_dialog.dart';
 import '../../core/constants/app_colors.dart';
 
 /// شاشة التسميع: تعرض الآيات وأرقامها، وتكشف الكلمات فور نطقها كلمة بكلمة.
@@ -393,9 +392,12 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                           ),
                         ] else ...[
                           FilledButton.icon(
-                            onPressed: _tasmee.loading.value
+                            onPressed: _tasmee.loading.value ||
+                                    !_tasmee.engineAvailable
                                 ? null
-                                : (_tasmee.listening.value ? _tasmee.stop : _tasmee.start),
+                                : (_tasmee.listening.value
+                                    ? _tasmee.stop
+                                    : _tasmee.start),
                             icon: Icon(_tasmee.listening.value ? Icons.stop : Icons.mic),
                             label: Text(
                               _tasmee.listening.value ? 'إيقاف الميكروفون' : 'ابدأ التسميع كلمة بكلمة',
@@ -419,15 +421,16 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                       ),
                     ),
                     if (!_tasmee.engineAvailable)
-                      TextButton.icon(
-                        onPressed: () async {
-                          await showEngineKeyDialog(context);
-                          if (mounted) setState(() {});
-                        },
-                        icon: const Icon(Icons.key_rounded, size: 18),
-                        label: const Text(
-                          'مفتاح المحرك',
-                          style: TextStyle(fontFamily: 'cairo', fontSize: 13),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          'محرك التسميع مش متاح في النسخة دي — الصفحة بتتقري عادي',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'cairo',
+                            fontSize: 12,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                       ),
                     TextButton.icon(

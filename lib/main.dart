@@ -68,7 +68,7 @@ void main() async {
   await Hive.openBox('settings');
   await initHiveValues();
 
-  // مفتاح محرك التسميع المحفوظ في التطبيق (لو المستخدم لصقه من «مفتاح المحرك»).
+  // مفتاح محرك التسميع: بيجي وقت البناء من --dart-define، والمحفوظ على الجهاز خطة تانية.
   QuranLabService.loadStoredKey();
 
   // وضع العرض لازم يتحدد قبل أي واجهة عشان أول إطار يظهر بالألوان الصح
