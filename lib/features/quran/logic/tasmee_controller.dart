@@ -53,9 +53,19 @@ class TasmeeWord {
 /// نصّية بين المسموع والمكتوب — وده اللي كان بيعلّم غلط على قراءة صحيحة.
 /// الحكم هنا على تطابق الوحدات: الكلمة تتعلّم بس لو اتحرّفت أو مااتسمعتش.
 class TasmeeController {
-  TasmeeController(this.pageNumber, {this.surah});
+  TasmeeController(this.pageNumber,
+      {this.surah, this.revealAll = false, this.silent = false});
 
   final int pageNumber;
+
+  /// وضع «قراءة مع التصحيح»: النص كله ظاهر من أول الصفحة، والمؤشر بيتحرك
+  /// أخضر على الكلمة اللي بيقراها، والغلط بيحمّر — من غير ما الكلمات اللي
+  /// قدامه تتشال. التسميع العادي هو اللي بيخفي اللي جاي لأنه اختبار حفظ.
+  final bool revealAll;
+
+  /// من غير أي صوت: مفيش تشغيل للكلمة الصح ولا للآية. وضع القراءة في صفحة
+  /// المصحف بيسيب الصوت لصفحة التسميع.
+  final bool silent;
 
   /// لما يكون محدد: التسميع لآيات السورة دي بس اللي على الصفحة (وضع «تسميع
   /// سورة»)، فما يعدّيش لسورة تانية على نفس الصفحة.
@@ -310,6 +320,9 @@ class TasmeeController {
 
     // اللي قراه خلاص بيفضل مكتوب أسود، حتى لو رجع لورا يعيد آية.
     if (w.matchIndex <= furthest.value) return TextStyle(color: normal);
+
+    // وضع القراءة: النص كله مكتوب وثابت، مفيش كلمة بتتشال.
+    if (revealAll) return TextStyle(color: normal);
 
     // اللي لسه ماوصلوش مخفي: التسميع اختبار، ما ينفعش يقرا اللي جاي.
     return const TextStyle(
@@ -664,14 +677,15 @@ class TasmeeController {
     message.value = _retryCount >= _maxRetries
         ? 'لسه مش مظبوطة.\n'
             'الكلمة الصحيحة: "$correctWordForError"\n\n'
-            'اسمعها من القارئ وكرّرها. لو متأكد إنك صح اضغط «تخطي».'
+            '${silent ? 'اقراها صح وكرّرها.' : 'اسمعها من القارئ وكرّرها.'}'
+            ' لو متأكد إنك صح اضغط «تخطي».'
         : 'لسه مش مظبوطة.\n'
             'الكلمة الصحيحة: "$correctWordForError"\n\n'
             'أعد قراءة الكلمة من مكان الخطأ:';
     _takeOver = true;
     // بنسجّل الطلب واللوب هو اللي بيشغّل بعد ما الشوط يقفل المايك: التشغيل
     // دلوقتي بيحط فئة الصوت playback والمايك لسه شغال، فيقطع الاستماع.
-    _replayPos ??= pos;
+    if (!silent) _replayPos ??= pos;
   }
 
   /// مشغّل الصوت المرجعي (نفس اللي التطبيق بيستخدمه للقراء).
@@ -730,6 +744,7 @@ class TasmeeController {
   /// بيشغّل الآية اللي فيها الكلمة الغلط بصوت القارئ المختار، ويمنع فتح
   /// جلسات جديدة لحد ما الصوت يخلص (عشان المايك ما يسمعش القارئ).
   Future<void> _playCorrectAyah(int pos) async {
+    if (silent) return;
     if (pos < 0 || pos >= _recited.length) return;
     if (_holdForAudio) return;
     final w = _recited[pos];
@@ -760,11 +775,15 @@ class TasmeeController {
     errorHint.value = w.verdict == WordVerdict.notRecited
         ? 'الكلمة دي ما اتسمعتش'
         : 'راجع نطق الكلمة دي';
-    message.value = 'خطأ ❌\n'
-        'الكلمة الصحيحة: "$correctWordForError"\n\n'
-        'اسمعها من القارئ وكرّرها:';
+    message.value = silent
+        ? 'خطأ ❌\n'
+            'الكلمة الصحيحة: "$correctWordForError"\n\n'
+            'اقراها تاني صح:'
+        : 'خطأ ❌\n'
+            'الكلمة الصحيحة: "$correctWordForError"\n\n'
+            'اسمعها من القارئ وكرّرها:';
     _takeOver = true;
-    _replayPos ??= pos;
+    if (!silent) _replayPos ??= pos;
   }
 
   void _clearError() {
@@ -858,6 +877,7 @@ class TasmeeController {
 
   /// إعادة الآية اللي فيها الخطأ بصوت القارئ، براحته كل مرة.
   void replayErrorAyah() {
+    if (silent) return;
     final pos = errorPos.value;
     if (pos == null) return;
     message.value = 'بسمّعك الآية تاني... كرّر بعدها';

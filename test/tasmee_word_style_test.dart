@@ -12,8 +12,9 @@ void main() {
   // التسميع في الاختبار بيتعامل مع المحرك كمتاح، عشان نختبر شكل الكلمات.
   setUpAll(() => QuranLabService.keyOverride = 'test-key');
 
-  TasmeeController controllerWith(int cursorValue, {int? furthestValue}) {
-    final c = TasmeeController(1);
+  TasmeeController controllerWith(int cursorValue,
+      {int? furthestValue, bool revealAll = false, bool silent = false}) {
+    final c = TasmeeController(1, revealAll: revealAll, silent: silent);
     c.loading.value = false;
     for (var i = 0; i < 4; i++) {
       c.words.add(TasmeeWord(1, 2, i + 1, false, 'w$i', text: 'w$i')
@@ -68,6 +69,39 @@ void main() {
     expect(styleAt(c, 1).color, TasmeeColors.correct);
     expect(styleAt(c, 2).color, Colors.black);
     expect(styleAt(c, 3).color, Colors.black);
+  });
+
+  test('وضع القراءة: النص كله ظاهر، مفيش كلمة مخفية قدامه', () {
+    // «قراءة مع التصحيح» في صفحة المصحف: القرآن مكتوب وثابت من الأول.
+    final c = controllerWith(1, furthestValue: 1, revealAll: true);
+    for (var i = 0; i < 4; i++) {
+      expect(styleAt(c, i).color!.a, 1,
+          reason: 'الكلمة $i لازم تكون ظاهرة في وضع القراءة');
+    }
+    expect(styleAt(c, 0).color, Colors.black);
+    expect(styleAt(c, 1).color, TasmeeColors.correct);
+    expect(styleAt(c, 2).color, Colors.black);
+    expect(styleAt(c, 3).color, Colors.black);
+  });
+
+  test('وضع القراءة: الغلط لسه أحمر زي التسميع', () {
+    final c = controllerWith(1, revealAll: true);
+    c.errorPos.value = 2;
+    expect(styleAt(c, 2).backgroundColor, TasmeeColors.wrong);
+  });
+
+  test('وضع القراءة من غير صوت: مفيش إعادة للآية بصوت القارئ', () {
+    final quiet = TasmeeController(1, silent: true);
+    quiet.loading.value = false;
+    quiet.errorPos.value = 0;
+    quiet.replayErrorAyah();
+    expect(quiet.message.value, isEmpty);
+
+    final loud = TasmeeController(1);
+    loud.loading.value = false;
+    loud.errorPos.value = 0;
+    loud.replayErrorAyah();
+    expect(loud.message.value, contains('بسمّعك'));
   });
 
   test('الأخضر بيفتح في الوضع الليلي عشان يبان', () {

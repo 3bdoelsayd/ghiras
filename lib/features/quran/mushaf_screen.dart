@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'logic/mushaf_controller.dart';
 import 'logic/quran_audio_controller.dart';
+import 'logic/tasmee_controller.dart';
+import 'logic/tasmee_dependencies.dart';
 import 'widgets/quran_page_widget.dart';
 import 'tasmee_screen.dart';
 import 'data/page_surah_map.dart';
@@ -23,6 +25,18 @@ class _MushafScreenState extends State<MushafScreen> {
   late PageController _pageController;
   bool _showAppBar = true;
   bool _isTransitionFinished = false;
+
+  /// «قراءة مع التصحيح»: نفس محرك التسميع، بس النص ظاهر كله من الأول
+  /// والمؤشر بيتحرك أخضر والغلط بيحمّر. من غير أي صوت قارئ — الصوت مكانه
+  /// صفحة التسميع.
+  TasmeeController? _reader;
+
+  /// الصفحة اللي الكنترولر ده متعمل عليها (رقم صفحة المصحف).
+  int? _readerPage;
+
+  /// الوضع مطلوب حتى لو الكنترولر لسه بيتجهّز أو بيتنقل لصفحة تانية.
+  bool _readerWanted = false;
+  bool _readerBusy = false;
 
   @override
   void initState() {
@@ -51,6 +65,13 @@ class _MushafScreenState extends State<MushafScreen> {
 
   @override
   void dispose() {
+    _readerWanted = false;
+    final reader = _reader;
+    _reader = null;
+    if (reader != null) {
+      reader.stop();
+      reader.dispose();
+    }
     _pageController.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
@@ -75,6 +96,16 @@ class _MushafScreenState extends State<MushafScreen> {
         )),
         centerTitle: true,
         actions: [
+          IconButton(
+            tooltip: _readerWanted
+                ? 'إيقاف القراءة مع التصحيح'
+                : 'قراءة مع التصحيح',
+            icon: Icon(_readerWanted
+                ? Icons.stop_circle_rounded
+                : Icons.record_voice_over_rounded),
+            color: _readerWanted ? Colors.redAccent : null,
+            onPressed: _toggleReader,
+          ),
           IconButton(
             tooltip: 'تسميع',
             icon: const Icon(Icons.mic_rounded),
@@ -155,6 +186,7 @@ class _MushafScreenState extends State<MushafScreen> {
                       } else {
                         controller.onPageChanged(index - 1);
                       }
+                      _onReaderPageChanged(index);
                     },
                     itemBuilder: (context, index) {
                       if (!_isTransitionFinished) {
@@ -164,7 +196,12 @@ class _MushafScreenState extends State<MushafScreen> {
                         return _buildCoverPage();
                       }
                       return RepaintBoundary(
-                        child: QuranPageWidget(pageNumber: index),
+                        child: QuranPageWidget(
+                          pageNumber: index,
+                          tasmee: (_reader != null && index == _readerPage)
+                              ? _reader
+                              : null,
+                        ),
                       );
                     },
                   ),
@@ -172,7 +209,7 @@ class _MushafScreenState extends State<MushafScreen> {
             ),
             Obx(() => audioController.currentSurah.value != 0
                 ? Positioned(
-              bottom: 20,
+              bottom: _reader != null ? 96 : 20,
               left: 20,
               right: 20,
               child: Center(
@@ -183,9 +220,175 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
             )
                 : const SizedBox.shrink()),
+            if (_reader != null)
+              Positioned(
+                bottom: 16,
+                left: 12,
+                right: 12,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: _buildReaderBar(_reader!),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
+    );
+  }
+
+  // ─── وضع «قراءة مع التصحيح» ───────────────────────────────────────────────
+
+  /// رقم الصفحة اللي على الشاشة دلوقتي (0 = الغلاف).
+  int get _visibleIndex {
+    if (!_pageController.hasClients) return 0;
+    return (_pageController.page ?? 0).round();
+  }
+
+  Future<void> _toggleReader() async {
+    if (_readerWanted) {
+      setState(() => _readerWanted = false);
+      await _stopReader();
+      return;
+    }
+    final index = _visibleIndex;
+    if (index < 1) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('افتح صفحة من المصحف الأول',
+            textAlign: TextAlign.center),
+        duration: Duration(seconds: 2),
+      ));
+      return;
+    }
+    setState(() => _readerWanted = true);
+    await _startReader(index);
+  }
+
+  Future<void> _startReader(int pageNumber) async {
+    if (_readerBusy) return;
+    _readerBusy = true;
+    try {
+      ensureTasmeeDependencies();
+      final created = TasmeeController(pageNumber,
+          revealAll: true, silent: true);
+      if (!mounted || !_readerWanted) return;
+      setState(() {
+        _reader = created;
+        _readerPage = pageNumber;
+      });
+      await created.load();
+      if (!mounted || !_readerWanted || _reader != created) return;
+      await created.start();
+    } finally {
+      _readerBusy = false;
+    }
+  }
+
+  Future<void> _stopReader() async {
+    final current = _reader;
+    if (current == null) return;
+    setState(() {
+      _reader = null;
+      _readerPage = null;
+    });
+    current.stop();
+    current.dispose();
+  }
+
+  /// قلب الصفحة في وضع القراءة: الكنترولر بيتنقل للصفحة الجديدة.
+  void _onReaderPageChanged(int index) {
+    if (!_readerWanted) return;
+    if (index < 1) {
+      _readerWanted = false;
+      _stopReader();
+      return;
+    }
+    if (index == _readerPage) return;
+    _stopReader().whenComplete(() {
+      // بنستنى الجلسة اللي فاتت تسيب المايك قبل ما نفتح واحدة جديدة.
+      Future.delayed(const Duration(milliseconds: 800), () {
+        if (!mounted || !_readerWanted || _reader != null) return;
+        _startReader(index);
+      });
+    });
+  }
+
+  Widget _buildReaderBar(TasmeeController c) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.quranPage,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2)),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+      child: Obx(() {
+        final listening = c.listening.value;
+        final msg = c.message.value;
+        final hasError = c.errorPos.value != null;
+        final correct = c.correctWordForError;
+        final title = hasError
+            ? 'الكلمة الصحيحة: "$correct"'
+            : (msg.isEmpty ? 'قراءة مع التصحيح' : msg);
+        return Row(
+          children: [
+            Icon(
+              listening ? Icons.mic_rounded : Icons.mic_off_rounded,
+              size: 20,
+              color: listening ? AppColors.primary : AppColors.textMuted,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'cairo',
+                      fontSize: 12.5,
+                      color: hasError ? Colors.redAccent[700] : AppColors.textDark,
+                    ),
+                  ),
+                  if (hasError && msg.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      msg,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'cairo',
+                        fontSize: 11,
+                        color: AppColors.textGrey,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: listening ? 'إيقاف الميكروفون' : 'ابدأ القراءة',
+              icon: Icon(
+                listening ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                size: 30,
+                color: listening ? Colors.redAccent : AppColors.primary,
+              ),
+              onPressed: () => listening ? c.stop() : c.start(),
+            ),
+            IconButton(
+              tooltip: 'خروج من وضع القراءة',
+              icon: Icon(Icons.close_rounded,
+                  size: 20, color: AppColors.textMuted),
+              onPressed: _toggleReader,
+            ),
+          ],
+        );
+      }),
     );
   }
 
