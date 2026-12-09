@@ -236,42 +236,6 @@ class QuranLabService {
     return out.join('\n');
   }
 
-  /// تقرير كامل عن سبب رفض المحرك: سبب الرفض من الـ SDK (`cause.reason`)،
-  /// وكود الخطأ وحالة الـ HTTP، ورسالة الـ SDK، وتقرير `diagnose()` كامل
-  /// زي ما الـ SDK كتبه (من غير ما نقصّه).
-  ///
-  /// ده اللي بيتعرض على الشاشة وقت الفشل، عشان السبب يبقى معروف من غير لوج.
-  Future<String> failureReport(TajweedError error) async {
-    final out = <String>[];
-    final cause = error.cause;
-    out.add('سبب الرفض: ${cause?.reason ?? '-'}'
-        '${cause?.stage != null ? ' / مكانه: ${cause!.stage}' : ''}');
-    out.add('كود الخطأ: ${error.code}'
-        '${cause?.httpStatus != null ? ' (HTTP ${cause!.httpStatus})' : ''}');
-    if (cause?.errorName != null) out.add('اسم الخطأ: ${cause!.errorName}');
-    if (cause?.errorCode != null) out.add('كود السيرفر: ${cause!.errorCode}');
-    out.add('رسالة SDK: ${error.message}');
-    final client = _client;
-    if (client == null) {
-      out.add('مفيش عميل مفتوح على السيرفر');
-      return out.join('\n');
-    }
-    try {
-      final d = await client.diagnose();
-      out.add('المفتاح مقبول؟ ${d.keyAccepted} — السبب: ${d.keyReason ?? '-'}');
-      out.add('SDK: ${d.sdkVersion}'
-          '${d.sdkLatest != null ? ' (الأحدث ${d.sdkLatest})' : ''}'
-          ' — الإعدادات: ${d.config}');
-      out.add('الموديل: ${d.modelVersion ?? '-'}'
-          ' — المحرك: ${d.backend ?? '-'} — المايك: ${d.microphone}');
-      if (d.lastError != null) out.add('آخر خطأ: ${d.lastError}');
-      out.add('تقرير SDK:\n${d.json}');
-    } catch (e) {
-      out.add('تعذّر قراءة تشخيص الـ SDK: $e');
-    }
-    return out.join('\n');
-  }
-
   /// One take from the SDK's own microphone. The SDK asks for the permission
   /// itself; a refusal comes back as `microphone_denied`.
   Future<TajweedSession> listen({
