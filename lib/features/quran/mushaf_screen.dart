@@ -4,7 +4,6 @@ import 'package:get/get.dart';
 import 'logic/mushaf_controller.dart';
 import 'logic/quran_audio_controller.dart';
 import 'logic/reader_correction_mixin.dart';
-import 'logic/tasmee_controller.dart';
 import 'widgets/quran_page_widget.dart';
 import 'widgets/reader_correction_bar.dart';
 import 'tasmee_screen.dart';

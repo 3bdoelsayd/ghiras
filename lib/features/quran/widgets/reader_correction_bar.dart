@@ -40,8 +40,15 @@ class ReaderCorrectionBar extends StatelessWidget {
                 : 'الكلمة الصحيحة: "$correct"')
             : (msg.isEmpty ? 'قراءة مع التصحيح' : msg);
         // رسالة الخطأ نفسها فيها الكلمة الصح، فالسطر التاني بيقول المطلوب
-        // بس بدل ما نكرّرها.
-        final subtitle = hasError && correct.isNotEmpty ? 'اقراها صح وكرّرها' : null;
+        // بس بدل ما نكرّرها. ومن غير خطأ بنعرض الصفحة اللي المطابقة شغالة
+        // عليها ورقم الكلمة اللي واقف عليها المؤشر.
+        final String subtitle = hasError && correct.isNotEmpty
+            ? 'اقراها صح وكرّرها'
+            : (tasmee.wordCount > 0
+                ? 'صفحة ${tasmee.pageNumber} · الكلمة '
+                    '${(tasmee.cursor.value + 1).clamp(1, tasmee.wordCount)} '
+                    'من ${tasmee.wordCount}'
+                : 'صفحة ${tasmee.pageNumber}');
         return Row(
           children: [
             Icon(
@@ -66,19 +73,17 @@ class ReaderCorrectionBar extends StatelessWidget {
                           hasError ? Colors.redAccent[700] : AppColors.textDark,
                     ),
                   ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'cairo',
-                        fontSize: 11,
-                        color: AppColors.textGrey,
-                      ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'cairo',
+                      fontSize: 11,
+                      color: AppColors.textGrey,
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),

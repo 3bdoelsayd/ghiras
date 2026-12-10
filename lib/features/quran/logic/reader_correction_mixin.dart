@@ -51,7 +51,22 @@ mixin ReaderCorrectionMixin<T extends StatefulWidget> on State<T> {
       });
       await created.load();
       if (!mounted || !readerWanted || readerTasmee != created) return;
+      if (!created.ready) {
+        // الصفحة اتجهّزت ناقصة: نقول للمستخدم ليه، بدل شريط ساكت.
+        if (created.message.value.isEmpty) {
+          created.message.value =
+              'تعذّر تجهيز الصفحة لوضع القراءة — جرّب صفحة تانية';
+        }
+        return;
+      }
       await created.start();
+    } catch (e) {
+      // أي خطأ في التجهيز أو التشغيل يبان في الشريط، ما يموتش في السكات.
+      final shown = readerTasmee;
+      if (shown != null && shown.message.value.isEmpty) {
+        shown.message.value = 'تعذّر تشغيل وضع القراءة — اقفل وافتح تاني';
+      }
+      debugPrint('[reader] start failed: $e');
     } finally {
       _readerBusy = false;
     }

@@ -58,6 +58,13 @@ class TasmeeController {
 
   final int pageNumber;
 
+  /// الصفحة اتجهّزت والمطابقة جاهزة (أو لسه). الشريط بيستخدمها عشان يقول
+  /// للمستخدم ليه الوضع مشتغلش، بدل ما يفضل ساكت.
+  bool get ready => _judge != null;
+
+  /// عدد كلمات الصفحة اللي المطابقة بتمشي عليها.
+  int get wordCount => _recited.length;
+
   /// وضع «قراءة مع التصحيح» في صفحة المصحف: النص كله ظاهر من الأول والمؤشر
   /// بيتحرك عليه، لأن اللي بيقرا من المكتوب مش بيسمّع حفظ. صفحة التسميع
   /// بتفضل زي ما هي: بتخفي اللي جاي.
@@ -326,7 +333,13 @@ class TasmeeController {
     // اللون بس، من غير underline وتقيل، عشان الكلمة ما تغيّرش عرضها وهي
     // بتتنقل — السطر مايتحركش والمؤشر ما يقفزش.
     if (w.matchIndex == cursor.value) {
-      return TextStyle(color: TasmeeColors.correctFor(isDark));
+      // المؤشر: لون أخضر وخلفية خضرا خفيفة، عشان يتشاف وسط نص كله بنفس
+      // اللون من غير ما عرض الكلمة يتغير (الخلفية مش بتزحزح السطر).
+      final cursorColor = TasmeeColors.correctFor(isDark);
+      return TextStyle(
+        color: cursorColor,
+        backgroundColor: cursorColor.withOpacity(isDark ? 0.24 : 0.18),
+      );
     }
 
     // اللي قراه خلاص بيفضل مكتوب أسود، حتى لو رجع لورا يعيد آية.
@@ -653,8 +666,12 @@ class TasmeeController {
     _lastRefused = false;
     if (target > cursor.value) {
       final advance = target - cursor.value;
-      // كل تقدم لازم يكون مسنود بوحدات اتسمعت صح (≈ 3 وحدات لكل كلمة).
-      if (result.exactUnits >= advance * 3) {
+      // كل تقدم لازم يكون مسنود بوحدات اتسمعت صح. الرقم ده مش بيدقق أكتر
+      // من كده لأن الجزء الواحد بيغطي كلمتين تلاتة بس: لو طلبنا ٣ وحدات
+      // لكل كلمة، جزء صح ١٠٠٪ كان بيترفض، والكلمات اللي فيه ما تتسمعش
+      // تاني، فالمؤشر كان بيقف للأبد. `cursorLimit` فوق هو اللي بيحكم
+      // إن المدى نفسه اتسمع (تلتين وحداته على الأقل).
+      if (result.exactUnits >= advance * 2) {
         cursor.value = target;
         done.value = target;
         if (cursor.value > furthest.value) furthest.value = cursor.value;
@@ -702,9 +719,27 @@ class TasmeeController {
     // جزء ممكن تعدّي بعيد، وما ينفعش نعلّم على كلمة هو ماوصللهاش.
     if (cursorValue < pos) return; // لسه مسمعناش الكلمة
     final judged = result.words[pos];
-    if (!judged.flagged) {
+    // ما نمسحش الخطأ لمجرد إن الجزء اللي بعده ما علّمش على الكلمة: لازم
+    // يكون فيه دليل إنه قالها (وحدات اتطابقت) أو الشوط خلص، وإلا الأحمر
+    // كان بيتشال في نفس اللحظة قبل ما يسمع التصحيح.
+    if (!judged.flagged && (judged.exact > 0 || finalChunk)) {
       _clearError();
       _retryCount = 0;
+      // الكلمة اللي كان عليها الخطأ اتقرأت صح: المؤشر لازم يعدّيها. من غير
+      // كده بيفضل واقف عليها والرسالة بتقول «صحيح! كمّل» — وهو بيقول الكلمة
+      // صح تاني والمؤشر مايتحركش.
+      final next = cursorAfterClearedError(
+        cursorValue: cursor.value,
+        pos: pos,
+        wordCount: _recited.length,
+      );
+      if (next > cursor.value) {
+        cursor.value = next;
+        done.value = next;
+        if (next > furthest.value) furthest.value = next;
+        _lastTarget = next;
+        _lastRefused = false;
+      }
       message.value = 'صحيح! كمّل ✅';
       return;
     }
@@ -789,12 +824,21 @@ class TasmeeController {
     final w = _recited[pos];
     _holdForAudio = true;
     try {
-      await _restorePlaybackSession();
+      // كل خطوة ليها سقف وقت: الصوت لو اتعلّق كان بيقفل المايك للأبد
+      // والتسميع ما بيكملش.
+      await _restorePlaybackSession()
+          .timeout(const Duration(seconds: 2), onTimeout: () {});
       // الكلمة الغلط لوحدها هي الأصل؛ الآية كلها بديل.
-      if (await _playWordOnly(w)) return;
+      if (await _playWordOnly(w)
+          .timeout(const Duration(seconds: 5), onTimeout: () => false)) {
+        return;
+      }
       final player = _player();
-      await player.playAyah(w.surah, w.ayah, reciter: _reciter());
-      await _awaitPlayback(player);
+      await player
+          .playAyah(w.surah, w.ayah, reciter: _reciter())
+          .timeout(const Duration(seconds: 5), onTimeout: () {});
+      await _awaitPlayback(player)
+          .timeout(const Duration(seconds: 25), onTimeout: () {});
     } catch (_) {
       // مفيش نت أو مفيش ملف: بنكمل من غير الصوت.
     } finally {
@@ -1012,6 +1056,19 @@ int furthestReached({
 /// كلمات المطابقة. المؤشر ما بيعديش آخر كلمة فيها وحدات اتسمعت، وما بيقفزش
 /// على كلام ما اتسمعش في النص: لو الدليل في المدى قليل، بيقف عند آخر كلمة
 /// ورا بعضها فيها دليل (الكلمة اللي اتخطّاها بتتعلّم لوحدها).
+/// المؤشر بعد ما كلمة كان عليها خطأ تتقرأ صح: لازم يعدّيها، وإلا بيفضل
+/// واقف عليها والرسالة بتقول «صحيح! كمّل». ما بيرجعش لورا ولا بيعدّي آخر
+/// كلمة في الصفحة.
+int cursorAfterClearedError({
+  required int cursorValue,
+  required int pos,
+  required int wordCount,
+}) {
+  if (pos < cursorValue) return cursorValue;
+  if (pos >= wordCount) return cursorValue;
+  return pos + 1;
+}
+
 int cursorLimit({
   required int cursorValue,
   required int cursorWord,
@@ -1059,9 +1116,21 @@ int cursorLimit({
     return target;
   }
 
+  // الكلمة اللي عدّت من غير وحدات مسموعة ما توقفش المؤشر للأبد: بنعدي
+  // كلمة أو اتنين من غير دليل (الكشف هيعلم عليها لو كانت غلط)، لكن تلات
+  // ورا بعض معناها إنه لسه ماوصلش ليها، فبنقف. قبل كده كلمة واحدة ناقصة
+  // كانت بتجمّد المؤشر على طول: هو بيقرا صح والكلمة ما بتتحركش.
   var reach = cursorValue;
+  var misses = 0;
+  final reachLimit = cursorValue + cap;
   for (var w = cursorValue + 1; w <= lastHeard && w < aligned.length; w++) {
-    if (aligned[w].exact == 0) break;
+    if (w > reachLimit) break;
+    if (aligned[w].exact == 0) {
+      misses++;
+      if (misses >= 4) break;
+      continue;
+    }
+    misses = 0;
     reach = w;
   }
   return reach;
