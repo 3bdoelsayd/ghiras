@@ -369,15 +369,20 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
 
   Widget _buildBasmala(bool isDark) {
     final bool isSpecialPage = widget.pageNumber <= 2;
+    // وقت التسميع أو القراءة مع التصحيح البسملة بتترسم بلون النص العادي:
+    // لونها الأخضر كان بيتلخبط مع مؤشر الكلمة اللي بيتقراها.
+    final Color tint = widget.tasmee != null
+        ? AppColors.textDark
+        : (isSpecialPage
+            ? AppColors.primary
+            : AppColors.primary.withOpacity(0.9));
     return SizedBox(
       width: double.infinity,
       height: isSpecialPage ? 46 : 36,
       child: Image.asset(
         'assets/images/Basmala.png',
         fit: BoxFit.contain,
-        color: isSpecialPage
-            ? AppColors.primary
-            : AppColors.primary.withOpacity(0.9),
+        color: tint,
       ),
     );
   }
