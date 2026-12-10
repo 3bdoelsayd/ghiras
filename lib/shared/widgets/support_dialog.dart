@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -15,6 +17,12 @@ class SupportDialog extends StatelessWidget {
     );
   }
 
+  /// لينك التقييم للمتجر اللي إحنا عليه، أو فاضي لو مفيش صفحة للمتجر ده.
+  String get _rateLink =>
+      defaultTargetPlatform == TargetPlatform.iOS
+          ? AppStrings.appStoreAppleLink
+          : AppStrings.appStoreLink;
+
   @override
   Widget build(BuildContext context) {
     AppColors.syncOf(context);
@@ -25,9 +33,12 @@ class SupportDialog extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)
       ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      // الصفوف بقت تلاتة، فبنخلي المحتوى يتزحلق بدل ما يطفح على الشاشات
+      // القصيرة (زي iPhone SE).
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
@@ -55,20 +66,24 @@ class SupportDialog extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           
-          // خيار التقييم
-          _buildOption(
-            icon: Icons.star_rate_rounded,
-            title: "تقييم التطبيق",
-            subtitle: "قيمنا بـ 5 نجوم على المتجر",
-            color: Colors.amber,
-            onTap: () async {
-              final Uri url = Uri.parse(AppStrings.appStoreLink);
-              if (await canLaunchUrl(url)) {
-                await launchUrl(url, mode: LaunchMode.externalApplication);
-              }
-            },
-          ),
-          const SizedBox(height: 12),
+          // خيار التقييم: على أندرويد Google Play، وعلى iOS الـ App Store.
+          // ولحد ما يبقى للتطبيق صفحة على App Store، الصف بيختفي على iOS
+          // بدل ما يوديه متجر تاني.
+          if (_rateLink.isNotEmpty) ...[
+            _buildOption(
+              icon: Icons.star_rate_rounded,
+              title: "تقييم التطبيق",
+              subtitle: "قيمنا بـ 5 نجوم على المتجر",
+              color: Colors.amber,
+              onTap: () async {
+                final Uri url = Uri.parse(_rateLink);
+                if (await canLaunchUrl(url)) {
+                  await launchUrl(url, mode: LaunchMode.externalApplication);
+                }
+              },
+            ),
+            const SizedBox(height: 12),
+          ],
 
           // خيار فودافون كاش
           _buildOption(
@@ -79,7 +94,20 @@ class SupportDialog extends StatelessWidget {
             isCopyable: true,
             copyValue: "01070753891",
           ),
-        ],
+            const SizedBox(height: 12),
+
+            // خيار انستا باي: العنوان نص وبيتنسخ. مفيش QR دلوقتي — الـ payload
+          // بتاعه بيتولّد من تطبيق انستا باي، ولو اتعمل بعدين بيتحط هنا.
+            _buildOption(
+              icon: Icons.account_balance_wallet_rounded,
+              title: "انستا باي",
+              subtitle: AppStrings.instaPayAddress,
+              color: Colors.deepPurple,
+              isCopyable: true,
+              copyValue: AppStrings.instaPayAddress,
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
@@ -127,7 +155,15 @@ class SupportDialog extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14)),
-                  Text(subtitle, style: TextStyle(fontSize: 11, color: AppColors.textGrey)),
+                  // العنوان الطويل (زي انستا باي) بيتصغّر عشان يبان في سطر
+                  // واحد بدل ما يتقطع في النص.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(subtitle,
+                        maxLines: 1,
+                        style: TextStyle(fontSize: 11, color: AppColors.textGrey)),
+                  ),
                 ],
               ),
             ),
