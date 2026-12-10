@@ -43,24 +43,31 @@ void main() {
     }
   });
 
-  test('الصفحة بتفتح على أول كلمة بس، والباقي مخفي', () {
+  test('صفحة التسميع: الصفحة بتفتح على أول كلمة والباقي مخفي', () {
+    // التسميع من الحفظ: اللي جاي مخفي، وده اللي هو عايزه في صفحة التسميع.
     final c = controllerWith(0);
     expect(styleAt(c, 0).color, TasmeeColors.correct);
     expect(styleAt(c, 1).color!.a, 0);
     expect(styleAt(c, 2).color!.a, 0);
   });
 
-  test('الكلمة اللي اتقالت بتفضل مكتوبة أسود واللي بعدها بتظهر', () {
+  test('صفحة التسميع: الكلمة اللي اتقالت بتبقى أسود واللي بعدها بتظهر', () {
     final c = controllerWith(1);
     expect(styleAt(c, 0).color, Colors.black);
     expect(styleAt(c, 1).color, TasmeeColors.correct);
     expect(styleAt(c, 2).color!.a, 0);
   });
 
-  test('مفيش كلمة قدام أبعد نقطة وصلها ظاهرة', () {
-    final c = controllerWith(0, furthestValue: 1);
-    expect(styleAt(c, 2).color!.a, 0);
-    expect(styleAt(c, 3).color!.a, 0);
+  test('وضع القراءة في صفحة المصحف: النص كله مكتوب ومفيش كلمة بتتشال', () {
+    // ده اللي طلبه: دوس المايك في صفحة القرآن والنص يفضل مكتوب.
+    final c = controllerWith(1, furthestValue: 1, revealAll: true);
+    for (var i = 0; i < 4; i++) {
+      expect(styleAt(c, i).color!.a, 1, reason: 'الكلمة $i لازم تفضل مكتوبة');
+    }
+    expect(styleAt(c, 0).color, Colors.black);
+    expect(styleAt(c, 1).color, TasmeeColors.correct);
+    expect(styleAt(c, 2).color, Colors.black);
+    expect(styleAt(c, 3).color, Colors.black);
   });
 
   test('الرجوع لورا بيحرك الأخضر بس، ومبيمسحش اللي وصل له', () {
@@ -71,21 +78,8 @@ void main() {
     expect(styleAt(c, 3).color, Colors.black);
   });
 
-  test('وضع القراءة: النص كله ظاهر، مفيش كلمة مخفية قدامه', () {
-    // «قراءة مع التصحيح» في صفحة المصحف: القرآن مكتوب وثابت من الأول.
-    final c = controllerWith(1, furthestValue: 1, revealAll: true);
-    for (var i = 0; i < 4; i++) {
-      expect(styleAt(c, i).color!.a, 1,
-          reason: 'الكلمة $i لازم تكون ظاهرة في وضع القراءة');
-    }
-    expect(styleAt(c, 0).color, Colors.black);
-    expect(styleAt(c, 1).color, TasmeeColors.correct);
-    expect(styleAt(c, 2).color, Colors.black);
-    expect(styleAt(c, 3).color, Colors.black);
-  });
-
-  test('وضع القراءة: الغلط لسه أحمر زي التسميع', () {
-    final c = controllerWith(1, revealAll: true);
+  test('الغلط أحمر في وضع القراءة كمان', () {
+    final c = controllerWith(1);
     c.errorPos.value = 2;
     expect(styleAt(c, 2).backgroundColor, TasmeeColors.wrong);
   });

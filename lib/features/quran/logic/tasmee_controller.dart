@@ -58,9 +58,9 @@ class TasmeeController {
 
   final int pageNumber;
 
-  /// وضع «قراءة مع التصحيح»: النص كله ظاهر من أول الصفحة، والمؤشر بيتحرك
-  /// أخضر على الكلمة اللي بيقراها، والغلط بيحمّر — من غير ما الكلمات اللي
-  /// قدامه تتشال. التسميع العادي هو اللي بيخفي اللي جاي لأنه اختبار حفظ.
+  /// وضع «قراءة مع التصحيح» في صفحة المصحف: النص كله ظاهر من الأول والمؤشر
+  /// بيتحرك عليه، لأن اللي بيقرا من المكتوب مش بيسمّع حفظ. صفحة التسميع
+  /// بتفضل زي ما هي: بتخفي اللي جاي.
   final bool revealAll;
 
   /// من غير أي صوت: مفيش تشغيل للكلمة الصح ولا للآية. وضع القراءة في صفحة
@@ -120,6 +120,10 @@ class TasmeeController {
 
   bool _active = false;
 
+  /// اللوب اللي بيشغّل الشوطات. اتنين لوب مع بعض بيخنقوا المايك: التاني
+  /// بيلاقي الأول لسه ماسك الجلسة، فالشوط الجديد بيقوم من غير صوت.
+  Future<void>? _loop;
+
   /// آخر كلمة مسموحة للتعليم في الجلسة الحالية: اللي بدأت منها.
   int _base = 0;
 
@@ -137,6 +141,9 @@ class TasmeeController {
   final playingSurah = Rxn<int>();
 
   int _speechChunks = 0;
+
+  /// محاولات فتح المايك اللي فشلت ورا بعضها.
+  int _listenFailures = 0;
 
   /// آخر مطابقة، عشان «خلصت» تتأكد إن الصفحة اتقرأت فعلاً مش بس المؤشر وصل.
   AlignmentResult? _lastResult;
@@ -176,8 +183,12 @@ class TasmeeController {
     if (defaultTargetPlatform != TargetPlatform.iOS) return;
     try {
       final session = await AudioSession.instance;
+      // الفئة بس، من غير تفعيل. تفعيل الجلسة هنا (setActive(true)) بين
+      // الشوطين بيقفل مسار الإدخال بتاع المايك، والشوط اللي بعده بيقوم
+      // من غير ما يسمع حاجة — والمحرك بيفضل ساكت والنص بيقف مكانه.
+      // التشغيل نفسه (audioplayers) بيفعّل الجلسة لوحده لما يشتغل، وبيقفلها
+      // لما يخلص، فمش محتاجين نفعّلها إحنا.
       await session.configure(const AudioSessionConfiguration.music());
-      await session.setActive(true);
     } catch (_) {}
   }
 
@@ -324,7 +335,7 @@ class TasmeeController {
     // وضع القراءة: النص كله مكتوب وثابت، مفيش كلمة بتتشال.
     if (revealAll) return TextStyle(color: normal);
 
-    // اللي لسه ماوصلوش مخفي: التسميع اختبار، ما ينفعش يقرا اللي جاي.
+    // صفحة التسميع: اللي لسه ماوصلوش مخفي، لأنه بيسمّع من حفظه.
     return const TextStyle(
       color: Colors.transparent,
       decoration: TextDecoration.none,
@@ -403,10 +414,28 @@ class TasmeeController {
       engineLoading.value = false;
     }
 
+    // لو فيه لوب قديم لسه بيقفل جلسته، بنستناه يسيب المايك قبل ما نفتح
+    // واحد جديد. ده اللي كان بيخلّي «وقف وبعدين شغّل» مابيشتغلش على iOS:
+    // اللوب القديم كان بيفضل شغال، والشوط الجديد بيلاقي المايك مشغول.
+    final previous = _loop;
+    if (previous != null) {
+      try {
+        await previous.timeout(const Duration(seconds: 3));
+      } catch (_) {}
+    }
+    if (_active) return;
+
+    _holdForAudio = false;
+    _replayPos = null;
+    _takeOver = false;
     _active = true;
     listening.value = true;
     message.value = 'جاري الاستماع... اقرأ الآن';
-    unawaited(_runTakes());
+    final loop = _runTakes();
+    _loop = loop;
+    unawaited(loop.whenComplete(() {
+      if (identical(_loop, loop)) _loop = null;
+    }));
   }
 
   /// فحص المحرك من غير المايك: عيّنة صوت جاهزة من الـ SDK بتمر على نفس
@@ -476,12 +505,21 @@ class TasmeeController {
         TajweedSession session;
         try {
           session = await _service.listen(model: model);
+          _listenFailures = 0;
         } on TajweedError catch (e) {
           message.value = tasmeeMessageFor(e.code);
           break;
         } catch (_) {
-          message.value = 'حصلت مشكلة في تشغيل المايك';
-          break;
+          // فشل عابر في فتح المايك (جلسة صوت لسه بتتقفل بعد شوط أو تشغيل):
+          // بنحاول تاني بدل ما نوقف التسميع كله. المحاولات المتكررة بس هي
+          // اللي بتوقف.
+          _listenFailures++;
+          if (_listenFailures >= 3) {
+            message.value = 'حصلت مشكلة في تشغيل المايك';
+            break;
+          }
+          await Future.delayed(const Duration(milliseconds: 400));
+          continue;
         }
         _session = session;
 
@@ -548,7 +586,8 @@ class TasmeeController {
     } catch (_) {
       message.value = 'حصلت مشكلة في التسميع، اضغط ابدأ تاني';
     } finally {
-      listening.value = false;
+      // لو حد شغّل من جديد في الوقت ده، الحالة بتاعته هي اللي تفضل.
+      if (!_active) listening.value = false;
     }
   }
 

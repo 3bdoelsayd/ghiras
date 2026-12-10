@@ -7,6 +7,8 @@ import 'data/page_surah_map.dart';
 import 'widgets/quran_page_widget.dart';
 import 'logic/mushaf_controller.dart';
 import 'logic/quran_audio_controller.dart';
+import 'logic/reader_correction_mixin.dart';
+import 'widgets/reader_correction_bar.dart';
 import 'tasmee_screen.dart';
 import '../khatmah/logic/khatmah_controller.dart';
 import '../../core/services/sleep_timer_service.dart';
@@ -22,7 +24,8 @@ class MushafReader extends StatefulWidget {
   State<MushafReader> createState() => _MushafReaderState();
 }
 
-class _MushafReaderState extends State<MushafReader> {
+class _MushafReaderState extends State<MushafReader>
+    with ReaderCorrectionMixin<MushafReader> {
   late PageController _pageController;
   late int _currentPage;
   late Box _settingsBox;
@@ -53,6 +56,7 @@ class _MushafReaderState extends State<MushafReader> {
 
   @override
   void dispose() {
+    disposeReader();
     if (Get.isRegistered<QuranAudioController>()) {
       Get.find<QuranAudioController>().stop();
     }
@@ -72,6 +76,7 @@ class _MushafReaderState extends State<MushafReader> {
   void _onPageChanged(int index) {
     if (!mounted) return;
     int newPage = index + 1;
+    onReaderPageChanged(newPage);
     setState(() => _currentPage = newPage);
     _settingsBox.put('last_quran_page', _currentPage);
     _trackDailyWird(_currentPage);
@@ -296,17 +301,14 @@ class _MushafReaderState extends State<MushafReader> {
         IconThemeData(color: AppColors.textDark, size: 20),
         actions: [
           IconButton(
-            tooltip: 'تسميع',
+            tooltip: readerWanted
+                ? 'إيقاف القراءة مع التصحيح'
+                : 'قراءة مع التصحيح',
             icon: Icon(
-              Icons.mic_rounded,
-              color: AppColors.textDark,
+              readerWanted ? Icons.stop_circle_rounded : Icons.mic_rounded,
+              color: readerWanted ? Colors.redAccent : AppColors.textDark,
             ),
-            onPressed: () {
-              if (_currentPage < 1) return;
-              Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => TasmeeScreen(pageNumber: _currentPage),
-              ));
-            },
+            onPressed: () => toggleReader(_currentPage),
           ),
           Obx(() {
             final controller = Get.find<MushafController>();
@@ -378,7 +380,12 @@ class _MushafReaderState extends State<MushafReader> {
             onPageChanged: _onPageChanged,
             itemBuilder: (context, index) {
               return QuranPageWidget(
-                  key: ValueKey(index), pageNumber: index + 1);
+                key: ValueKey(index),
+                pageNumber: index + 1,
+                tasmee: (readerTasmee != null && index + 1 == readerPage)
+                    ? readerTasmee
+                    : null,
+              );
             },
           ),
           if (widget.khatmahId != null)
@@ -409,7 +416,7 @@ class _MushafReaderState extends State<MushafReader> {
             final audioController = Get.find<QuranAudioController>();
             if (audioController.currentSurah.value != 0) {
               return Positioned(
-                bottom: 20,
+                bottom: readerTasmee != null ? 96 : 20,
                 left: 20,
                 right: 20,
                 child: Center(
@@ -422,6 +429,21 @@ class _MushafReaderState extends State<MushafReader> {
             }
             return const SizedBox.shrink();
           }),
+          if (readerTasmee != null)
+            Positioned(
+              bottom: 16,
+              left: 12,
+              right: 12,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: ReaderCorrectionBar(
+                    tasmee: readerTasmee!,
+                    onExit: exitReader,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

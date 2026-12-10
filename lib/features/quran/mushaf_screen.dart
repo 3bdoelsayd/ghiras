@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'logic/mushaf_controller.dart';
 import 'logic/quran_audio_controller.dart';
+import 'logic/reader_correction_mixin.dart';
 import 'logic/tasmee_controller.dart';
-import 'logic/tasmee_dependencies.dart';
 import 'widgets/quran_page_widget.dart';
 import 'widgets/reader_correction_bar.dart';
 import 'tasmee_screen.dart';
@@ -22,22 +22,12 @@ class MushafScreen extends StatefulWidget {
   State<MushafScreen> createState() => _MushafScreenState();
 }
 
-class _MushafScreenState extends State<MushafScreen> {
+class _MushafScreenState extends State<MushafScreen>
+    with ReaderCorrectionMixin<MushafScreen> {
   late PageController _pageController;
   bool _showAppBar = true;
   bool _isTransitionFinished = false;
 
-  /// «قراءة مع التصحيح»: نفس محرك التسميع، بس النص ظاهر كله من الأول
-  /// والمؤشر بيتحرك أخضر والغلط بيحمّر. من غير أي صوت قارئ — الصوت مكانه
-  /// صفحة التسميع.
-  TasmeeController? _reader;
-
-  /// الصفحة اللي الكنترولر ده متعمل عليها (رقم صفحة المصحف).
-  int? _readerPage;
-
-  /// الوضع مطلوب حتى لو الكنترولر لسه بيتجهّز أو بيتنقل لصفحة تانية.
-  bool _readerWanted = false;
-  bool _readerBusy = false;
 
   @override
   void initState() {
@@ -66,13 +56,7 @@ class _MushafScreenState extends State<MushafScreen> {
 
   @override
   void dispose() {
-    _readerWanted = false;
-    final reader = _reader;
-    _reader = null;
-    if (reader != null) {
-      reader.stop();
-      reader.dispose();
-    }
+    disposeReader();
     _pageController.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
@@ -98,25 +82,14 @@ class _MushafScreenState extends State<MushafScreen> {
         centerTitle: true,
         actions: [
           IconButton(
-            tooltip: _readerWanted
+            tooltip: readerWanted
                 ? 'إيقاف القراءة مع التصحيح'
                 : 'قراءة مع التصحيح',
-            icon: Icon(_readerWanted
+            icon: Icon(readerWanted
                 ? Icons.stop_circle_rounded
-                : Icons.record_voice_over_rounded),
-            color: _readerWanted ? Colors.redAccent : null,
-            onPressed: _toggleReader,
-          ),
-          IconButton(
-            tooltip: 'تسميع',
-            icon: const Icon(Icons.mic_rounded),
-            onPressed: () {
-              final page = controller.currentPage.value;
-              if (page < 1) return;
-              Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => TasmeeScreen(pageNumber: page),
-              ));
-            },
+                : Icons.mic_rounded),
+            color: readerWanted ? Colors.redAccent : null,
+            onPressed: () => toggleReader(_visibleIndex),
           ),
           Obx(() {
             final bool isSaved = controller.hasFasil(controller.currentPage.value);
@@ -187,7 +160,7 @@ class _MushafScreenState extends State<MushafScreen> {
                       } else {
                         controller.onPageChanged(index - 1);
                       }
-                      _onReaderPageChanged(index);
+                      onReaderPageChanged(index);
                     },
                     itemBuilder: (context, index) {
                       if (!_isTransitionFinished) {
@@ -199,8 +172,9 @@ class _MushafScreenState extends State<MushafScreen> {
                       return RepaintBoundary(
                         child: QuranPageWidget(
                           pageNumber: index,
-                          tasmee: (_reader != null && index == _readerPage)
-                              ? _reader
+                          tasmee: (readerTasmee != null &&
+                                  index == readerPage)
+                              ? readerTasmee
                               : null,
                         ),
                       );
@@ -210,7 +184,7 @@ class _MushafScreenState extends State<MushafScreen> {
             ),
             Obx(() => audioController.currentSurah.value != 0
                 ? Positioned(
-              bottom: _reader != null ? 96 : 20,
+              bottom: readerTasmee != null ? 96 : 20,
               left: 20,
               right: 20,
               child: Center(
@@ -221,7 +195,7 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
             )
                 : const SizedBox.shrink()),
-            if (_reader != null)
+            if (readerTasmee != null)
               Positioned(
                 bottom: 16,
                 left: 12,
@@ -230,8 +204,8 @@ class _MushafScreenState extends State<MushafScreen> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 520),
                     child: ReaderCorrectionBar(
-                      tasmee: _reader!,
-                      onExit: _toggleReader,
+                      tasmee: readerTasmee!,
+                      onExit: exitReader,
                     ),
                   ),
                 ),
@@ -242,80 +216,10 @@ class _MushafScreenState extends State<MushafScreen> {
     );
   }
 
-  // ─── وضع «قراءة مع التصحيح» ───────────────────────────────────────────────
-
   /// رقم الصفحة اللي على الشاشة دلوقتي (0 = الغلاف).
   int get _visibleIndex {
     if (!_pageController.hasClients) return 0;
     return (_pageController.page ?? 0).round();
-  }
-
-  Future<void> _toggleReader() async {
-    if (_readerWanted) {
-      setState(() => _readerWanted = false);
-      await _stopReader();
-      return;
-    }
-    final index = _visibleIndex;
-    if (index < 1) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('افتح صفحة من المصحف الأول',
-            textAlign: TextAlign.center),
-        duration: Duration(seconds: 2),
-      ));
-      return;
-    }
-    setState(() => _readerWanted = true);
-    await _startReader(index);
-  }
-
-  Future<void> _startReader(int pageNumber) async {
-    if (_readerBusy) return;
-    _readerBusy = true;
-    try {
-      ensureTasmeeDependencies();
-      final created = TasmeeController(pageNumber,
-          revealAll: true, silent: true);
-      if (!mounted || !_readerWanted) return;
-      setState(() {
-        _reader = created;
-        _readerPage = pageNumber;
-      });
-      await created.load();
-      if (!mounted || !_readerWanted || _reader != created) return;
-      await created.start();
-    } finally {
-      _readerBusy = false;
-    }
-  }
-
-  Future<void> _stopReader() async {
-    final current = _reader;
-    if (current == null) return;
-    setState(() {
-      _reader = null;
-      _readerPage = null;
-    });
-    current.stop();
-    current.dispose();
-  }
-
-  /// قلب الصفحة في وضع القراءة: الكنترولر بيتنقل للصفحة الجديدة.
-  void _onReaderPageChanged(int index) {
-    if (!_readerWanted) return;
-    if (index < 1) {
-      _readerWanted = false;
-      _stopReader();
-      return;
-    }
-    if (index == _readerPage) return;
-    _stopReader().whenComplete(() {
-      // بنستنى الجلسة اللي فاتت تسيب المايك قبل ما نفتح واحدة جديدة.
-      Future.delayed(const Duration(milliseconds: 800), () {
-        if (!mounted || !_readerWanted || _reader != null) return;
-        _startReader(index);
-      });
-    });
   }
 
   Widget _buildCoverPage() {
