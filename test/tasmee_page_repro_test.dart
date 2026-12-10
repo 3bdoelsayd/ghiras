@@ -83,6 +83,35 @@ void main() {
     expect(cursor, judge.passage.wordCount - 1);
   });
 
+  test('البسملة قبل الآيات ما بتكسرش المطابقة', () {
+    // القارئ بيبدأ بالبسملة، والبسملة مش جزء من نص الصفحة في المتوقع.
+    final judge = TasmeeJudge.fromAyahs(ayat);
+    final basmala = [
+      for (final id in unitsOf(1, 1)) HeardUnit(id, 1.0),
+    ];
+    var cursor = 0;
+    const chunkWords = 3;
+    for (var wi = 0; wi < words.length; wi += chunkWords) {
+      final endWord = (wi + chunkWords).clamp(0, words.length);
+      final heard = <HeardUnit>[
+        if (wi == 0) ...basmala,
+        for (var w = wi; w < endWord; w++)
+          for (final id in words[w]) HeardUnit(id, 1.0),
+      ];
+      final result = judge.judgeHeard(heard, anchorWord: cursor);
+      final target = cursorLimit(
+        cursorValue: cursor,
+        cursorWord: result.cursorWord,
+        aligned: result.words,
+      );
+      if (target > cursor) {
+        final advance = target - cursor;
+        if (result.exactUnits >= advance * 2) cursor = target;
+      }
+    }
+    expect(cursor, judge.passage.wordCount - 1);
+  });
+
   test('كلمة غلط في النص ما بتجمّدش المؤشر', () {
     final judge = TasmeeJudge.fromAyahs(ayat);
     final cursor = recite(judge, words, wrongWords: {12, 13});
