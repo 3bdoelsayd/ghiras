@@ -190,6 +190,11 @@ class TasmeeController {
     } catch (_) {}
     // الجلسة اللي قفلت سابت فئة الصوت على .record، فبنرجّع التشغيل.
     await _restorePlaybackSession();
+    // القفل نفسه محتاج لحظة عند المحرك (فك الـAudioRecord). بنستنى بعد
+    // finish مش قبله: لو استنينا قبله، الجلسة ممكن تكون خلصت لوحدها في
+    // الوقت ده، والقفل بييجي متأخر وبيتصادم مع فتح المايك بتاع الشوط
+    // الجديد — والنتيجة شوط بيفتح ومابيوصلوش صوت (speech=false heard=0).
+    await Future.delayed(const Duration(milliseconds: 150));
   }
 
   /// iOS: محرك التسميع بيحط جلسة الصوت على `AVAudioSession.Category.record`
@@ -219,6 +224,9 @@ class TasmeeController {
   /// (المطابقة ضاعت، مثلاً البداية اتحسبت غلط)، والكلمات المتخطّاة ما
   /// تتعلّمش — الكشف بيقف عندها وهي اللي يقراها بعد كده.
   int _stuckChunks = 0;
+
+  /// شوطات ورا بعض المايك فيها مفتوح والمحرك مش واصلوش صوت.
+  int _deafTakes = 0;
   static const _maxRetries = 2;
 
   // ─── تحميل بيانات الصفحة ──────────────────────────────────────────────────
@@ -641,10 +649,20 @@ class TasmeeController {
             'speech=$_speechChunks maxHeard=$maxHeard cursor=${cursor.value} '
             'code=$endCode');
 
-        // الجلسة اللي خلصت لوحدها بيكون المحرك سابها، فمابنلغيهاش.
-        if (!ended) {
-          await Future.delayed(const Duration(milliseconds: 150));
+        // الشوط اللي ما فيهوش أي صوت خالص مع إنه جاب أجزاء: المايك مفتوح
+        // عند النظام بس الصوت مش واصل للمحرك. لو اتكرر شوطين ورا بعض،
+        // بنقوله يقفل الوضع ويفتحه تاني بدل ما يفضل يقرا ومافيش حاجة بتتكتب.
+        if (chunkCount > 5 && _speechChunks == 0) {
+          _deafTakes++;
+        } else if (_speechChunks > 0) {
+          _deafTakes = 0;
         }
+        if (_deafTakes >= 2) {
+          message.value =
+              'المايك مش واصل للمحرك — اقفل وضع القراءة وافتحه تاني';
+        }
+
+        // الجلسة اللي خلصت لوحدها بيكون المحرك سابها، فمابنلغيهاش.
         if (!ended) {
           await _endTake(session);
         }
@@ -654,12 +672,12 @@ class TasmeeController {
           message.value = tasmeeMessageFor(endCode!);
         }
         if (!_active) break;
-        // بين الشوطات: bentحرك على طول لو ده استئناف بعد خطأ/إعادة،
-        // وبنستنى بس ربع ثانية في الحالة العادية. المحرك نفسه بيحتاج
-        // لحظة يقفل الجلسة ويفتح ميك جديد، فصفر تأخير كان بيخلي
-        // الاستماع يقطع — بس ٣٠٠ms كانت بتحس إن التسميع وقف.
-        await Future.delayed(
-            Duration(milliseconds: _takeOver ? 80 : 120));
+        // بين الشوطات: بنستنى لحظة كفاية عشان المحرك يفك المايك بتاع الشوط
+        // اللي خلص ويفتح واحد جديد. ٣٠٠ms في الحالة العادية، وأقل شوية لو
+        // ده استئناف بعد خطأ/إعادة عشان ما يحسّش إن التسميع وقف. ولو
+        // الشوطين اللي فاتوا كانوا صامتين بنستنى أكتر.
+        final settleMs = _deafTakes >= 2 ? 1000 : (_takeOver ? 150 : 300);
+        await Future.delayed(Duration(milliseconds: settleMs));
       }
     } catch (_) {
       message.value = 'حصلت مشكلة في التسميع، اضغط ابدأ تاني';
@@ -1106,6 +1124,7 @@ class TasmeeController {
     stop();
     cursor.value = 0;
     _stuckChunks = 0;
+    _deafTakes = 0;
     done.value = 0;
     furthest.value = 0;
     _base = 0;
@@ -1139,12 +1158,22 @@ int furthestReached({
   final limit =
       cursorValue < result.words.length ? cursorValue : result.words.length - 1;
   var reach = currentFurthest;
+  var gap = 0;
   for (var w = reach + 1; w <= limit; w++) {
-    if (result.words[w].exact == 0) break;
+    if (result.words[w].exact == 0) {
+      gap++;
+      if (gap > maxGapWords) break;
+      continue;
+    }
+    gap = 0;
     reach = w;
   }
   return reach;
 }
+
+/// أقصى عدد كلمات ورا بعض من غير دليل بيعديها المؤشر والكشف. المحرك بيسقط
+/// كلمات وظيفية كتير، والتوقف عند أول سقوط كان بيجمّد التسميع.
+const int maxGapWords = 5;
 
 /// أبعد كلمة يقدر المؤشر يوصلها من غير ما يسبق اللي اتقال فعلاً.
 ///
@@ -1210,20 +1239,20 @@ int cursorLimit({
   // قبل كده كان مسموح يقفز على المدى كله لو تلتمين وحداته اتسمعت، فمطابقة
   // بعيدة (آية مكررة زي «فبأي آلاء ربكما تكذبان») كانت بتعدّي آيات كاملة
   // هو ما قرأهاش.
-  const maxSkippedWords = 2;
+  // المحرك بيسقط كلمات وظيفية كتير (مِن، ما، ثم...)، فلو وقفنا عند أول
+  // كلمة من غير دليل المؤشر بيقف خلاص والقارئ بيقرا ومافيش حاجة بتتكتب.
+  // بنعدي لحد [maxGapWords] كلمات ورا بعض من غير دليل، وأول ما نلاقي دليل
+  // بنكمّل منه. المتخطّي ما بيتعلّمش (مش أحمر ولا صح).
+  const maxGapWords = 5;
   var reach = cursorValue;
-  var skipped = 0;
+  var gap = 0;
   for (var w = cursorValue + 1; w <= target && w < aligned.length; w++) {
     if (aligned[w].exact == 0) {
-      skipped++;
-      if (skipped > maxSkippedWords) {
-        // قافل جزئين ورا بعض من غير أي حركة: بنسمح بقفزة إنقاذ، لكن
-        // الكلمات المتخطّاة ما تتعلّمش (الكشف بيقف عند أول واحدة فيهم).
-        if (stuckChunks < 2) return reach;
-        continue;
-      }
+      gap++;
+      if (gap > maxGapWords) break;
       continue;
     }
+    gap = 0;
     reach = w;
   }
   return reach;

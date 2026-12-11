@@ -57,12 +57,26 @@ void main() {
     expect(cursorLimit(cursorValue: 4, cursorWord: 12, aligned: aligned), 12);
   });
 
-  test('تلات كلمات من غير دليل: المؤشر بيقف عندهم', () {
-    final aligned = [
+  test('كلمات من غير دليل: المؤشر بيعديها لحد ٥ ورا بعض', () {
+    // المحرك بيسقط كلمات وظيفية كتير، فالتوقف عند أول سقوط بيجمّد التسميع.
+    final three = [
       for (var i = 0; i < 20; i++)
         word(i, exact: (i == 5 || i == 6 || i == 7) ? 0 : 6),
     ];
-    expect(cursorLimit(cursorValue: 4, cursorWord: 12, aligned: aligned), 4);
+    expect(cursorLimit(cursorValue: 4, cursorWord: 12, aligned: three), 12);
+
+    final five = [
+      for (var i = 0; i < 20; i++)
+        word(i, exact: (i >= 5 && i <= 9) ? 0 : 6),
+    ];
+    expect(cursorLimit(cursorValue: 4, cursorWord: 14, aligned: five), 14);
+
+    // ستة ورا بعض: ده كلام مش متسمع خالص، بنقف عنده.
+    final six = [
+      for (var i = 0; i < 20; i++)
+        word(i, exact: (i >= 5 && i <= 10) ? 0 : 6),
+    ];
+    expect(cursorLimit(cursorValue: 4, cursorWord: 14, aligned: six), 4);
   });
 
   test('بعد جزئين من غير حركة: قفزة إنقاذ مسموحة', () {
@@ -77,7 +91,7 @@ void main() {
     );
   });
 
-  test('الكشف بيقف عند أول كلمة ما اتسمعتش', () {
+  test('الكشف بيعدي الكلمات اللي ما اتسمعتش لحد ٥ ورا بعض', () {
     final words = [
       for (var i = 0; i < 20; i++)
         word(i, exact: (i == 5 || i == 6 || i == 7) ? 0 : 6),
@@ -90,8 +104,24 @@ void main() {
       touchedBandEdge: false,
     );
     expect(
-      furthestReached(
-          result: result, cursorValue: 12, currentFurthest: 3),
+      furthestReached(result: result, cursorValue: 12, currentFurthest: 3),
+      12,
+    );
+
+    // ستة ورا بعض: الكشف بيقف قبلهم.
+    final six = [
+      for (var i = 0; i < 20; i++)
+        word(i, exact: (i >= 5 && i <= 10) ? 0 : 6),
+    ];
+    final result2 = AlignmentResult(
+      words: six,
+      cursorWord: 14,
+      matchedUnits: 90,
+      totalCost: 0,
+      touchedBandEdge: false,
+    );
+    expect(
+      furthestReached(result: result2, cursorValue: 14, currentFurthest: 3),
       4,
     );
   });
