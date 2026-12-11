@@ -35,9 +35,22 @@ void main() {
       expect(page.image, startsWith('assets/onboarding/'));
       final file = File(page.image!);
       expect(file.existsSync(), isTrue, reason: page.image);
-      // الصور مضغوطة WebP، وكل واحدة أقل من 120 كيلوبايت.
-      expect(file.lengthSync(), lessThan(120 * 1024), reason: page.image);
+      // الصور WebP بجودة عالية (q92) ومقاسها كافي للشاشات الكبيرة،
+      // فسقف الحجم اتوسّع مع طلب الجودة العالية.
+      expect(file.lengthSync(), lessThan(400 * 1024), reason: page.image);
     }
+    // الترتيب المتفق عليه: شاب بالمصحف، ست بالسبحة، عجوز بالراديو،
+    // شاب بالتسميع، وبعدين الدعاء.
+    expect(
+      onboardingPages.map((OnboardingPage p) => p.image).toList(),
+      <String>[
+        'assets/onboarding/pose_young_phone_out.webp',
+        'assets/onboarding/pose_woman_phone_tasbeeh.webp',
+        'assets/onboarding/pose_old_radio.webp',
+        'assets/onboarding/pose_young_phone_tasmee.webp',
+        'assets/onboarding/pose_all_dua.webp',
+      ],
+    );
     // شاشة الدعاء: صورة التلاتة مع بعض صغيرة، والنص بس.
     expect(onboardingPages.last.layout, OnboardingLayout.plain);
     expect(onboardingPages.last.image, 'assets/onboarding/pose_all_dua.webp');

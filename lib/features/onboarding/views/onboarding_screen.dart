@@ -67,7 +67,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// ارتفاع الشخصية: رقم واحد لكل الشاشات، محسوب من ارتفاع الشاشة.
   /// المستخدم (١١ ديسمبر): «وحّد الطول، متتقلبش من شاشة لشاشة».
   static double characterHeight(BuildContext context) =>
-      (MediaQuery.of(context).size.height * 0.40).clamp(150.0, 330.0);
+      (MediaQuery.of(context).size.height * 0.40).clamp(150.0, 400.0);
 
   @override
   Widget build(BuildContext context) {
