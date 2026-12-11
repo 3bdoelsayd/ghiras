@@ -873,9 +873,19 @@ class TasmeeController {
       if (w.word > limit) break;
       if (w.word < _base) continue;
       if (!w.flagged) continue;
-      // تأكيد قبل الأحمر: نفس الكلمة لازم تتعلّم في جزئين ورا بعض، أو
-      // يكون الشوط خلص (سكوت/نهاية) — جزء واحد مش كفاية.
-      if (!_flagGate.confirm(w.word)) {
+      // تأكيد قبل الأحمر:
+      // ١) الكلمة اللي القارئ عدّاها بكلمتين والمطابقة لسه شايفاها «مختلفة»
+      //    (يعني قال حاجة تانية مكانها) — دي غلطة اتأكدت، لأنه كمّل والكلمة
+      //    مش مطابقة. القياس على تسجيل فيه كلمة غلط: الكلمة بتحمر، والقراية
+      //    النضيفة ما بتحمرش ولا كلمة.
+      // ٢) أو نفس الكلمة تتعلّم في جزئين ورا بعض.
+      // «متقالتش» (notRecited) مش بتعلّم بالمسافة: المحرك بيسقط كلمات كتير
+      // في التسجيل الحقيقي، وتحمريرها كان بيحمّر قراية صح.
+      final confirmedByDistance = redByDistance(
+        verdict: w.verdict,
+        passedBy: cursor.value - w.word,
+      );
+      if (!confirmedByDistance && !_flagGate.confirm(w.word)) {
         // ما اتأكدتش: في جزء عادي بنستنى الجزء اللي بعده. في آخر جزء مفيش
         // جزء بعده، فالكلمة ما تحمرش — وبنكمّل باقي الكلمات وفحص الإتمام
         // بدل ما نرجع من غير فحص.
@@ -1303,6 +1313,12 @@ const int maxStallChunks = 6;
 /// (مش سكوت) والمؤشر قعد [maxStallChunks] أجزاء من غير ما يتحرك.
 bool shouldForceSkip({required int stallChunks, required bool heardGrew}) =>
     heardGrew && stallChunks >= maxStallChunks;
+
+/// هل الكلمة تتحمر من المسافة؟ القارئ عدّاها بكلمتين والمطابقة لسه شايفاها
+/// «مختلفة» — يعني قال حاجة تانية مكانها. «متقالتش» ما تحمرش كده: المحرك
+/// بيسقط كلمات كتير في التسجيل الحقيقي، وتحمريرها كان بيحمّر قراية صح.
+bool redByDistance({required WordVerdict verdict, required int passedBy}) =>
+    passedBy >= 2 && verdict == WordVerdict.different;
 
 int cursorLimit({
   required int cursorValue,
