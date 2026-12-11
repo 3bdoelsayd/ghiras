@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/home/splash_screen.dart';
+import '../../features/onboarding/views/onboarding_screen.dart';
 import '../../features/ghiras/ghiras_screen.dart';
 import '../../features/prayer/prayer_screen.dart';
 import '../../features/athkar/athkar_screen.dart';
@@ -19,6 +20,7 @@ import '../../features/quran/views/reciters_page.dart';
 import '../../features/radio/views/radio_screen.dart';
 class AppRouter {
   static const String splash = '/splash';
+  static const String onboarding = '/onboarding';
   static const String home = '/';
   static const String ghiras = '/ghiras';
   static const String prayer = '/prayer';
@@ -43,6 +45,12 @@ class AppRouter {
       GoRoute(
         path: splash,
         builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: onboarding,
+        builder: (context, state) => OnboardingScreen(
+          onFinish: () => context.go(home),
+        ),
       ),
       GoRoute(
         path: home,

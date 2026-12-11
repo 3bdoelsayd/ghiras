@@ -5,6 +5,7 @@ import 'package:flutter_native_splash/flutter_native_splash.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/utils/app_router.dart';
+import '../onboarding/views/onboarding_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, this.navigateHome = true});
@@ -46,7 +47,10 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     if (widget.navigateHome) {
       Future.delayed(const Duration(milliseconds: 2000), () {
         if (mounted) {
-          context.go(AppRouter.home);
+          // شاشات الترحيب مرة واحدة: أول فتحة بعد التثبيت، وبعدها الرئيسية.
+          context.go(OnboardingSeen.value
+              ? AppRouter.home
+              : AppRouter.onboarding);
         }
       });
     }

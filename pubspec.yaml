@@ -94,6 +94,7 @@ flutter:
   assets:
     - assets/tasmee/units/
     - assets/images/
+    - assets/onboarding/
     - assets/json/
     - assets/audio/
     - assets/audio/reciters/
