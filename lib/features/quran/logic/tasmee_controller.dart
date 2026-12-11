@@ -695,6 +695,9 @@ class TasmeeController {
   }
 
   void _onChunk(TajweedChunk chunk) {
+    // بعد الإيقاف أو الخروج من الشاشة مفيش حكم على أي جزء: الجلسة بتتقفل
+    // والجزء اللي في الطريق ما يحركش المؤشر.
+    if (!_active) return;
     final judge = _judge;
     if (judge == null) return;
     final decoded = chunk.decoded;
@@ -785,7 +788,11 @@ class TasmeeController {
       // لكل كلمة، جزء صح ١٠٠٪ كان بيترفض، والكلمات اللي فيه ما تتسمعش
       // تاني، فالمؤشر كان بيقف للأبد. `cursorLimit` فوق هو اللي بيحكم
       // إن المدى نفسه اتسمع (كلمة ورا كلمة، بسقف كلمتين من غير دليل).
-      if (result.exactUnits >= advance * 2) {
+      // الدليل بيتقاس على المدى اللي بنتقدمه نفسه، مش على الصفحة كلها:
+      // exactUnits تتراكم مع القراية، فبعد نص الصفحة كان أي تقدم بيعدي
+      // حتى لو الجزء الحالي كله كلام عادي.
+      final rangeExact = _exactBetween(result.words, cursor.value + 1, target);
+      if (_reciting(result) && rangeExact >= advance * 2) {
         cursor.value = target;
         done.value = target;
         if (cursor.value > furthest.value) furthest.value = cursor.value;
@@ -806,7 +813,8 @@ class TasmeeController {
     } else if (heardGrew) {
       _stallChunks++;
     }
-    if (shouldForceSkip(stallChunks: _stallChunks, heardGrew: heardGrew)) {
+    if (_reciting(result) &&
+        shouldForceSkip(stallChunks: _stallChunks, heardGrew: heardGrew)) {
       _stallChunks = 0;
       _clearError();
       _retryCount = 0;
@@ -856,6 +864,27 @@ class TasmeeController {
     }
 
     _checkCompletion();
+  }
+
+  /// هل الجزء اللي اتسمع ده قراية فعلية؟
+  ///
+  /// الوحدات اللي الموديل سمعها بثقة لازم معظمها يتطابق مع النص. الكلام
+  /// العادي (واتساب، نشرة، حد بيتكلم جانبه) بيرجّع وحدات كتير مش من النص،
+  /// فالنسبة تنزل والمؤشر مايتحركش ولا كلمة.
+  bool _reciting(AlignmentResult result) => isRecitationChunk(
+        heardStrongUnits: result.heardStrongUnits,
+        matchedUnits: result.strongMatchedUnits,
+      );
+
+  /// مجموع الوحدات اللي اتسمعت صح في كلمات المدى [from]..[to].
+  int _exactBetween(List<AlignedWord> words, int from, int to) {
+    var sum = 0;
+    for (final w in words) {
+      if (w.word < from) continue;
+      if (w.word > to) break;
+      sum += w.exact;
+    }
+    return sum;
   }
 
   /// هل الكلمة [index] فيها دليل إنها اتسمعت؟
@@ -1240,7 +1269,7 @@ int furthestReached({
 
 /// أقصى عدد كلمات ورا بعض من غير دليل بيعديها المؤشر والكشف. المحرك بيسقط
 /// كلمات وظيفية كتير، والتوقف عند أول سقوط كان بيجمّد التسميع.
-const int maxGapWords = 5;
+const int maxGapWords = 4;
 
 /// أبعد كلمة يقدر المؤشر يوصلها من غير ما يسبق اللي اتقال فعلاً.
 ///
@@ -1269,6 +1298,21 @@ const int maxStallChunks = 6;
 /// (مش سكوت) والمؤشر قعد [maxStallChunks] أجزاء من غير ما يتحرك.
 bool shouldForceSkip({required int stallChunks, required bool heardGrew}) =>
     heardGrew && stallChunks >= maxStallChunks;
+
+/// هل الجزء اللي اتسمع ده قراية فعلية مش صوت عادي؟
+///
+/// الوحدات اللي الموديل سمعها بثقة لازم نصها على الأقل يتطابق مع النص. كلام
+/// عادي (واتساب، نشرة، حد بيتكلم جانب القارئ) بيرجّع وحدات كتير مش من النص،
+/// فالنسبة تنزل والمؤشر مايتحركش ولا كلمة.
+bool isRecitationChunk({
+  required int heardStrongUnits,
+  required int matchedUnits,
+}) {
+  if (heardStrongUnits <= 0) return false;
+  // جزء قصير أوي: الحكم على الوحدات المطابقة نفسها مش على نسبة.
+  if (heardStrongUnits < 3) return matchedUnits >= heardStrongUnits;
+  return matchedUnits * 2 >= heardStrongUnits;
+}
 
 int cursorLimit({
   required int cursorValue,
@@ -1319,7 +1363,7 @@ int cursorLimit({
   // كلمة من غير دليل المؤشر بيقف خلاص والقارئ بيقرا ومافيش حاجة بتتكتب.
   // بنعدي لحد [maxGapWords] كلمات ورا بعض من غير دليل، وأول ما نلاقي دليل
   // بنكمّل منه. المتخطّي ما بيتعلّمش (مش أحمر ولا صح).
-  const maxGapWords = 5;
+  const maxGapWords = 4;
   var reach = cursorValue;
   var gap = 0;
   for (var w = cursorValue + 1; w <= target && w < aligned.length; w++) {
