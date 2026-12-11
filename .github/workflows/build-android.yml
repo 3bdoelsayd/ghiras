@@ -7,6 +7,11 @@ name: Build Android
 # لابتوبه مش من هنا. لما البلجن يتشال أو يتظبط، رجّع الـ push trigger.
 on:
   workflow_dispatch:
+  # بناء عند الطلب من غير API token: أي push بيلمس الملف ده بيشغّل بناء.
+  # عشان كده مش بيتبني مع كل push عادي على الفرع.
+  push:
+    branches: [claude-edits]
+    paths: ['.github/build-request']
 
 jobs:
   build:
