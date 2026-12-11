@@ -185,11 +185,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   /// شخصية في نص الشاشة، والنص تحتها.
   Widget _textPage(OnboardingPage page, BoxConstraints c) {
-    final double size = page.image == null
+    // الشخصية بتاخد أطول مساحة متاحة بعد الكلام، وبتتحط على طولها الكامل
+    // من غير أي دايرة أو إطار.
+    final double charHeight = page.image == null
         ? 0
         : (page.layout == OnboardingLayout.plain
-            ? 110.0
-            : (c.maxHeight * 0.40).clamp(120.0, 230.0));
+            ? 96.0
+            : (c.maxHeight * 0.46).clamp(150.0, 330.0));
     return SingleChildScrollView(
       clipBehavior: Clip.hardEdge,
       padding: const EdgeInsets.symmetric(horizontal: 26),
@@ -203,10 +205,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Center(
                 child: page.layout == OnboardingLayout.plain
                     ? SizedBox(
-                        height: size,
+                        height: charHeight,
                         child: Image.asset(page.image!, fit: BoxFit.contain),
                       )
-                    : _Character(image: page.image!, size: size),
+                    : page.floating
+                        ? _FloatingCharacter(
+                            image: page.image!, height: charHeight)
+                        : _CircleCharacter(
+                            image: page.image!, size: charHeight * 0.92),
               ),
             ],
             _text(page, top: page.image == null ? 0 : 16),
@@ -379,9 +385,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-/// صورة الشخصية: دايرة بحدود ذهبية، واللي تحتها بيتداخل في الخلفية.
-class _Character extends StatelessWidget {
-  const _Character({required this.image, required this.size});
+/// الشخصية في دايرة بحدود ذهبية (الوضع القديم، لحد ما توصل وضعيات PNG
+/// مقصوصة الخلفية من الفنان).
+class _CircleCharacter extends StatelessWidget {
+  const _CircleCharacter({required this.image, required this.size});
 
   final String image;
   final double size;
@@ -415,6 +422,49 @@ class _Character extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// الشخصية: صورة مقصوصة الخلفية، عايمة على خلفية الشاشة من غير أي دايرة.
+///
+/// المستخدم (١١ ديسمبر): «ميكونوش جوا دايره، يكونوا شخصيه عايمه كده ومقصوص
+/// الخلفيه منها». عشان كده مفيش ClipOval ولا إطار — بس ظل خفيف تحت الرجلين
+/// عشان الشخصية تبان واقفة على حاجة.
+class _FloatingCharacter extends StatelessWidget {
+  const _FloatingCharacter({required this.image, required this.height});
+
+  final String image;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SizedBox(
+          height: height,
+          child: Image.asset(
+            image,
+            fit: BoxFit.contain,
+            alignment: Alignment.bottomCenter,
+            errorBuilder: (BuildContext c, Object e, StackTrace? s) => SizedBox(
+              height: height,
+              child: const Icon(Icons.person_rounded,
+                  color: Colors.white24, size: 64),
+            ),
+          ),
+        ),
+        // ظل بيضاوي خفيف تحت الشخصية.
+        Container(
+          width: height * 0.42,
+          height: height * 0.045,
+          decoration: BoxDecoration(
+            color: Colors.black.withOpacity(0.22),
+            borderRadius: BorderRadius.circular(height),
+          ),
+        ),
+      ],
     );
   }
 }

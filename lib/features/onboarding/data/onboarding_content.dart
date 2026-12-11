@@ -11,6 +11,7 @@ class OnboardingPage {
     required this.body,
     this.image,
     this.layout = OnboardingLayout.portrait,
+    this.floating = false,
     this.bullets = const <String>[],
     this.highlight,
   });
@@ -26,6 +27,10 @@ class OnboardingPage {
 
   /// شكل الشاشة: صورة كبيرة فوق، أو شخصية في النص، أو نص بس.
   final OnboardingLayout layout;
+
+  /// الشخصية عايمة على طولها (PNG مقصوص الخلفية) بدل ما تكون جوه دايرة.
+  /// بيتفعّل لما وضعيات الفنان الشفافة تتحط مكان الصور المربعة.
+  final bool floating;
 
   /// نقاط قصيرة تظهر تحت الشرح.
   final List<String> bullets;
