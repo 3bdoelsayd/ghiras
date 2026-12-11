@@ -1176,6 +1176,8 @@ class TasmeeController {
     _active = false;
     listening.value = false;
     _takeOver = true;
+    // المايك بتاعنا بيتقفل فورًا مع الإيقاف، مش مستني الشوط يخلص.
+    unawaited(_mic?.stop());
     final session = _session;
     if (session != null) {
       // اللوب هو اللي بيلغي. لو مالحقش، بنلغي هنا بعد لحظة.
@@ -1228,6 +1230,7 @@ class TasmeeController {
   void dispose() {
     _active = false;
     listening.value = false;
+    unawaited(_mic?.dispose());
     unawaited(stopSurahAudio());
     final session = _session;
     _session = null;
