@@ -725,7 +725,10 @@ class TasmeeController {
         'exact=${result.exactUnits}/${judge.passage.units.length} '
         'word=${cursor.value} target=$_lastTarget '
         'refused=$_lastRefused heard=${result.heardUnits} '
-        'strong=${result.heardStrongUnits} pend=$_pendingTarget');
+        'strong=${result.heardStrongUnits} pend=$_pendingTarget '
+        // نص المحرك المتصل: بيبان في اللوج عشان نقدر نقارنه بنص الصفحة
+        // ونضبط عتبة التشابه على جهاز المستخدم نفسه.
+        'text=${decoded.text}');
     if (listening.value &&
         errorPos.value == null &&
         result.cursorWord < 0 &&
