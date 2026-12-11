@@ -77,7 +77,8 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
     title: 'أهلاً بك في غِراس',
     body: 'اغرس خير في يومك.\n'
         'قرآن وتلاوات وذكر وأذان وقبلة، في تطبيق واحد بسيط، بلا إعلانات.',
-    image: 'assets/onboarding/char_young.webp',
+    image: 'assets/onboarding/pose_young_phone_out.webp',
+    floating: true,
     bullets: <String>[
       'بلا إعلانات، وبلا حساب تسجّل بيه',
       'خفيف، وباللغة العربية',
@@ -89,7 +90,8 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
     body: 'المصحف كامل، و$quranLabRecitersClaim، والسبحة والتسبيح، '
         'والأذكار، ومواقيت الصلاة والأذان، والقبلة، والراديو، '
         'وأساسيات الإسلام.',
-    image: 'assets/onboarding/char_woman.webp',
+    image: 'assets/onboarding/pose_woman_phone_tasbeeh.webp',
+    floating: true,
     bullets: <String>[
       'المصحف كامل بخط المصحف',
       quranLabRecitersClaim,
@@ -101,7 +103,8 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
     title: 'اسمع بصوت اللي بتحبهم',
     body: 'تلاوات المنشاوي والحصري والبنا وغيرهم، صفحة صفحة — '
         'ونزّلها على جهازك تسمعها من غير نت.',
-    image: 'assets/onboarding/char_old.webp',
+    image: 'assets/onboarding/pose_old_listening.webp',
+    floating: true,
     bullets: <String>[
       'المنشاوي · الحصري · البنا',
       'تحميل التلاوات للاستماع بلا نت',
@@ -112,7 +115,8 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
     pose: 'young_phone_tasmee',
     title: 'تسميع وقراءة مع التصحيح',
     body: 'اقرأ والنص قدامك، والنظام يتابعك كلمة بكلمة ويصحح لك بصوت القارئ.',
-    image: 'assets/onboarding/char_phone.webp',
+    image: 'assets/onboarding/pose_young_phone_tasmee.webp',
+    floating: true,
     bullets: <String>[
       'الكلمة اللي بتقراها بتظهر، واللي جاية بتستنى دورها',
       'تصحيح الكلمة الغلط بصوت القارئ',
@@ -124,7 +128,7 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
     title: 'دعاء',
     body: 'اللهم اغفر لمن سعى في هذا العمل، وبارك له في عمره وعمله، '
         'واجعله صدقة جارية له. اللهم بارك في كل من ساهم فيه أو تصدق عليه.',
-    image: 'assets/onboarding/hero_trio.webp',
+    image: 'assets/onboarding/pose_all_dua.webp',
     layout: OnboardingLayout.plain,
   ),
 ];

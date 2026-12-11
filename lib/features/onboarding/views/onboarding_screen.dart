@@ -207,9 +207,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             if (page.image != null) ...<Widget>[
               const SizedBox(height: 8),
               Center(
+                // الدعاء صورة جماعية عريضة (تلاتة جنب بعض)، فبتاخد عرضها
+                // الطبيعي من غير ما نحشرها في نفس ارتفاع الشخصية الواحدة.
                 child: page.layout == OnboardingLayout.plain
-                    ? SizedBox(
-                        height: charHeight,
+                    ? ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: c.maxWidth - 52 > 380
+                              ? 380
+                              : c.maxWidth - 52,
+                          maxHeight: base,
+                        ),
                         child: Image.asset(page.image!, fit: BoxFit.contain),
                       )
                     : page.floating

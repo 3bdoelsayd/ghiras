@@ -40,7 +40,7 @@ void main() {
     }
     // شاشة الدعاء: صورة التلاتة مع بعض صغيرة، والنص بس.
     expect(onboardingPages.last.layout, OnboardingLayout.plain);
-    expect(onboardingPages.last.image, 'assets/onboarding/hero_trio.webp');
+    expect(onboardingPages.last.image, 'assets/onboarding/pose_all_dua.webp');
   });
 
   testWidgets('أول شاشة بترحيب وزرار تخطي', (tester) async {
