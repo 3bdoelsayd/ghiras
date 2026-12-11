@@ -327,6 +327,7 @@ class AlignmentResult {
     required this.touchedBandEdge,
     this.lastMatchedExpected = -1,
     this.lastMatchedHeard = -1,
+    this.heardUnits = 0,
   });
 
   final List<AlignedWord> words;
@@ -345,6 +346,11 @@ class AlignmentResult {
   /// True when the banded path reached the edge of its band, so the caller
   /// should align again without a band.
   final bool touchedBandEdge;
+
+  /// عدد الوحدات اللي اتسمعت في النافذة اللي المطابقة اشتغلت عليها.
+  /// مقام كثافة المطابقة: القراية الصح بتطابق معظم اللي اتسمع، والكلام
+  /// العادي بيطابق أقلية صغيرة.
+  final int heardUnits;
 
   /// Expected unit index of the last match, or -1.
   final int lastMatchedExpected;
@@ -408,6 +414,7 @@ class TasmeeAligner {
         cursorWord: -1,
         matchedUnits: 0,
         exactUnits: 0,
+        heardUnits: heardUnits.length,
         totalCost: 0,
         touchedBandEdge: false,
       );
@@ -796,6 +803,7 @@ class TasmeeAligner {
       touchedBandEdge: touchedBandEdge,
       lastMatchedExpected: lastMatchedExpected,
       lastMatchedHeard: lastMatchedHeard,
+      heardUnits: heardUnits.length,
     );
   }
 

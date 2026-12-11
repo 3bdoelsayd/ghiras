@@ -831,7 +831,13 @@ class TasmeeController {
     } else if (heardGrew) {
       _stallChunks++;
     }
-    if (shouldForceSkip(stallChunks: _stallChunks, heardGrew: heardGrew)) {
+    // التخطي القسري ما بيحصلش غير لما الكلمة اللي بعد المؤشر يكون فيها دليل
+    // إنها اتسمعت. من غير الشرط ده، الكلام العادي (اللي بيزوّد عدّاد
+    // السماع من غير أي مطابقة) كان بيتخطى كلمة كل ٦ أجزاء ويكتب الآيات.
+    final nextHasEvidence = cursor.value + 1 < result.words.length &&
+        result.words[cursor.value + 1].exact > 0;
+    if (nextHasEvidence &&
+        shouldForceSkip(stallChunks: _stallChunks, heardGrew: heardGrew)) {
       _stallChunks = 0;
       _clearError();
       _retryCount = 0;
