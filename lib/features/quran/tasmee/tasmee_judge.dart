@@ -122,8 +122,14 @@ class TasmeeJudge {
           startUnit: backStart, endUnit: backEnd, preferExpected: prefer);
       // لازم المطابقة اللي ورا تشرح اللي اتسمع أحسن من اللي حوالين المؤشر،
       // وإلا كنا بنسحب المؤشر لورا وهو بيقرا عادي (الآيات بتتكرر).
-      final better = behind.matchedUnits > result.matchedUnits ||
-          (result.flagged.isNotEmpty && behind.flagged.isEmpty);
+      // القفزة لورا معناها إن النافذة اللي حوالين المؤشر ما فسّرتش أغلب
+      // اللي اتسمع (تلتينه). طول ما اللي حوالين المؤشر بيفسّر الكلام،
+      // القارئ في مكانه واللي ورا مجرد تفسير تاني لنفس الكلام — والنافذة
+      // اللي ورا أكبر، فالـ DP ممكن يوزّع الفراغات غير ويربح وحدة زيادة.
+      final int need = (heard.length * 2 + 2) ~/ 3;
+      final bool better = behind.matchedUnits >= need &&
+          result.matchedUnits < need &&
+          behind.matchedUnits >= result.matchedUnits + 4;
       if (better && _cleanBackwards(behind, heard.length, anchor)) {
         last = behind;
         lastBackwards = true;
@@ -174,15 +180,46 @@ class TasmeeJudge {
     return (0, endUnit);
   }
 
-  /// مطابقة ورا المؤشر تستاهل إننا نمشي معاه لورا؟ لازم تكون ورا فعلاً،
+  /// مطابقة ورا المؤشر تستاهل إننا نمشي معاها لورا؟ لازم تكون ورا فعلاً،
   /// ونضيفة من غير أي تعليم غلط، ومسنودة بوحدات كفاية.
+  ///
+  /// وكمان: القفزة لورا ما بتحصلش غير لما الكلمة اللي المؤشر عليها دلوقتي
+  /// تكون مش متسمعة في النافذة المحلية. لو القارئ قال الكلمة اللي المؤشر
+  /// عليها (وبدون تعليم) يبقى هو في مكانه، واللي ورا مجرد تفسير تاني
+  /// لنفس الكلام — وده اللي كان بيخلي المؤشر «يطلع فوق» لوحده وهو بيقرا.
   bool _cleanBackwards(AlignmentResult r, int heardUnits, int anchorWord) {
     if (r.cursorWord < 0) return false;
     if (r.cursorWord >= anchorWord) return false;
     if (r.flagged.isNotEmpty) return false;
     if (r.matchedUnits < 4) return false;
     if (r.matchedUnits * 2 < heardUnits) return false;
+    // الرجوع محتاج دليل متسلسل: ٣ كلمات ورا بعض (أو كل اللي اتسمع لو أقل)
+    // كل واحدة اتسمع ٦٠٪ من وحداتها على الأقل، وآخرهم الكلمة اللي المؤشر
+    // هيروح لها. كلمة واحدة مش كفاية عشان تسحب المؤشر لورا.
+    final int matchedWords = r.words.where((w) => w.exact > 0).length;
+    if (matchedWords < 2) return false;
+    if (!_hasCleanRun(r, r.cursorWord, matchedWords < 3 ? matchedWords : 3)) {
+      return false;
+    }
     return true;
+  }
+
+  /// هل فيه [count] كلمات ورا بعض آخرهم [endWord]، كل واحدة اتسمع منها
+  /// [minShare] من وحداتها صح؟
+  bool _hasCleanRun(AlignmentResult r, int endWord, int count,
+      {double minShare = 0.6}) {
+    if (endWord < 0 || endWord >= r.words.length) return false;
+    var run = 0;
+    for (var w = endWord; w >= 0; w--) {
+      final word = r.words[w];
+      final ok = !word.flagged &&
+          word.units > 0 &&
+          word.exact >= (word.units * minShare).ceil();
+      if (!ok) break;
+      run++;
+      if (run >= count) return true;
+    }
+    return false;
   }
 
   /// حدود النافذة (فهرس أول وحدة، وفهرس ما بعد آخر وحدة) حول [anchorWord].

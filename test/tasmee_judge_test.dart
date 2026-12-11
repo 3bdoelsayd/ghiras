@@ -281,6 +281,69 @@ void main() {
     expect(back.cursorWord, lessThanOrEqualTo(10));
   });
 
+  // صفحة ٥٣١: آخر القمر وبعدها أول الرحمن. البلاغ: المؤشر كان على
+  // «يَسْجُدَانِ» (الرحمن ٦) وقفز لوحده لورا على «الْبَيَانَ» (الرحمن ٤).
+  final page531 = [
+    for (var a = 50; a <= 55; a++) unitsOf(54, a),
+    for (var a = 1; a <= 18; a++) unitsOf(55, a),
+  ];
+  // أول الرحمن في الصفحة دي بعد آخر القمر.
+  const rahmanStart = 32;
+  // «يسجدان» آخر كلمة في الرحمن ٦.
+  const yasjudan = 44;
+
+  test('جزء قدام المؤشر ما بيرجّعش المؤشر لورا بكلمة واحدة', () {
+    final judge = TasmeeJudge.fromAyahs(page531, strictWindow: true);
+    // نفس اللي المايك سمعه على الجهاز: كلمة واحدة متسمعة نص سماع، والمؤشر
+    // على «يسجدان». الكود القديم كان بيرجّع المؤشر لـ38 («البيان»).
+    final heard = [
+      const HeardUnit(28, 0.2),
+      const HeardUnit(14, 0.2),
+      const HeardUnit(31, 1.0),
+      const HeardUnit(31, 0.2),
+      const HeardUnit(22, 0.9),
+    ];
+    final result = judge.judgeHeard(heard, anchorWord: yasjudan);
+    expect(judge.lastBackwards, isFalse);
+    expect(result.cursorWord, isNot(lessThan(yasjudan - 2)));
+  });
+
+  test('قراءة عادية في الرحمن ما بترجّعش المؤشر لورا', () {
+    final judge = TasmeeJudge.fromAyahs(page531, strictWindow: true);
+    var cursor = rahmanStart;
+    final words = [for (final ayah in page531) ...wordsOf(ayah)];
+    for (var w = rahmanStart; w < rahmanStart + 12 && w + 1 < words.length; w += 2) {
+      final heard = <HeardUnit>[
+        for (var x = w; x < w + 2; x++)
+          for (final id in words[x]) HeardUnit(id, 0.9),
+      ];
+      final r = judge.judgeHeard(heard, anchorWord: w);
+      expect(judge.lastBackwards, isFalse,
+          reason: 'رجّع المؤشر لورا عند الكلمة $w');
+      if (r.cursorWord > cursor) cursor = r.cursorWord;
+    }
+  });
+
+  test('الرجوع الحقيقي لإعادة أول الرحمن لسه شغال', () {
+    final judge = TasmeeJudge.fromAyahs(page531, strictWindow: true);
+    final first = judge.judgeHeard(
+      [
+        for (var a = 1; a <= 3; a++)
+          for (final id in unitsOf(55, a)) HeardUnit(id, 1.0),
+      ],
+      anchorWord: rahmanStart,
+    );
+    expect(first.cursorWord, greaterThan(rahmanStart + 3));
+    // رجع يقول «الرحمن علم القرآن» تاني.
+    final back = judge.judgeHeard([
+      for (var a = 1; a <= 2; a++)
+        for (final id in unitsOf(55, a)) HeardUnit(id, 1.0),
+    ]);
+    expect(judge.lastBackwards, isTrue);
+    expect(back.cursorWord, lessThan(first.cursorWord));
+    expect(back.flagged, isEmpty);
+  });
+
   test('مطابقة في وسط الصفحة ما بتدفعش تمن اللي قبلها', () {
     // ده كان سبب وقفة المؤشر: المطابقة في وسط الصفحة كانت بتدفع تمن كل
     // الوحدات اللي قبلها كفراغ، فتبقى أغلى من إن اللي اتسمع كله يتعدّى.
