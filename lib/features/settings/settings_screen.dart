@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import '../../shared/widgets/dua_card.dart';
+import '../../core/constants/app_info.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/theme_controller.dart';
 import '../../core/constants/app_strings.dart';
@@ -450,7 +451,7 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 32),
           Center(
             child: Text(
-              "غراس - الإصدار 1.0.0",
+              "غراس - الإصدار ${AppInfo.display}",
               style: TextStyle(color: AppColors.textGrey.withOpacity(0.6), fontFamily: 'Cairo', fontSize: 12),
             ),
           ),

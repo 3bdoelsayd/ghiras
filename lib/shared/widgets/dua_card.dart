@@ -84,6 +84,9 @@ class _DuaBody extends StatelessWidget {
 }
 
 /// النافذة اللي بتظهر لوحدها كل ١٠ فتحات.
+///
+/// كارت في وسط الشاشة بعرض محدود: أيقونة فوق، الدعاء في النص، X في الركن،
+/// وزرار «تمام» مليان جوه الكارت.
 class DuaCardDialog extends StatelessWidget {
   const DuaCardDialog({super.key});
 
@@ -92,33 +95,69 @@ class DuaCardDialog extends StatelessWidget {
     AppColors.syncOf(context);
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Stack(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-              child: _DuaBody(onClose: () => Navigator.of(context).pop()),
-            ),
-            Divider(height: 1, color: AppColors.divider),
-            SizedBox(
+            Container(
               width: double.infinity,
-              child: TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(
-                  'تمام',
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: AppColors.primary,
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.favorite_rounded,
+                      size: 34, color: AppColors.primary),
+                  const SizedBox(height: 16),
+                  Text(
+                    DuaCard.text,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 16,
+                      height: 1.9,
+                      color: AppColors.textDark,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.onPrimary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: const Text(
+                        'تمام',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              top: 2,
+              left: 2,
+              child: IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                tooltip: 'إغلاق',
+                icon: Icon(Icons.close_rounded,
+                    size: 20, color: AppColors.textGrey),
               ),
             ),
           ],
