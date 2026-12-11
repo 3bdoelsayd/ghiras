@@ -332,6 +332,7 @@ class AlignmentResult {
     required this.cursorWord,
     required this.matchedUnits,
     this.exactUnits = 0,
+    this.heardUnits = 0,
     this.heardStrongUnits = 0,
     this.strongMatchedUnits = 0,
     this.weakMatchedUnits = 0,
@@ -351,6 +352,9 @@ class AlignmentResult {
 
   /// الوحدات اللي اتسمعت صح من غير تبديل — دليل إن القارئ قال الكلمة فعلاً.
   final int exactUnits;
+
+  /// عدد الوحدات اللي اتسمعت في الجزء ده (بعد استبعاد الفواصل).
+  final int heardUnits;
 
   /// عدد الوحدات اللي الموديل سمعها بثقة كفاية في الجزء ده. مقام النسبة اللي
   /// بتقول إن اللي بيتقال ده قراية فعلًا مش كلام عادي.
@@ -432,6 +436,7 @@ class TasmeeAligner {
         cursorWord: -1,
         matchedUnits: 0,
         exactUnits: 0,
+        heardUnits: heardUnits.length,
         heardStrongUnits: heardStrongUnits,
         totalCost: 0,
         touchedBandEdge: false,
@@ -715,10 +720,8 @@ class TasmeeAligner {
         if (!strong) weakUnits++;
         if (op.cost == 0) {
           allExactInWord[word]++;
-          if (strong) {
-            exactUnits++;
-            exactInWord[word]++;
-          }
+          exactUnits++;
+          exactInWord[word]++;
         }
         lastMatchedExpected = op.expected;
         lastMatchedHeard = op.heard;
@@ -792,7 +795,7 @@ class TasmeeAligner {
     var cursorWord = -1;
     var firstEvidence = -1;
     for (var w = 0; w < passage.wordCount; w++) {
-      if (strongMatchedInWord[w] + deleted[w] > 0) {
+      if (matchedInWord[w] + deleted[w] > 0) {
         firstEvidence = w;
         break;
       }
@@ -801,7 +804,7 @@ class TasmeeAligner {
       cursorWord = firstEvidence - 1;
       for (var w = firstEvidence; w < passage.wordCount; w++) {
         final total = unitCount[w] == 0 ? 1 : unitCount[w];
-        if (strongMatchedInWord[w] + deleted[w] < total) break;
+        if (matchedInWord[w] + deleted[w] < total) break;
         cursorWord = w;
       }
     }
@@ -841,6 +844,7 @@ class TasmeeAligner {
       cursorWord: cursorWord,
       matchedUnits: matchedUnits,
       exactUnits: exactUnits,
+      heardUnits: heardUnits.length,
       heardStrongUnits: heardStrongUnits,
       strongMatchedUnits: strongMatchedUnits,
       weakMatchedUnits: weakUnits,

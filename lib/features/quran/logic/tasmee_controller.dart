@@ -872,8 +872,8 @@ class TasmeeController {
   /// العادي (واتساب، نشرة، حد بيتكلم جانبه) بيرجّع وحدات كتير مش من النص،
   /// فالنسبة تنزل والمؤشر مايتحركش ولا كلمة.
   bool _reciting(AlignmentResult result) => isRecitationChunk(
-        heardStrongUnits: result.heardStrongUnits,
-        matchedUnits: result.strongMatchedUnits,
+        heardUnits: result.heardUnits,
+        exactUnits: result.exactUnits,
       );
 
   /// مجموع الوحدات اللي اتسمعت صح في كلمات المدى [from]..[to].
@@ -1301,17 +1301,20 @@ bool shouldForceSkip({required int stallChunks, required bool heardGrew}) =>
 
 /// هل الجزء اللي اتسمع ده قراية فعلية مش صوت عادي؟
 ///
-/// الوحدات اللي الموديل سمعها بثقة لازم نصها على الأقل يتطابق مع النص. كلام
-/// عادي (واتساب، نشرة، حد بيتكلم جانب القارئ) بيرجّع وحدات كتير مش من النص،
-/// فالنسبة تنزل والمؤشر مايتحركش ولا كلمة.
+/// الدليل هو الوحدات اللي طابقت النص بالظبط (بتكلفة صفر) — مش الثقة. الثقة
+/// على أجهزة المستخدم بتنزل مع إن القراية صح، فلو شرطنا ثقة عالية المؤشر
+/// بيجمّد. اللي بيفرّق القراية عن الكلام العادي إن القراية بترجّع وحدات
+/// مطابقة للنص بالترتيب، والكلام العادي بيرجّع وحدات مش من النص (المطابقة
+/// بتقبلها بتكلفة، مش بتطابق).
 bool isRecitationChunk({
-  required int heardStrongUnits,
-  required int matchedUnits,
+  required int heardUnits,
+  required int exactUnits,
 }) {
-  if (heardStrongUnits <= 0) return false;
-  // جزء قصير أوي: الحكم على الوحدات المطابقة نفسها مش على نسبة.
-  if (heardStrongUnits < 3) return matchedUnits >= heardStrongUnits;
-  return matchedUnits * 2 >= heardStrongUnits;
+  if (heardUnits <= 0) return false;
+  if (exactUnits <= 0) return false;
+  // جزء قصير: وحدة مطابقة واحدة كفاية.
+  if (heardUnits < 4) return true;
+  return exactUnits * 2 >= heardUnits;
 }
 
 int cursorLimit({

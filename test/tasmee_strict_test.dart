@@ -7,8 +7,11 @@ import 'package:ghiras/features/quran/logic/tasmee_controller.dart';
 import 'package:ghiras/features/quran/tasmee/tasmee_align.dart';
 
 /// شكوى ١١ ديسمبر: المايك شغال والقارئ ساكت أو بيتكلم في الواتساب، والتطبيق
-/// بيمشي في النص لوحده. الاختبار ده بيثبّت القاعدة: صوت مش قريب من النص
-/// ما يحرّكش المؤشر ولا كلمة.
+/// بيمشي في النص لوحده. والطرف التاني لنفس المشكلة: الشرط ما يبقاش صارم
+/// لدرجة إن القراية الصح تتجمّد على أول كلمة.
+///
+/// القاعدة: الدليل هو وحدات طابقت النص بالظبط، مش ثقة الموديل — ثقة الموديل
+/// على أجهزة المستخدم بتنزل مع إن القراية صح.
 
 List<int> unitsOf(int surah, int ayah) {
   final file = File('assets/tasmee/units/$surah.json');
@@ -38,39 +41,35 @@ List<HeardUnit> hear(List<List<int>> words, {double confidence = 1.0}) => [
 
 void main() {
   const aligner = TasmeeAligner();
-  // سورة البينة — نفس الصفحة اللي في فيديو المستخدم.
   final bayyina = [unitsOf(98, 1), unitsOf(98, 2), unitsOf(98, 3)];
   final passage = ExpectedPassage.fromAyahs(bayyina);
 
-  test('noise at low confidence is not evidence', () {
+  test('ضوضاء: وحدات عشوائية ما بتقدّمش المؤشر', () {
     final rnd = Random(7);
-    // وحدات عشوائية زي اللي المحرك بيرجّعها على كلام عادي: مش من النص
-    // وثقتها واطية.
     final noise = [
       for (var i = 0; i < 90; i++) HeardUnit(2 + rnd.nextInt(40), 0.25),
     ];
     final r = aligner.align(passage, noise);
-    expect(r.strongMatchedUnits, 0, reason: 'ولا وحدة تتحسب دليل');
-    expect(r.exactUnits, 0);
-    expect(r.cursorWord, -1, reason: 'المؤشر مايتحركش');
-    expect(r.heardStrongUnits, 0);
     expect(isRecitationChunk(
-      heardStrongUnits: r.heardStrongUnits,
-      matchedUnits: r.strongMatchedUnits,
+      heardUnits: r.heardUnits,
+      exactUnits: r.exactUnits,
     ), isFalse);
+    expect(cursorLimit(
+      cursorValue: 0,
+      cursorWord: r.cursorWord,
+      aligned: r.words,
+    ), 0, reason: 'المؤشر مايتحركش ولا كلمة');
   });
 
-  test('confident speech far from the text does not advance the cursor', () {
-    // كلام عادي الموديل واثق فيه: وحدات مش من الآية بثقة عالية.
+  test('كلام واثق بعيد عن النص ما بيعملش تقدم', () {
     final speech = [
-      for (var i = 0; i < 60; i++) HeardUnit(2 + (i * 7) % 45, 0.9),
+      for (var i = 0; i < 60; i++) HeardUnit(2 + (i * 7) % 45, 0.95),
     ];
     final r = aligner.align(passage, speech);
     expect(isRecitationChunk(
-      heardStrongUnits: r.heardStrongUnits,
-      matchedUnits: r.matchedUnits,
-    ), isFalse,
-        reason: 'معظم اللي اتسمع مش من النص، يبقى مش قراية');
+      heardUnits: r.heardUnits,
+      exactUnits: r.exactUnits,
+    ), isFalse);
     expect(cursorLimit(
       cursorValue: 0,
       cursorWord: r.cursorWord,
@@ -78,30 +77,34 @@ void main() {
     ), 0);
   });
 
-  test('real recitation still advances', () {
+  test('قراية صح بثقة واطية (زي أجهزة المستخدم) لسه بتتقدم', () {
+    final heard = hear([for (final a in bayyina) ...wordsOf(a)],
+        confidence: 0.45);
+    final r = aligner.align(passage, heard);
+    expect(r.exactUnits, greaterThan(0));
+    expect(isRecitationChunk(
+      heardUnits: r.heardUnits,
+      exactUnits: r.exactUnits,
+    ), isTrue, reason: 'القراية الصح ما تتجمّدش بسبب الثقة');
+    expect(r.cursorWord, greaterThan(0));
+  });
+
+  test('قراية صح بثقة عالية بتتقدم', () {
     final heard = hear([for (final a in bayyina) ...wordsOf(a)]);
     final r = aligner.align(passage, heard);
-    expect(r.cursorWord, greaterThan(0));
     expect(isRecitationChunk(
-      heardStrongUnits: r.heardStrongUnits,
-      matchedUnits: r.matchedUnits,
+      heardUnits: r.heardUnits,
+      exactUnits: r.exactUnits,
     ), isTrue);
-    expect(r.weakMatchedUnits, 0);
+    expect(cursorLimit(
+      cursorValue: 0,
+      cursorWord: r.cursorWord,
+      aligned: r.words,
+    ), greaterThan(0));
   });
 
-  test('a single weak word does not move the cursor on its own', () {
-    final words = wordsOf(bayyina[0]);
-    final heard = hear(words, confidence: 0.4);
-    final r = aligner.align(passage, heard);
-    expect(r.strongMatchedUnits, 0);
-    expect(r.cursorWord, -1);
-  });
-
-  test('confidence floor sits between weak and strong units', () {
-    final words = wordsOf(bayyina[0]);
-    final weak = aligner.align(passage, hear(words, confidence: 0.59));
-    final strong = aligner.align(passage, hear(words, confidence: 0.61));
-    expect(weak.cursorWord, -1);
-    expect(strong.cursorWord, greaterThanOrEqualTo(0));
+  test('جزء فاضي أو وحدات قليلة ما بتحركش حاجة', () {
+    expect(isRecitationChunk(heardUnits: 0, exactUnits: 0), isFalse);
+    expect(isRecitationChunk(heardUnits: 6, exactUnits: 0), isFalse);
   });
 }
