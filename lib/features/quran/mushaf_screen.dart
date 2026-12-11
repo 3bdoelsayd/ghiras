@@ -147,7 +147,12 @@ class _MushafScreenState extends State<MushafScreen>
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 650),
-                child: PageView.builder(
+                // بنسيب مساحة تحت لما شريط «قراءة مع التصحيح» يكون ظاهر،
+                // عشان آخر الآيات ما تبقاش مدفونة تحته وتقدر تسكرول تشوفها.
+                child: Padding(
+                  padding: EdgeInsets.only(
+                      bottom: readerTasmee != null ? 96 : 0),
+                  child: PageView.builder(
                   controller: _pageController,
                   reverse: false,
                   itemCount: 605,
@@ -179,6 +184,7 @@ class _MushafScreenState extends State<MushafScreen>
                       );
                     },
                   ),
+                ),
               ),
             ),
             Obx(() => audioController.currentSurah.value != 0

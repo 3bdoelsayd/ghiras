@@ -372,7 +372,12 @@ class _MushafReaderState extends State<MushafReader>
       ),
       body: Stack(
         children: [
-          PageView.builder(
+          // لما شريط «قراءة مع التصحيح» ظاهر، بنسيب مساحة تحته عشان آخر
+          // الآيات تبقى قابلة للتمرير — مش مدفونة تحته.
+          Padding(
+            padding: EdgeInsets.only(
+                bottom: readerTasmee != null ? 96 : 0),
+            child: PageView.builder(
             controller: _pageController,
             itemCount: _lockPage ?? 604, // ✅ القفل هنا
             reverse: false,
@@ -387,6 +392,7 @@ class _MushafReaderState extends State<MushafReader>
                     : null,
               );
             },
+            ),
           ),
           if (widget.khatmahId != null)
             Positioned(

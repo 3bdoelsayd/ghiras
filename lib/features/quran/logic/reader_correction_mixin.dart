@@ -42,8 +42,10 @@ mixin ReaderCorrectionMixin<T extends StatefulWidget> on State<T> {
     _readerBusy = true;
     try {
       ensureTasmeeDependencies();
+      // مش silent: عايزين التصحيح الصوتي يشتغل — الكلمة الصح بس، من غير
+      // الآية. `silent` كان بيمنع كل الصوت فمفيش "اسمعها صح".
       final created =
-          TasmeeController(pageNumber, revealAll: true, silent: true);
+          TasmeeController(pageNumber, revealAll: true, silent: false);
       if (!mounted || !readerWanted) return;
       setState(() {
         readerTasmee = created;

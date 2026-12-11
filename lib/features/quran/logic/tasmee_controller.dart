@@ -137,6 +137,10 @@ class TasmeeController {
   /// الجلسة الحالية خلصت بسبب خطأ، فلازم نبدأ واحدة جديدة من موضع الخطأ.
   bool _takeOver = false;
 
+  /// آخر موضع كان فيه الـ judge لما فتحنا جلسة: بنستخدمه نعرف لو
+  /// رجعنا ورا (إعادة آية) ونصفّر الـ band، بدل ما نعمل كده كل شوط.
+  int _lastJudgeCursor = -1;
+
   /// بنوقف فتح جلسات جديدة طول ما صوت القارئ شغال، عشان المايك ما يسمعوش
   /// ويحسبه تسميع.
   bool _holdForAudio = false;
@@ -221,6 +225,7 @@ class TasmeeController {
     words.clear();
     _recited.clear();
     _judge = null;
+    _lastJudgeCursor = -1;
 
     // الآيات اللي على الصفحة بالترتيب، وكلمات كل آية اللي ظاهرة عليها.
     final ayahOrder = <String>[];
@@ -281,7 +286,9 @@ class TasmeeController {
       return;
     }
 
-    final judge = TasmeeJudge.fromAyahs(ayat);
+    // في وضع «اقرأ وصحح» (revealAll) النافذة بتبقى ضيقة: القارئ بيقرا بسرعة
+    // والنص قدامه، فلو اتفتحت قدام كتير المطابقة بتعدّي على كلمات غلط.
+    final judge = TasmeeJudge.fromAyahs(ayat, strictWindow: revealAll);
     if (judge.passage.wordCount != _recited.length) {
       message.value = 'تعذّر تجهيز الصفحة (كلمات الآية مختلفة)';
       loading.value = false;
@@ -505,7 +512,18 @@ class TasmeeController {
           continue;
         }
         if (_holdForAudio) {
-          await Future.delayed(const Duration(milliseconds: 250));
+          // بنشيك كل ١٢٠ms بدل ٢٥٠: أول ما صوت القارئ يخلص، الشوط
+          // الجديد يفتح في أقل من ربع ثانية — ده الفرق بين «مفيش وقفة»
+          // و«المايك قفل شوية».
+          await Future.delayed(const Duration(milliseconds: 120));
+          continue;
+        }
+        // أي صوت شغال (تلاوة من التطبيق أو تصحيح) — المايك مايشتغلش
+        // عشان ما يسمعش القارئ ويعلّم على القارئ إنه غلط. ده كان بيحصل
+        // لما المستخدم يشغّل شيخ بيقرا: المايك كان بيفضل شغال والنظام
+        // بيعلّم على القارئ بدل ما يستنى.
+        if (!_silentAudioCheck()) {
+          await Future.delayed(const Duration(milliseconds: 120));
           continue;
         }
         final model = _model;
@@ -513,7 +531,13 @@ class TasmeeController {
         _base = cursor.value;
         _takeOver = false;
         _speechChunks = 0;
-        _judge?.reset();
+        // مش بنصفّر الـ judge كل شوط: النافذة بتتبع المؤشر أوتوماتيك،
+        // فالإبقاء على `last` بيخلّي المطابقة incremental ورخيصة. بنصفّر
+        // بس لو رجعنا ورا (إعادة آية) عشان الـ band ميتلخبطش.
+        if (_base < (_lastJudgeCursor)) {
+          _judge?.reset();
+        }
+        _lastJudgeCursor = _base;
 
         TajweedSession session;
         try {
@@ -581,8 +605,9 @@ class TasmeeController {
             'code=$endCode');
 
         // الجلسة اللي خلصت لوحدها بيكون المحرك سابها، فمابنلغيهاش.
+        // بنستنى بس ٦٠ms بدل ١٥٠ — ده وقت تقفل الـ SDK نفسه مش شغل زيادة.
         if (!ended) {
-          await Future.delayed(const Duration(milliseconds: 150));
+          await Future.delayed(const Duration(milliseconds: 60));
         }
         if (!ended) {
           await _endTake(session);
@@ -593,8 +618,12 @@ class TasmeeController {
           message.value = tasmeeMessageFor(endCode!);
         }
         if (!_active) break;
+        // بين الشوطات: bentحرك على طول لو ده استئناف بعد خطأ/إعادة،
+        // وبنستنى بس ربع ثانية في الحالة العادية. المحرك نفسه بيحتاج
+        // لحظة يقفل الجلسة ويفتح ميك جديد، فصفر تأخير كان بيخلي
+        // الاستماع يقطع — بس ٣٠٠ms كانت بتحس إن التسميع وقف.
         await Future.delayed(
-            Duration(milliseconds: _takeOver ? 200 : 300));
+            Duration(milliseconds: _takeOver ? 80 : 120));
       }
     } catch (_) {
       message.value = 'حصلت مشكلة في التسميع، اضغط ابدأ تاني';
@@ -748,6 +777,11 @@ class TasmeeController {
     _retryCount++;
     // مفيش تخطي تلقائي: بنمسكه على الكلمة لحد ما يقولها صح (وزرار التخطي
     // موجود لو هو متأكد إنه صح).
+    //
+    // مهم: `_takeOver` و`_replayPos` بيتظبطوا مرة واحدة لكل خطأ. لو كل
+    // finalChunk بيعيدهم، اللوب بيقفل الجلسة ويفتح جديدة ويشغّل الصوت تاني
+    // ورا بعض — وده اللي كان بيحصل (الخطأ بيتكرر ورا بعض).
+    final alreadyOpen = _takeOver && _replayPos == pos;
     message.value = _retryCount >= _maxRetries
         ? 'لسه مش مظبوطة.\n'
             'الكلمة الصحيحة: "$correctWordForError"\n\n'
@@ -757,9 +791,11 @@ class TasmeeController {
             'الكلمة الصحيحة: "$correctWordForError"\n\n'
             'أعد قراءة الكلمة من مكان الخطأ:';
     _takeOver = true;
-    // بنسجّل الطلب واللوب هو اللي بيشغّل بعد ما الشوط يقفل المايك: التشغيل
-    // دلوقتي بيحط فئة الصوت playback والمايك لسه شغال، فيقطع الاستماع.
-    if (!silent) _replayPos ??= pos;
+    // نفس القاعدة: صوت التصحيح مرة واحدة لكل خطأ، مش مع كل محاولة.
+    if (!silent && _replayPos != pos) _replayPos = pos;
+    // لو كان متسجّل من قبل لنفس الكلمة، منعملش takeOver جديد —
+    // كده الشوط ميفضلش يتقفل ويفتح كل شوية.
+    if (alreadyOpen) _takeOver = false;
   }
 
   /// مشغّل الصوت المرجعي (نفس اللي التطبيق بيستخدمه للقراء).
@@ -828,17 +864,11 @@ class TasmeeController {
       // والتسميع ما بيكملش.
       await _restorePlaybackSession()
           .timeout(const Duration(seconds: 2), onTimeout: () {});
-      // الكلمة الغلط لوحدها هي الأصل؛ الآية كلها بديل.
-      if (await _playWordOnly(w)
-          .timeout(const Duration(seconds: 5), onTimeout: () => false)) {
-        return;
-      }
-      final player = _player();
-      await player
-          .playAyah(w.surah, w.ayah, reciter: _reciter())
-          .timeout(const Duration(seconds: 5), onTimeout: () {});
-      await _awaitPlayback(player)
-          .timeout(const Duration(seconds: 25), onTimeout: () {});
+      // الكلمة الغلط لوحدها هي الأصل — مفيش بديل: لو ملف الكلمة مش موجود
+      // أو الشبكة ضعيفة، منسكتش ونكمّل على طول بدل ما نشغّل الآية كلها.
+      // المستخدم طلب صراحة: التصحيح يكون الكلمة فقط، مش الشيخ بيقرأ الآية.
+      await _playWordOnly(w)
+          .timeout(const Duration(seconds: 5), onTimeout: () => false);
     } catch (_) {
       // مفيش نت أو مفيش ملف: بنكمل من غير الصوت.
     } finally {
@@ -866,7 +896,10 @@ class TasmeeController {
             'الكلمة الصحيحة: "$correctWordForError"\n\n'
             'اسمعها من القارئ وكرّرها:';
     _takeOver = true;
-    if (!silent) _replayPos ??= pos;
+    // بنشغّل الصوت مرة واحدة بس لكل كلمة غلط: لو أعاد المحاولة (المستخدم
+    // لسه بيقولها أو المايك سمع صدى)، منعيدش التشغيل — ده اللي كان
+    // بيخلّي الكلمة تتكرر ورا بعض من غير ما يقف.
+    if (!silent && _replayPos != pos) _replayPos = pos;
   }
 
   void _clearError() {

@@ -16,19 +16,30 @@ List<HeardUnit> heardUnitsOf(TajweedDecoded decoded) {
 /// one only looks around where the reader already was, and falls back to a
 /// full alignment when the path reaches the edge of that band or the take ends.
 class TasmeeJudge {
-  TasmeeJudge({required this.passage, this.aligner = const TasmeeAligner()});
+  TasmeeJudge({
+    required this.passage,
+    this.aligner = const TasmeeAligner(),
+    this.strictWindow = false,
+  });
 
   final ExpectedPassage passage;
   final TasmeeAligner aligner;
+
+  /// وضع «اقرأ وصحح»: القارئ بيقرا بسرعة والنص قدامه، فلو النافذة اتفتحت
+  /// قدام كتير (زي التسميع)، المطابقة بتعدّي على كلمات ويعلّمها صح من غير
+  /// ما تتسمع — عشان كده النافذة بتفضل ضيقة (كلمتين قدام بس) في الوضع ده.
+  final bool strictWindow;
 
   AlignmentResult? last;
 
   /// Builds the passage from the ayat the page shows, in order. Each ayah is
   /// its unit ids from its start to its stop, the word bar (id 1) between
   /// words, exactly as `assets/tasmee/units` holds them.
-  static TasmeeJudge fromAyahs(List<List<int>> ayat) {
+  static TasmeeJudge fromAyahs(List<List<int>> ayat,
+      {bool strictWindow = false}) {
     return TasmeeJudge(
       passage: ExpectedPassage.fromAyahs(ayat),
+      strictWindow: strictWindow,
     );
   }
 
@@ -99,7 +110,10 @@ class TasmeeJudge {
     // النافذة حوالين المؤشر إما علّمت على كلام، أو ما فسّرتش نص اللي اتسمع:
     // يعني اللي بيقوله مش حوالين المؤشر. يمكن رجع يعيد آية فاتت، فبندوّر في
     // كل الصفحة اللي ورا المؤشر قبل ما نعلّم على أي حاجة.
-    if (anchor > 0 && heard.length >= 4) {
+    // في وضع القراءة الضيق (strictWindow) منعملش البحث ده: القارئ بيقرا قدام
+    // وممكن يسبق سطر، ولو سطر تحت فيه كلمة شبه اللي فوق، البحث ورا كان بيلاقيها
+    // "أحسن" فينزل المؤشر غلط — وده اللي كان بيحصل.
+    if (!strictWindow && anchor > 0 && heard.length >= 4) {
       final (backStart, backEnd) = windowBehind(anchor);
       final behind = aligner.align(passage, heard,
           startUnit: backStart, endUnit: backEnd, preferExpected: prefer);
@@ -114,8 +128,12 @@ class TasmeeJudge {
       }
     }
     // ولا حاجة اتطابقت في النافذة والموديل سمع كلام كتير: يمكن القارئ سبق
-    // المؤشر بكتير، فنجرب الصفحة كلها مرة.
-    if (result.matchedUnits == 0 && heard.length >= 12) {
+    // المؤشر بكتير، فنجرب الصفحة كلها مرة. في وضع القراءة الضيق منعملش كده —
+    // القارئ بيقرا ورا بعض وممكن يسبق شوية، بس المطابقة الكاملة كانت بتخليه
+    // يعدّي على كلمات من غير ما تتسمع.
+    if (!strictWindow &&
+        result.matchedUnits == 0 &&
+        heard.length >= 12) {
       result = aligner.align(passage, heard, preferExpected: prefer);
     }
     last = result;
@@ -160,6 +178,12 @@ class TasmeeJudge {
         : 0;
     var forwardWords = 4 + heardUnits ~/ 2;
     if (forwardWords > maxWindowWords) forwardWords = maxWindowWords;
+    // في وضع القراءة، النافذة ضيقة قدام: سطر أو سطرين بس، عشان القارئ لو
+    // قرأ بسرعة أو ساب حرف ما يعلّموش صح بالغلط — كل كلمة لازم تتسمع.
+    if (strictWindow) {
+      const strictForward = 6;
+      if (forwardWords > strictForward) forwardWords = strictForward;
+    }
     final endWord =
         anchorWord + forwardWords < lastWord ? anchorWord + forwardWords : lastWord;
     final startUnit = passage.firstUnitOf(firstWord);

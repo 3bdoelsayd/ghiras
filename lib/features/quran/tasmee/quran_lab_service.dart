@@ -240,7 +240,12 @@ class QuranLabService {
   /// itself; a refusal comes back as `microphone_denied`.
   Future<TajweedSession> listen({
     required TajweedModel model,
-    int endOnSilenceMs = 15000,
+    // الجلسة تفضل مفتوحة ٨ ثواني سكتة بس مش ٦٠: اللوج بيّن إن الـ SDK
+    // بيقفل الجلسة بعد chunk واحد حتى لو مفيش صوت (chunk=0 speech=false
+    // → take end). عشان كده كل سكتة قصيرة = جلسة جديدة = فجوة مايك.
+    // ٨ ثواني كفاية يتغطّى فيها وقفة للتفكير، وأي سكتة أطول بتاعت
+    // المستخدم مش لازم نسمعها — بس كمان مش هتفضل الجلسة معلقة للأبد.
+    int endOnSilenceMs = 8000,
     bool cpuOnly = true,
   }) {
     return model.listen(
