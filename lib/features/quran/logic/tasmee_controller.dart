@@ -714,11 +714,21 @@ class TasmeeController {
     final heard = decoded.tokens.where((t) => t.id != 0 && t.id != 1).length;
     final heardGrew = heard > _lastHeardCount;
     _lastHeardCount = heard;
+    // بوابة سكوت محلية من إطارات الموديل نفسها (٤٠ مللي لكل إطار): نسبة
+    // الإطارات اللي أعلى احتمال فيها «فراغ» بتقيس إن الجزء ده فيه صوت
+    // فعلاً. مش معتمدة على علم speech بتاع المحرك (اللوج أثبت إنه بيقول
+    // speech=true على سكوت).
+    final perChunkFrames = ((chunk.endMs - chunk.startMs) / 40).round();
+    final audible = chunkHasSound(
+      frames: decoded.frames,
+      firstFrame: chunk.firstFrame,
+      frameCount: perChunkFrames,
+    );
     _apply(result,
         finalChunk: decoded.isFinal,
         heardGrew: heardGrew,
         said: decoded.text,
-        speech: chunk.speech);
+        speech: chunk.speech && audible);
     if (chunk.speech) _speechChunks++;
     debugPrint('[tasmee] chunk=${chunk.index} speech=${chunk.speech} '
         'heard=$heard align=${result.cursorWord} '
@@ -1357,6 +1367,28 @@ bool shouldForceSkip({required int stallChunks, required bool heardGrew}) =>
 /// اللي كانت بتحصل من تطابق عابر واحد.
 bool shouldCommitAdvance({required int pendingTarget, required int target}) =>
     pendingTarget >= 0 && target >= pendingTarget;
+
+/// هل الجزء فيه صوت فعلاً؟ بيتقاس من إطارات الموديل: نسبة الإطارات اللي
+/// أعلى احتمال فيها توكن الفراغ. السكوت الحقيقي بيطلع فيها ~١٠٠٪ فراغ،
+/// والكلام (حتى لو مش قرآن) بينزّل النسبة.
+///
+/// ده مش علم [TajweedChunk.speech] — العلم ده مش موثوق (بيقول true على
+/// سكوت في لوجات الجهاز)، والنسبة دي مقاسة على إطارات الجزء نفسه.
+bool chunkHasSound({
+  required List<TajweedFrame> frames,
+  required int firstFrame,
+  required int frameCount,
+}) {
+  if (frames.isEmpty || frameCount <= 0) return true;
+  final from = firstFrame.clamp(0, frames.length);
+  final to = (firstFrame + frameCount).clamp(0, frames.length);
+  if (to <= from) return true;
+  var blanks = 0;
+  for (var i = from; i < to; i++) {
+    if (frames[i].top == 0) blanks++;
+  }
+  return blanks * 10 < (to - from) * 9;
+}
 
 /// هل الجزء اللي اتسمع ده قراية فعلية مش صوت عادي؟
 ///
