@@ -134,98 +134,159 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _page(OnboardingPage page) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints c) {
-        // الموبايل بياخد اللي فاضل بعد الكلام، مش نسبة من الشاشة، عشان
-        // الكلام ما يركبش على المؤشر في الشاشات القصيرة.
-        final mockWidth = ((c.maxHeight - 300) / 2.03).clamp(120.0, 215.0);
-        return SingleChildScrollView(
-          clipBehavior: Clip.hardEdge,
-          padding: const EdgeInsets.symmetric(horizontal: 26),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
+        if (page.layout == OnboardingLayout.hero) {
+          return _heroPage(page, c);
+        }
+        return _textPage(page, c);
+      },
+    );
+  }
+
+  /// صورة كبيرة أعلى الشاشة، بتدوب في الخلفية الخضرا من تحت.
+  Widget _heroPage(OnboardingPage page, BoxConstraints c) {
+    final double h = (c.maxHeight * 0.52).clamp(180.0, 330.0);
+    return Column(
+      children: <Widget>[
+        SizedBox(
+          height: h,
+          width: double.infinity,
+          child: Stack(
+            fit: StackFit.expand,
             children: <Widget>[
-              const SizedBox(height: 6),
-              _PhoneMockup(image: page.image, width: mockWidth),
-              const SizedBox(height: 22),
-              Text(
-                page.title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'Cairo',
-                  color: Colors.white,
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                  height: 1.4,
+              Image.asset(
+                page.image!,
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+                errorBuilder: (BuildContext c2, Object e, StackTrace? s) =>
+                    const SizedBox.shrink(),
+              ),
+              // تدريج من لون الشاشة عشان الصورة تندمج في الخلفية.
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.center,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[Color(0x000E3A2C), Color(0xFF0E3A2C)],
+                    stops: <double>[0.45, 1.0],
+                  ),
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                page.body,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'Cairo',
-                  color: Colors.white70,
-                  fontSize: 14,
-                  height: 1.8,
-                ),
-              ),
-              if (page.highlight != null) ...<Widget>[
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: AppColors.gold.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.gold.withOpacity(0.45)),
-                  ),
-                  child: Text(
-                    page.highlight!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Cairo',
-                      color: AppColors.gold,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      height: 1.6,
-                    ),
-                  ),
-                ),
-              ],
-              if (page.bullets.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 16),
-                for (final String b in page.bullets)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: <Widget>[
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFD9B65E),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            b,
-                            style: TextStyle(
-                              fontFamily: 'Cairo',
-                              color: Colors.white70,
-                              fontSize: 13,
-                              height: 1.6,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-              const SizedBox(height: 12),
             ],
           ),
-        );
-      },
+        ),
+        Expanded(
+          child: Center(child: _text(page, top: 0)),
+        ),
+      ],
+    );
+  }
+
+  /// شخصية في نص الشاشة، والنص تحتها.
+  Widget _textPage(OnboardingPage page, BoxConstraints c) {
+    final double size = page.image == null
+        ? 0
+        : ((c.maxHeight * 0.40).clamp(120.0, 230.0));
+    return SingleChildScrollView(
+      clipBehavior: Clip.hardEdge,
+      padding: const EdgeInsets.symmetric(horizontal: 26),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: c.maxHeight - 8),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            if (page.image != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Center(child: _Character(image: page.image!, size: size)),
+            ],
+            _text(page, top: page.image == null ? 0 : 16),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _text(OnboardingPage page, {required double top}) {
+    return Padding(
+      padding: EdgeInsets.only(top: top),
+      child: Column(
+        children: <Widget>[
+          Text(
+            page.title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'Cairo',
+              color: Colors.white,
+              fontSize: 23,
+              fontWeight: FontWeight.bold,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            page.body,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'Cairo',
+              color: Colors.white70,
+              fontSize: 14,
+              height: 1.8,
+            ),
+          ),
+          if (page.highlight != null) ...<Widget>[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFD9B65E).withOpacity(0.14),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFD9B65E).withOpacity(0.45)),
+              ),
+              child: Text(
+                page.highlight!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Cairo',
+                  color: Color(0xFFD9B65E),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  height: 1.6,
+                ),
+              ),
+            ),
+          ],
+          if (page.bullets.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 14),
+            for (final String b in page.bullets)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 7),
+                child: Row(
+                  children: <Widget>[
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFD9B65E),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        b,
+                        style: const TextStyle(
+                          fontFamily: 'Cairo',
+                          color: Colors.white70,
+                          fontSize: 13,
+                          height: 1.6,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -307,61 +368,40 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-/// موبايل مرسوم بالكود، وجواه لقطة حقيقية من شاشة في التطبيق.
-class _PhoneMockup extends StatelessWidget {
-  const _PhoneMockup({required this.image, required this.width});
+/// صورة الشخصية: دايرة بحدود ذهبية، واللي تحتها بيتداخل في الخلفية.
+class _Character extends StatelessWidget {
+  const _Character({required this.image, required this.size});
 
   final String image;
-  final double width;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    final double height = width * 2.03;
     return Container(
-      width: width,
-      height: height,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFF0B1A15),
-        borderRadius: BorderRadius.circular(width * 0.16),
-        border: Border.all(color: const Color(0xFF2A4A3E), width: 2),
+        shape: BoxShape.circle,
+        border: Border.all(color: const Color(0xFFD9B65E), width: 2),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withOpacity(0.45),
-            blurRadius: 26,
-            offset: const Offset(0, 14),
+            color: Colors.black.withOpacity(0.35),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
-      padding: EdgeInsets.all(width * 0.035),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(width * 0.13),
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            Image.asset(
-              image,
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
-              errorBuilder: (BuildContext c, Object e, StackTrace? s) => Container(
-                color: const Color(0xFF123A2C),
-                alignment: Alignment.center,
-                child: const Icon(Icons.menu_book_rounded,
-                    color: Colors.white24, size: 42),
-              ),
-            ),
-            Align(
-              alignment: Alignment.topCenter,
-              child: Container(
-                margin: EdgeInsets.only(top: width * 0.02),
-                width: width * 0.3,
-                height: width * 0.045,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0B1A15),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-              ),
-            ),
-          ],
+      child: ClipOval(
+        child: Image.asset(
+          image,
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+          errorBuilder: (BuildContext c, Object e, StackTrace? s) => Container(
+            color: const Color(0xFF123A2C),
+            alignment: Alignment.center,
+            child: const Icon(Icons.menu_book_rounded,
+                color: Colors.white24, size: 42),
+          ),
         ),
       ),
     );

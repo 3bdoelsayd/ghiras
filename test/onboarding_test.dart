@@ -28,12 +28,18 @@ void main() {
     await tester.pump();
   }
 
-  test('خمس شاشات كحد أقصى، وكلها ليها صورة من التطبيق', () {
+  test('خمس شاشات كحد أقصى، وصورها موجودة وخفيفة', () {
     expect(onboardingPages.length, lessThanOrEqualTo(5));
     for (final page in onboardingPages) {
+      if (page.image == null) continue;
       expect(page.image, startsWith('assets/onboarding/'));
-      expect(File(page.image).existsSync(), isTrue, reason: page.image);
+      final file = File(page.image!);
+      expect(file.existsSync(), isTrue, reason: page.image);
+      // الصور مضغوطة WebP، وكل واحدة أقل من 120 كيلوبايت.
+      expect(file.lengthSync(), lessThan(120 * 1024), reason: page.image);
     }
+    // شاشة الدعاء من غير شخصية، زي ما المستخدم طلب.
+    expect(onboardingPages.last.image, isNull);
   });
 
   testWidgets('أول شاشة بترحيب وزرار تخطي', (tester) async {

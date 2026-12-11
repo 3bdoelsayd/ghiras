@@ -28,7 +28,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
     await tester.pumpAndSettle();
     await expectLater(find.byType(OnboardingScreen), matchesGoldenFile('goldens/onb_p1.png'));
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 4; i++) {
       await tester.tap(find.text('التالي'));
       await tester.pumpAndSettle();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));

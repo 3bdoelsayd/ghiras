@@ -9,7 +9,8 @@ class OnboardingPage {
   const OnboardingPage({
     required this.title,
     required this.body,
-    required this.image,
+    this.image,
+    this.layout = OnboardingLayout.portrait,
     this.bullets = const <String>[],
     this.highlight,
   });
@@ -20,14 +21,29 @@ class OnboardingPage {
   /// الجملة اللي تحت العنوان.
   final String body;
 
-  /// لقطة من شاشة حقيقية في التطبيق.
-  final String image;
+  /// صورة الشخصية (WebP مضغوطة، أقصى عرض ٨٠٠ بكسل).
+  final String? image;
+
+  /// شكل الشاشة: صورة كبيرة فوق، أو شخصية في النص، أو نص بس.
+  final OnboardingLayout layout;
 
   /// نقاط قصيرة تظهر تحت الشرح.
   final List<String> bullets;
 
   /// سطر مميز يظهر في كارت ذهبي (اختياري).
   final String? highlight;
+}
+
+/// شكل شاشة الترحيب.
+enum OnboardingLayout {
+  /// صورة كبيرة أعلى الشاشة بتدوب في الخلفية الخضرا.
+  hero,
+
+  /// شخصية في نص الشاشة والنص تحتها.
+  portrait,
+
+  /// نص بس، من غير صورة (شاشة الدعاء).
+  plain,
 }
 
 /// عدد القراء اللي التطبيق بيجيبهم فعلاً من mp3quran (اتأكدنا منه ١١ ديسمبر
@@ -50,30 +66,25 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
     title: 'أهلاً بك في غِراس',
     body: 'اغرس خير في يومك.\n'
         'قرآن وتلاوات وذكر وأذان وقبلة، في تطبيق واحد بسيط، بلا إعلانات.',
-    image: 'assets/onboarding/surahlist_phone.png',
-    bullets: <String>[
-      'بلا إعلانات، وبلا حساب تسجّل بيه',
-      'خفيف، وباللغة العربية',
-    ],
+    image: 'assets/onboarding/hero_both.webp',
+    layout: OnboardingLayout.hero,
   ),
   OnboardingPage(
     title: 'المصحف كامل، و$quranLabRecitersClaim',
     body: 'اقرأ المصحف صفحة صفحة، واسمع نفس الصفحة بأصوات قراء كتير، '
         'وانتقل بين السور في ثانية.',
-    image: 'assets/onboarding/reciters_phone.png',
+    image: 'assets/onboarding/char_young.webp',
     bullets: <String>[
       'المصحف كامل بخط المصحف',
       quranLabRecitersClaim,
       'تحميل التلاوات للاستماع بلا نت',
     ],
-    highlight: 'ومعه التسميع: تقرأ والنص قدامك، والنظام يتابعك كلمة بكلمة '
-        'ويصحح لك بصوت القارئ.',
   ),
   OnboardingPage(
     title: 'ذكرك في كل وقت',
     body: 'السبحة والتسبيح، والأذكار كلها، ومواقيت الصلاة والأذان، والقبلة، '
         'والراديو، وأساسيات الإسلام — كله في مكان واحد.',
-    image: 'assets/onboarding/onb_tasbeeh.png',
+    image: 'assets/onboarding/char_old.webp',
     bullets: <String>[
       'سبحة إلكترونية بتعدّ لك',
       'أذكار الصباح والمساء والنوم',
@@ -81,9 +92,19 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
     ],
   ),
   OnboardingPage(
+    title: 'تسميع وقراءة مع التصحيح',
+    body: 'اقرأ والنص قدامك، والنظام يتابعك كلمة بكلمة ويصحح لك بصوت القارئ.',
+    image: 'assets/onboarding/char_phone.webp',
+    bullets: <String>[
+      'الكلمة اللي بتقراها بتظهر، واللي جاية بتستنى دورها',
+      'تصحيح الكلمة الغلط بصوت القارئ',
+      'مؤشر بيمشي معاك من غير ما تقف',
+    ],
+  ),
+  OnboardingPage(
     title: 'دعاء',
     body: 'اللهم اغفر لمن سعى في هذا العمل، وبارك له في عمره وعمله، '
         'واجعله صدقة جارية له. اللهم بارك في كل من ساهم فيه أو تصدق عليه.',
-    image: 'assets/onboarding/onb_athkar.png',
+    layout: OnboardingLayout.plain,
   ),
 ];
