@@ -15,6 +15,7 @@ import '../data/quran_database_service.dart';
 import '../data/quran_text.dart';
 import '../tasmee/quran_lab_service.dart';
 import '../tasmee/tasmee_align.dart';
+import '../tasmee/mic_capture.dart';
 import '../tasmee/tasmee_judge.dart';
 import '../tasmee/word_audio.dart';
 import '../tasmee/tasmee_units_source.dart';
@@ -224,6 +225,8 @@ class TasmeeController {
   /// (المطابقة ضاعت، مثلاً البداية اتحسبت غلط)، والكلمات المتخطّاة ما
   /// تتعلّمش — الكشف بيقف عندها وهي اللي يقراها بعد كده.
   int _stuckChunks = 0;
+  /// المايك اللي فاتحه الشوط الحالي بإعداداتنا (mic_capture.dart).
+  MicCapture? _mic;
 
   /// شوطات ورا بعض المايك فيها مفتوح والمحرك مش واصلوش صوت.
   int _deafTakes = 0;
@@ -589,24 +592,43 @@ class TasmeeController {
         // وممكن يجمّد المؤشر.
         _judge?.reset();
 
-        TajweedSession session;
+        // الشوط بيبدأ بمايك بإعداداتنا (١٦٠٠٠ هرتز، voiceRecognition، من غير
+        // AGC/قمع ضوضاء)، والعيّنات بتتبعت للمحرك. لو المايك ما فتحش نرجع
+        // لمسار الـSDK زي الأول — الفشل هنا ما يوقفش التسميع.
+        TajweedSession? session;
+        MicCapture? mic;
         try {
-          session = await _service.listen(model: model);
-          _listenFailures = 0;
-        } on TajweedError catch (e) {
-          message.value = tasmeeMessageFor(e.code);
-          break;
+          final pushed = await _service.sessionForPush(model: model);
+          final capture = MicCapture();
+          if (await capture.start(pushed.push)) {
+            mic = capture;
+            _mic = capture;
+            session = pushed;
+          } else {
+            await _endTake(pushed);
+          }
         } catch (_) {
+          mic = null;
+        }
+        if (session == null) {
+          try {
+            session = await _service.listen(model: model);
+            _listenFailures = 0;
+          } on TajweedError catch (e) {
+            message.value = tasmeeMessageFor(e.code);
+            break;
+          } catch (_) {
           // فشل عابر في فتح المايك (جلسة صوت لسه بتتقفل بعد شوط أو تشغيل):
           // بنحاول تاني بدل ما نوقف التسميع كله. المحاولات المتكررة بس هي
           // اللي بتوقف.
-          _listenFailures++;
-          if (_listenFailures >= 3) {
-            message.value = 'حصلت مشكلة في تشغيل المايك';
-            break;
+            _listenFailures++;
+            if (_listenFailures >= 3) {
+              message.value = 'حصلت مشكلة في تشغيل المايك';
+              break;
+            }
+            await Future.delayed(const Duration(milliseconds: 400));
+            continue;
           }
-          await Future.delayed(const Duration(milliseconds: 400));
-          continue;
         }
         _session = session;
 
@@ -648,6 +670,9 @@ class TasmeeController {
           // جلسة اتقفلت أو اتلغت: اللي بعدها بيبدأ واحدة جديدة.
         } finally {
           await events.cancel();
+          await mic?.stop();
+          await mic?.dispose();
+          if (identical(_mic, mic)) _mic = null;
         }
 
         debugPrint('[tasmee] take end chunks=$chunkCount '
