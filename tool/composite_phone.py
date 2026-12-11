@@ -7,21 +7,21 @@
 --quad: الأركان الأربعة لشاشة الموبايل في صورة البوز، بالترتيب
         شمال-فوق، يمين-فوق، يمين-تحت، شمال-تحت (بكسل في الصورة الأصلية).
 الصورة الناتجة بتحافظ على شفافية البوز.
+
+الجودة: كل الشغل بيتعمل على ٣ أضعاف المقاس (supersampling) وبعدين بيتصغّر
+لحجمه الأصلي، فالحواف بتطلع نضيفة من غير تعرّج ولا هالة بيضا. وبيتقصّ
+حواف الشاشة جوه الموبايل بكسر بكسل عشان ما يبانش خط أبيض على البيزل.
 """
 import argparse
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
-
-def find_coeffs(dst, src):
-    """معاملات التحويل المنظوري من src (مستطيل) لـ dst (رباعي)."""
-    import numpy as np  # noqa: F401  (مش مستخدم، الاحتياج هنا رياضي فقط)
-    raise SystemExit('numpy not used')
+SS = 3          # معامل التكبير للجودة
+INSET = 1.2     # بكسل (بمقاس الشاشة الأصلي) بيتقص من حدود الشاشة
 
 
 def coeffs(src_pts, dst_pts):
-    # حل معادلات 8x8 بدون numpy
-    a = []
-    b = []
+    """حل معادلات التحويل المنظوري 8×8 من غير مكتبات خارجية."""
+    a, b = [], []
     for (sx, sy), (dx, dy) in zip(src_pts, dst_pts):
         a.append([dx, dy, 1, 0, 0, 0, -sx * dx, -sx * dy]); b.append(sx)
         a.append([0, 0, 0, dx, dy, 1, -sy * dx, -sy * dy]); b.append(sy)
@@ -50,7 +50,6 @@ def main():
     ap.add_argument('--quad', nargs=4, required=True,
                     help='x,y x,y x,y x,y  (TL TR BR BL)')
     ap.add_argument('--out', required=True)
-    ap.add_argument('--feather', type=int, default=0)
     a = ap.parse_args()
 
     pose = Image.open(a.pose).convert('RGBA')
@@ -64,18 +63,29 @@ def main():
     if bw < 8 or bh < 8:
         raise SystemExit('الأركان قريبة أوي من بعض')
 
-    # الشاشة بتتحول لمستطيل بحجم الرباعي، وبعدين تتحط في مكانها
-    shot = shot.resize((bw, bh), Image.LANCZOS)
-    src = [(0, 0), (bw, 0), (bw, bh), (0, bh)]
-    local = [(p[0] - x0, p[1] - y0) for p in quad]
-    c = coeffs(src, local)          # من المستطيل للرباعي
-    warped = shot.transform((bw, bh), Image.PERSPECTIVE, c, Image.BICUBIC)
+    # كل حاجة على ٣ أضعاف المقاس
+    big = pose.resize((W * SS, H * SS), Image.LANCZOS)
+    bw_s, bh_s = bw * SS, bh * SS
+    shot_s = shot.resize((bw_s, bh_s), Image.LANCZOS)
+    local = [((p[0] - x0) * SS, (p[1] - y0) * SS) for p in quad]
+    src = [(0, 0), (bw_s, 0), (bw_s, bh_s), (0, bh_s)]
+    warped = shot_s.transform((bw_s, bh_s), Image.PERSPECTIVE,
+                              coeffs(src, local), Image.BICUBIC)
 
-    layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    layer.paste(warped, (x0, y0))
+    # قناع بحدود الشاشة، متقصّر شوية ومضبّب عشان الحواف تندمج من غير هالة
+    mask = Image.new('L', (bw_s, bh_s), 0)
+    ImageDraw.Draw(mask).polygon(local, fill=255)
+    inset = max(1, int(INSET * SS))
+    mask = mask.filter(ImageFilter.MinFilter(inset * 2 + 1))
+    mask = mask.filter(ImageFilter.GaussianBlur(SS * 0.6))
 
-    out = pose.copy()
-    out.alpha_composite(layer)
+    layer = Image.new('RGBA', (W * SS, H * SS), (0, 0, 0, 0))
+    warped = warped.convert('RGBA')
+    warped.putalpha(mask)
+    layer.paste(warped, (x0 * SS, y0 * SS), warped)
+    big.alpha_composite(layer)
+
+    out = big.resize((W, H), Image.LANCZOS)
     out.save(a.out)
     print('saved', a.out, out.size)
 
