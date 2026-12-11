@@ -11,6 +11,7 @@ class OnboardingPage {
     required this.body,
     this.image,
     this.layout = OnboardingLayout.portrait,
+    this.pose,
     this.floating = false,
     this.bullets = const <String>[],
     this.highlight,
@@ -27,6 +28,10 @@ class OnboardingPage {
 
   /// شكل الشاشة: صورة كبيرة فوق، أو شخصية في النص، أو نص بس.
   final OnboardingLayout layout;
+
+  /// اسم الوضعية اللي الشاشة محتاجاها من الفنان (شاب/عجوز/ست + الوضع).
+  /// لما ملفات الوضعيات توصل، دي اللي بتتحوّل لمسار الصورة.
+  final String? pose;
 
   /// الشخصية عايمة على طولها (PNG مقصوص الخلفية) بدل ما تكون جوه دايرة.
   /// بيتفعّل لما وضعيات الفنان الشفافة تتحط مكان الصور المربعة.
@@ -68,40 +73,43 @@ const String onboardingShareText =
 /// شاشات الترحيب، بالترتيب. خمس شاشات كحد أقصى.
 const List<OnboardingPage> onboardingPages = <OnboardingPage>[
   OnboardingPage(
+    pose: 'young_phone_out',
     title: 'أهلاً بك في غِراس',
     body: 'اغرس خير في يومك.\n'
-        'المصحف كامل، و$quranLabRecitersClaim، وذكر وأذان وقبلة — '
-        'في تطبيق واحد بسيط، بلا إعلانات.',
+        'قرآن وتلاوات وذكر وأذان وقبلة، في تطبيق واحد بسيط، بلا إعلانات.',
     image: 'assets/onboarding/char_young.webp',
+    bullets: <String>[
+      'بلا إعلانات، وبلا حساب تسجّل بيه',
+      'خفيف، وباللغة العربية',
+    ],
+  ),
+  OnboardingPage(
+    pose: 'woman_phone_tasbeeh',
+    title: 'كل اللي تحتاجه في يومك',
+    body: 'المصحف كامل، و$quranLabRecitersClaim، والسبحة والتسبيح، '
+        'والأذكار، ومواقيت الصلاة والأذان، والقبلة، والراديو، '
+        'وأساسيات الإسلام.',
+    image: 'assets/onboarding/char_woman.webp',
     bullets: <String>[
       'المصحف كامل بخط المصحف',
       quranLabRecitersClaim,
-      'تحميل التلاوات للاستماع بلا نت',
+      'سبحة وأذكار ومواقيت وقبلة وراديو',
     ],
   ),
   OnboardingPage(
-    title: 'ذكرك في كل وقت',
-    body: 'السبحة والتسبيح، وأذكار الصباح والمساء والنوم — '
-        'بتعدّ لك، وتفكّرك في وقتها.',
+    pose: 'old_listening',
+    title: 'اسمع بصوت اللي بتحبهم',
+    body: 'تلاوات المنشاوي والحصري والبنا وغيرهم، صفحة صفحة — '
+        'ونزّلها على جهازك تسمعها من غير نت.',
     image: 'assets/onboarding/char_old.webp',
     bullets: <String>[
-      'سبحة إلكترونية بتعدّ لك',
-      'أذكار الصباح والمساء والنوم',
-      'أساسيات الإسلام خطوة خطوة',
+      'المنشاوي · الحصري · البنا',
+      'تحميل التلاوات للاستماع بلا نت',
+      'استكمال التلاوة من حيث وقفت',
     ],
   ),
   OnboardingPage(
-    title: 'صلاتك في وقتها',
-    body: 'مواقيت الصلاة على توقيت مكانك، والأذان، والقبلة، والراديو — '
-        'كل حاجة محتاجها ليومك.',
-    image: 'assets/onboarding/char_woman.webp',
-    bullets: <String>[
-      'مواقيت صلاة وأذان على توقيت مكانك',
-      'قبلة بالبوصلة',
-      'راديو قرآن يشتغل بلا نت',
-    ],
-  ),
-  OnboardingPage(
+    pose: 'young_phone_tasmee',
     title: 'تسميع وقراءة مع التصحيح',
     body: 'اقرأ والنص قدامك، والنظام يتابعك كلمة بكلمة ويصحح لك بصوت القارئ.',
     image: 'assets/onboarding/char_phone.webp',
@@ -112,6 +120,7 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
     ],
   ),
   OnboardingPage(
+    pose: 'all_dua',
     title: 'دعاء',
     body: 'اللهم اغفر لمن سعى في هذا العمل، وبارك له في عمره وعمله، '
         'واجعله صدقة جارية له. اللهم بارك في كل من ساهم فيه أو تصدق عليه.',
