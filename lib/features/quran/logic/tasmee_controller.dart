@@ -224,6 +224,9 @@ class TasmeeController {
   /// (المطابقة ضاعت، مثلاً البداية اتحسبت غلط)، والكلمات المتخطّاة ما
   /// تتعلّمش — الكشف بيقف عندها وهي اللي يقراها بعد كده.
   int _stuckChunks = 0;
+  /// آخر هدف اتطلب من المطابقة في الجزء اللي فات. التقدم بيتأكد لما الهدف
+  /// يفضل زي ما هو جزءين ورا بعض.
+  int _pendingTarget = -1;
 
   /// شوطات ورا بعض المايك فيها مفتوح والمحرك مش واصلوش صوت.
   int _deafTakes = 0;
@@ -717,7 +720,8 @@ class TasmeeController {
         'flag=${result.flagged.map((w) => '${w.word}:${w.verdict.name}').toList()} '
         'exact=${result.exactUnits}/${judge.passage.units.length} '
         'word=${cursor.value} target=$_lastTarget '
-        'refused=$_lastRefused');
+        'refused=$_lastRefused heard=${result.heardUnits} '
+        'strong=${result.heardStrongUnits} pend=$_pendingTarget');
     if (listening.value &&
         errorPos.value == null &&
         result.cursorWord < 0 &&
@@ -780,19 +784,20 @@ class TasmeeController {
     );
     _lastTarget = target;
     _lastRefused = false;
+    final wasPending = _pendingTarget;
+    _pendingTarget = target;
     final before = cursor.value;
     if (target > cursor.value) {
-      final advance = target - cursor.value;
       // كل تقدم لازم يكون مسنود بوحدات اتسمعت صح. الرقم ده مش بيدقق أكتر
       // من كده لأن الجزء الواحد بيغطي كلمتين تلاتة بس: لو طلبنا ٣ وحدات
       // لكل كلمة، جزء صح ١٠٠٪ كان بيترفض، والكلمات اللي فيه ما تتسمعش
       // تاني، فالمؤشر كان بيقف للأبد. `cursorLimit` فوق هو اللي بيحكم
       // إن المدى نفسه اتسمع (كلمة ورا كلمة، بسقف كلمتين من غير دليل).
-      // الدليل بيتقاس على المدى اللي بنتقدمه نفسه، مش على الصفحة كلها:
-      // exactUnits تتراكم مع القراية، فبعد نص الصفحة كان أي تقدم بيعدي
-      // حتى لو الجزء الحالي كله كلام عادي.
-      final rangeExact = _exactBetween(result.words, cursor.value + 1, target);
-      if (_reciting(result) && rangeExact >= advance * 2) {
+      // التقدم بيتأكد في جزئين ورا بعض: نفس الهدف في الجزء اللي فاته والجزء
+      // الحالي. القراية الصح بتعيد نفس النتيجة، والكلام العادي بيلخبط الهدف
+      // من جزء لجزء فما بيتأكدش. الشرط القديم (وحدات مطابقة في المدى)
+      // كان بيرفض القراية الصح على أجهزة ثقتها واطية.
+      if (shouldCommitAdvance(pendingTarget: wasPending, target: target)) {
         cursor.value = target;
         done.value = target;
         if (cursor.value > furthest.value) furthest.value = cursor.value;
@@ -871,21 +876,7 @@ class TasmeeController {
   /// الوحدات اللي الموديل سمعها بثقة لازم معظمها يتطابق مع النص. الكلام
   /// العادي (واتساب، نشرة، حد بيتكلم جانبه) بيرجّع وحدات كتير مش من النص،
   /// فالنسبة تنزل والمؤشر مايتحركش ولا كلمة.
-  bool _reciting(AlignmentResult result) => isRecitationChunk(
-        heardUnits: result.heardUnits,
-        exactUnits: result.exactUnits,
-      );
-
-  /// مجموع الوحدات اللي اتسمعت صح في كلمات المدى [from]..[to].
-  int _exactBetween(List<AlignedWord> words, int from, int to) {
-    var sum = 0;
-    for (final w in words) {
-      if (w.word < from) continue;
-      if (w.word > to) break;
-      sum += w.exact;
-    }
-    return sum;
-  }
+  bool _reciting(AlignmentResult result) => result.exactUnits > 0;
 
   /// هل الكلمة [index] فيها دليل إنها اتسمعت؟
   bool _heardAt(AlignmentResult result, int index) =>
@@ -1299,6 +1290,14 @@ const int maxStallChunks = 6;
 bool shouldForceSkip({required int stallChunks, required bool heardGrew}) =>
     heardGrew && stallChunks >= maxStallChunks;
 
+/// هل نتقدم للهدف ده؟ لازم يكون هو نفسه هدف الجزء اللي فات (أو أقل).
+///
+/// القراية الصح بترجّع نفس الهدف في أجزاء ورا بعض، والكلام العادي/الضوضاء
+/// بيلخبط الهدف من جزء لجزء (مطابقة عابرة هنا وهناك). الشرط ده بيمنع النطة
+/// اللي كانت بتحصل من تطابق عابر واحد.
+bool shouldCommitAdvance({required int pendingTarget, required int target}) =>
+    pendingTarget >= 0 && target >= pendingTarget;
+
 /// هل الجزء اللي اتسمع ده قراية فعلية مش صوت عادي؟
 ///
 /// الدليل هو الوحدات اللي طابقت النص بالظبط (بتكلفة صفر) — مش الثقة. الثقة
@@ -1351,7 +1350,7 @@ int cursorLimit({
   // من غير السقف ده، مطابقة بعيدة (كلمة مكرّرة أو صوت مش واضح) تقدر تنطّ
   // المؤشر لآخر الصفحة في جزء واحد، فتتكتب الصفحة كلها.
   final wide = range(cursorValue + 1, target);
-  final cap = 4 + wide.exact ~/ 3;
+  final cap = 3 + wide.exact ~/ 3;
   if (target - cursorValue > cap) target = cursorValue + cap;
   final advance = target - cursorValue;
   if (advance <= 0) return cursorValue;

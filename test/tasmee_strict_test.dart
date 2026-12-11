@@ -50,10 +50,6 @@ void main() {
       for (var i = 0; i < 90; i++) HeardUnit(2 + rnd.nextInt(40), 0.25),
     ];
     final r = aligner.align(passage, noise);
-    expect(isRecitationChunk(
-      heardUnits: r.heardUnits,
-      exactUnits: r.exactUnits,
-    ), isFalse);
     expect(cursorLimit(
       cursorValue: 0,
       cursorWord: r.cursorWord,
@@ -66,10 +62,6 @@ void main() {
       for (var i = 0; i < 60; i++) HeardUnit(2 + (i * 7) % 45, 0.95),
     ];
     final r = aligner.align(passage, speech);
-    expect(isRecitationChunk(
-      heardUnits: r.heardUnits,
-      exactUnits: r.exactUnits,
-    ), isFalse);
     expect(cursorLimit(
       cursorValue: 0,
       cursorWord: r.cursorWord,
@@ -81,21 +73,8 @@ void main() {
     final heard = hear([for (final a in bayyina) ...wordsOf(a)],
         confidence: 0.45);
     final r = aligner.align(passage, heard);
-    expect(r.exactUnits, greaterThan(0));
-    expect(isRecitationChunk(
-      heardUnits: r.heardUnits,
-      exactUnits: r.exactUnits,
-    ), isTrue, reason: 'القراية الصح ما تتجمّدش بسبب الثقة');
+    expect(r.exactUnits, greaterThan(0), reason: 'القراية الصح ما تتجمّدش بسبب الثقة');
     expect(r.cursorWord, greaterThan(0));
-  });
-
-  test('قراية صح بثقة عالية بتتقدم', () {
-    final heard = hear([for (final a in bayyina) ...wordsOf(a)]);
-    final r = aligner.align(passage, heard);
-    expect(isRecitationChunk(
-      heardUnits: r.heardUnits,
-      exactUnits: r.exactUnits,
-    ), isTrue);
     expect(cursorLimit(
       cursorValue: 0,
       cursorWord: r.cursorWord,
@@ -103,8 +82,40 @@ void main() {
     ), greaterThan(0));
   });
 
-  test('جزء فاضي أو وحدات قليلة ما بتحركش حاجة', () {
-    expect(isRecitationChunk(heardUnits: 0, exactUnits: 0), isFalse);
-    expect(isRecitationChunk(heardUnits: 6, exactUnits: 0), isFalse);
+  test('قراية صح بثقة عالية بتتقدم', () {
+    final heard = hear([for (final a in bayyina) ...wordsOf(a)]);
+    final r = aligner.align(passage, heard);
+    expect(cursorLimit(
+      cursorValue: 0,
+      cursorWord: r.cursorWord,
+      aligned: r.words,
+    ), greaterThan(0));
+  });
+
+  test('التقدم بيتأكد في جزئين: هدف ثابت يتقدم، هدف متلخبط ما يتقدمش', () {
+    // قراية صح: نفس الهدف في جزئين ورا بعض.
+    expect(shouldCommitAdvance(pendingTarget: 8, target: 8), isTrue);
+    expect(shouldCommitAdvance(pendingTarget: 8, target: 9), isTrue);
+    // كلام عادي: الهدف بيقفز ويرجع، ما بيتأكدش.
+    expect(shouldCommitAdvance(pendingTarget: 12, target: 0), isFalse);
+    expect(shouldCommitAdvance(pendingTarget: 30, target: 8), isFalse);
+    // أول جزء مفيش حاجة اتأكدت.
+    expect(shouldCommitAdvance(pendingTarget: -1, target: 8), isFalse);
+  });
+
+  test('تطابق عابر واحد ما بينطّش المؤشر لآخر الصفحة', () {
+    // زي لوج الجهاز: ٣ وحدات مطابقة بس في وسط الصفحة.
+    final ws = [for (final a in bayyina) ...wordsOf(a)];
+    final heard = <HeardUnit>[
+      for (var w = 0; w < 3; w++) HeardUnit(ws[w].first, 0.95),
+      HeardUnit(ws[3].first, 0.95),
+    ];
+    final r = aligner.align(passage, heard);
+    final limited = cursorLimit(
+      cursorValue: 0,
+      cursorWord: r.cursorWord,
+      aligned: r.words,
+    );
+    expect(limited, lessThanOrEqualTo(4), reason: 'المؤشر ما ينطّش للمدى البعيد');
   });
 }
