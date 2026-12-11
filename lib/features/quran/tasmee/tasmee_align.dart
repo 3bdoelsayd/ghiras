@@ -30,6 +30,10 @@ class UnitIds {
 
   static bool isVowel(int id) => id >= shortA && id <= longUU;
 
+  /// الهمزة: أول حرف ساكن في المفردات، وبتيجي كمان في «الله» (همزة وصل).
+  /// الموديل أقل حاجة بيتقنها، فالفرق فيها لوحده ما يعلّمش كلمة.
+  static bool isHamza(int id) => id == firstConsonant;
+
   static bool isConsonant(int id) =>
       id >= firstConsonant && id <= lastConsonant;
 
@@ -686,6 +690,8 @@ class TasmeeAligner {
           // بتتقال «خمسون»، أو نون بدل ميم.
           if (!UnitIds.isVowel(expectedId) &&
               !UnitIds.isVowel(heardId) &&
+              !UnitIds.isHamza(expectedId) &&
+              !UnitIds.isHamza(heardId) &&
               expectedId != UnitIds.ikhfaNasal &&
               heardId != UnitIds.ikhfaNasal &&
               expectedId != UnitIds.foreign &&
@@ -699,6 +705,8 @@ class TasmeeAligner {
               UnitIds.isVowel(heardId) &&
               UnitIds.sameVowelOtherLength(expectedId, heardId));
           if (notLengthOnly &&
+              !UnitIds.isHamza(expectedId) &&
+              !UnitIds.isHamza(heardId) &&
               expectedId != UnitIds.ikhfaNasal &&
               heardId != UnitIds.ikhfaNasal &&
               expectedId != UnitIds.foreign &&
@@ -712,7 +720,16 @@ class TasmeeAligner {
       // Deleted expected unit.
       if (k < firstMatch || (lastMatch >= 0 && k > lastMatch)) continue;
       deleted[word]++;
-      if (UnitIds.isSound(passage.units[op.expected].id)) {
+      // الحرف الناقص بس هو اللي بيعلّم. الحركة الناقصة والغنّة والمدة مش
+      // حرف ناقص: «اللُّؤْلُؤُ» كان بيتعلّم لما الموديل يسيب الحركة الأخيرة
+      // أو واحدة من اللام المشددة، والشريط يقول «الكلمة الصحيحة: اللؤلؤ».
+      final deletedId = passage.units[op.expected].id;
+      final doubled = op.expected > 0 &&
+          passage.units[op.expected - 1].word == word &&
+          passage.units[op.expected - 1].id == deletedId;
+      if (UnitIds.isConsonant(deletedId) &&
+          !UnitIds.isHamza(deletedId) &&
+          !doubled) {
         deletedSound[word]++;
       }
       cost[word] += op.cost;
@@ -754,6 +771,7 @@ class TasmeeAligner {
         diffUnits: diffUnits[w],
         deletedSound: deletedSound[w],
         matched: matchedInWord[w],
+        exact: exactInWord[w],
       );
       words.add(AlignedWord(
         word: w,
@@ -791,6 +809,7 @@ class TasmeeAligner {
     int diffUnits = 0,
     int deletedSound = 0,
     int matched = 0,
+    int exact = 0,
   }) {
     if (deleted / count >= config.wordSkippedFraction) {
       return WordVerdict.notRecited;
@@ -808,6 +827,12 @@ class TasmeeAligner {
     // حرف متأكد إنه اتقال غلط بدل الحرف الصح، حتى لو باقي الكلمة سليم.
     if (consonantMismatch > 0 && matched > 0) {
       return WordVerdict.different;
+    }
+    // أغلب وحدات الكلمة اتسمعت زي ما هي ومفيش حرف متأكد إنه اتقال غلط:
+    // الفرق في همزة/شدة/مد ما يحمرش. الشرط ده بعد قواعد الحرف الناقص
+    // والحرف المبدّل، عشان الحرف الغلط يفضل يتعلّم.
+    if (matched > 0 && consonantMismatch == 0 && exact * 10 >= count * 6) {
+      return WordVerdict.ok;
     }
     // فرقين أو أكتر في نفس الكلمة، حتى لو الموديل مش متأكد من كل واحد لوحده.
     if (diffUnits >= config.mismatchCountFlags && matched > 0) {

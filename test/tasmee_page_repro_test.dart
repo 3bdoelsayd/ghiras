@@ -90,6 +90,7 @@ void main() {
       for (final id in unitsOf(1, 1)) HeardUnit(id, 1.0),
     ];
     var cursor = 0;
+    var stuck = 0;
     const chunkWords = 3;
     for (var wi = 0; wi < words.length; wi += chunkWords) {
       final endWord = (wi + chunkWords).clamp(0, words.length);
@@ -103,10 +104,18 @@ void main() {
         cursorValue: cursor,
         cursorWord: result.cursorWord,
         aligned: result.words,
+        stuckChunks: stuck,
       );
       if (target > cursor) {
         final advance = target - cursor;
-        if (result.exactUnits >= advance * 2) cursor = target;
+        if (result.exactUnits >= advance * 2) {
+          cursor = target;
+          stuck = 0;
+        } else {
+          stuck++;
+        }
+      } else {
+        stuck++;
       }
     }
     expect(cursor, judge.passage.wordCount - 1);

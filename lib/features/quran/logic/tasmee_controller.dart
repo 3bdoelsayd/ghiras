@@ -150,6 +150,11 @@ class TasmeeController {
   /// طلب إعادة الآية بصوت القارئ، بينفذ بعد ما الجلسة تقفل وتسيب المايك.
   int? _replayPos;
 
+  /// الكلمة اللي صوت تصحيحها اتشغّل خلاص في الخطأ المفتوح ده. بنستخدمها
+  /// عشان الصوت ما يتكررش مع كل محاولة: المستخدم طلب «استنى عليا لحد ما
+  /// افتكر وأقرا» — يعني صوت واحد لكل كلمة غلط، وبعدها سكوت.
+  int? _playedReplayPos;
+
   /// السورة اللي بتتسمع دلوقتي (لو فيه)، عشان الزرار يبان واقف.
   final playingSurah = Rxn<int>();
 
@@ -209,6 +214,11 @@ class TasmeeController {
   }
 
   int _retryCount = 0;
+
+  /// كام جزء ورا بعض المؤشر ما اتحركش فيهم. بعد جزئين بنسمح بقفزة إنقاذ
+  /// (المطابقة ضاعت، مثلاً البداية اتحسبت غلط)، والكلمات المتخطّاة ما
+  /// تتعلّمش — الكشف بيقف عندها وهي اللي يقراها بعد كده.
+  int _stuckChunks = 0;
   static const _maxRetries = 2;
 
   // ─── تحميل بيانات الصفحة ──────────────────────────────────────────────────
@@ -538,6 +548,7 @@ class TasmeeController {
         final replay = _replayPos;
         if (replay != null) {
           _replayPos = null;
+          _playedReplayPos = replay;
           await _playCorrectAyah(replay);
           continue;
         }
@@ -715,6 +726,7 @@ class TasmeeController {
       cursorValue: cursor.value,
       cursorWord: result.cursorWord,
       aligned: result.words,
+      stuckChunks: _stuckChunks,
     );
     _lastTarget = target;
     _lastRefused = false;
@@ -724,14 +736,18 @@ class TasmeeController {
       // من كده لأن الجزء الواحد بيغطي كلمتين تلاتة بس: لو طلبنا ٣ وحدات
       // لكل كلمة، جزء صح ١٠٠٪ كان بيترفض، والكلمات اللي فيه ما تتسمعش
       // تاني، فالمؤشر كان بيقف للأبد. `cursorLimit` فوق هو اللي بيحكم
-      // إن المدى نفسه اتسمع (تلتين وحداته على الأقل).
+      // إن المدى نفسه اتسمع (كلمة ورا كلمة، بسقف كلمتين من غير دليل).
       if (result.exactUnits >= advance * 2) {
         cursor.value = target;
         done.value = target;
         if (cursor.value > furthest.value) furthest.value = cursor.value;
+        _stuckChunks = 0;
       } else {
         _lastRefused = true;
+        _stuckChunks++;
       }
+    } else {
+      _stuckChunks++;
     }
 
     // الكشف بيقف عند اللي اتسمع فعلاً: الكلمة اللي اتعدّت من غير ما تتسمع
@@ -815,7 +831,8 @@ class TasmeeController {
     // مهم: `_takeOver` و`_replayPos` بيتظبطوا مرة واحدة لكل خطأ. لو كل
     // finalChunk بيعيدهم، اللوب بيقفل الجلسة ويفتح جديدة ويشغّل الصوت تاني
     // ورا بعض — وده اللي كان بيحصل (الخطأ بيتكرر ورا بعض).
-    final alreadyOpen = _takeOver && _replayPos == pos;
+    final alreadyOpen =
+        _takeOver && (_replayPos == pos || _playedReplayPos == pos);
     message.value = _retryCount >= _maxRetries
         ? 'لسه مش مظبوطة.\n'
             'الكلمة الصحيحة: "$correctWordForError"\n\n'
@@ -826,7 +843,9 @@ class TasmeeController {
             'أعد قراءة الكلمة من مكان الخطأ:';
     _takeOver = true;
     // نفس القاعدة: صوت التصحيح مرة واحدة لكل خطأ، مش مع كل محاولة.
-    if (!silent && _replayPos != pos) _replayPos = pos;
+    if (!silent && _replayPos != pos && _playedReplayPos != pos) {
+      _replayPos = pos;
+    }
     // لو كان متسجّل من قبل لنفس الكلمة، منعملش takeOver جديد —
     // كده الشوط ميفضلش يتقفل ويفتح كل شوية.
     if (alreadyOpen) _takeOver = false;
@@ -934,10 +953,13 @@ class TasmeeController {
     // بنشغّل الصوت مرة واحدة بس لكل كلمة غلط: لو أعاد المحاولة (المستخدم
     // لسه بيقولها أو المايك سمع صدى)، منعيدش التشغيل — ده اللي كان
     // بيخلّي الكلمة تتكرر ورا بعض من غير ما يقف.
-    if (!silent && _replayPos != pos) _replayPos = pos;
+    if (!silent && _replayPos != pos && _playedReplayPos != pos) {
+      _replayPos = pos;
+    }
   }
 
   void _clearError() {
+    _playedReplayPos = null;
     errorPos.value = null;
     errorType.value = null;
     errorHint.value = '';
@@ -1083,6 +1105,7 @@ class TasmeeController {
   void reset() {
     stop();
     cursor.value = 0;
+    _stuckChunks = 0;
     done.value = 0;
     furthest.value = 0;
     _base = 0;
@@ -1110,12 +1133,17 @@ int furthestReached({
   required int cursorValue,
   required int currentFurthest,
 }) {
-  var lastMatched = -1;
-  for (final w in result.words) {
-    if (w.exact > 0 && w.word > lastMatched) lastMatched = w.word;
+  // بنكشف من آخر كلمة اتكشفت، كلمة ورا كلمة، وبطّف عند أول كلمة من غير
+  // دليل إنها اتسمعت. الكلمة اللي اتخطّاها المؤشر (في قفزة إنقاذ) ما
+  // تتكشفش ولا تتعلّم عليها صح.
+  final limit =
+      cursorValue < result.words.length ? cursorValue : result.words.length - 1;
+  var reach = currentFurthest;
+  for (var w = reach + 1; w <= limit; w++) {
+    if (result.words[w].exact == 0) break;
+    reach = w;
   }
-  final reach = lastMatched < cursorValue ? lastMatched : cursorValue;
-  return reach > currentFurthest ? reach : currentFurthest;
+  return reach;
 }
 
 /// أبعد كلمة يقدر المؤشر يوصلها من غير ما يسبق اللي اتقال فعلاً.
@@ -1141,6 +1169,7 @@ int cursorLimit({
   required int cursorValue,
   required int cursorWord,
   required List<AlignedWord> aligned,
+  int stuckChunks = 0,
 }) {
   var lastHeard = -1;
   for (final w in aligned) {
@@ -1175,30 +1204,26 @@ int cursorLimit({
   final advance = target - cursorValue;
   if (advance <= 0) return cursorValue;
 
-  final inRange = range(cursorValue + 1, target);
-  // القفزة الكبيرة لازم يكون معاها دليل على معظم كلماتها، مش كلمة هنا وكلمة
-  // هناك: ما ينفعش يعدّي أكتر من كلمتين من غير وحدات اتسمعت في القفزة الواحدة.
-  final spread = advance <= 8 || inRange.words >= advance - 2;
-  // تلتمين وحدات المدى اتسمعت: تقدم عادي (ومعاه كلمة اتخطّاها ممكن تتعلّم).
-  if (spread && inRange.units > 0 && inRange.exact * 3 >= inRange.units * 2) {
-    return target;
-  }
-
-  // الكلمة اللي عدّت من غير وحدات مسموعة ما توقفش المؤشر للأبد: بنعدي
-  // كلمة أو اتنين من غير دليل (الكشف هيعلم عليها لو كانت غلط)، لكن تلات
-  // ورا بعض معناها إنه لسه ماوصلش ليها، فبنقف. قبل كده كلمة واحدة ناقصة
-  // كانت بتجمّد المؤشر على طول: هو بيقرا صح والكلمة ما بتتحركش.
+  // المؤشر ما بيمشيش غير على كلام اتسمع: بنمشي كلمة كلمة على اللي فيها
+  // وحدات مسموعة، وبنقف عند أول كلمة من غير دليل (سقف كلمتين، عشان الكلمة
+  // اللي الموديل سمعها ناقصة ما تجمّدش المؤشر).
+  // قبل كده كان مسموح يقفز على المدى كله لو تلتمين وحداته اتسمعت، فمطابقة
+  // بعيدة (آية مكررة زي «فبأي آلاء ربكما تكذبان») كانت بتعدّي آيات كاملة
+  // هو ما قرأهاش.
+  const maxSkippedWords = 2;
   var reach = cursorValue;
-  var misses = 0;
-  final reachLimit = cursorValue + cap;
-  for (var w = cursorValue + 1; w <= lastHeard && w < aligned.length; w++) {
-    if (w > reachLimit) break;
+  var skipped = 0;
+  for (var w = cursorValue + 1; w <= target && w < aligned.length; w++) {
     if (aligned[w].exact == 0) {
-      misses++;
-      if (misses >= 4) break;
+      skipped++;
+      if (skipped > maxSkippedWords) {
+        // قافل جزئين ورا بعض من غير أي حركة: بنسمح بقفزة إنقاذ، لكن
+        // الكلمات المتخطّاة ما تتعلّمش (الكشف بيقف عند أول واحدة فيهم).
+        if (stuckChunks < 2) return reach;
+        continue;
+      }
       continue;
     }
-    misses = 0;
     reach = w;
   }
   return reach;

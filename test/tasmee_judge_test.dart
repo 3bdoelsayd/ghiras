@@ -344,6 +344,49 @@ void main() {
     expect(back.flagged, isEmpty);
   });
 
+  test('«اللؤلؤ» ما بتحمرش لو الحركة أو الهمزة اختلفت', () {
+    // بلاغ 11 ديسمبر صفحة 532: الكلمة اتعلّمت حمرا والشريط بيقول
+    // «الكلمة الصحيحة: اللؤلؤ» — نفس الكلمة. السبب إن المطابقة على الوحدات:
+    // حركة ناقصة أو همزة اتسمعت غير كانت بتعلّم الكلمة كلها.
+    final units = unitsOf(55, 22);
+    final words = wordsOf(units);
+    final passage = ExpectedPassage.fromAyahs([units]);
+    const aligner = TasmeeAligner();
+    // «اللؤلؤ» تالت كلمة: ل ُ ء ل ُ ء ُ
+    final target = words[2];
+    expect(target.length, 7);
+
+    List<HeardUnit> without(int index) => [
+          for (final w in words)
+            for (var j = 0; j < w.length; j++)
+              if (!identical(w, target) || j != index) HeardUnit(w[j], 1.0),
+        ];
+
+    // القراية السليمة: مفيش تعليم.
+    expect(
+        aligner.align(passage, [
+          for (final w in words)
+            for (final id in w) HeardUnit(id, 1.0),
+        ]).flagged,
+        isEmpty);
+
+    // حركة ناقصة في آخر الكلمة (أشهر حاجة بتحصل).
+    expect(aligner.align(passage, without(6)).flagged, isEmpty,
+        reason: 'حركة ناقصة ما تحمرش');
+    // همزة ناقصة أو مبدّلة.
+    expect(aligner.align(passage, without(2)).flagged, isEmpty,
+        reason: 'همزة ناقصة ما تحمرش');
+    // لام مبدّلة بحرف تاني: دي غلط حقيقي، لازم تفضل تعلّم.
+    final swapped = [
+      for (final w in words)
+        for (var j = 0; j < w.length; j++)
+          identical(w, target) && j == 0
+              ? const HeardUnit(5, 0.95)
+              : HeardUnit(w[j], 1.0),
+    ];
+    expect(aligner.align(passage, swapped).words[2].verdict, WordVerdict.different);
+  });
+
   test('مطابقة في وسط الصفحة ما بتدفعش تمن اللي قبلها', () {
     // ده كان سبب وقفة المؤشر: المطابقة في وسط الصفحة كانت بتدفع تمن كل
     // الوحدات اللي قبلها كفراغ، فتبقى أغلى من إن اللي اتسمع كله يتعدّى.
@@ -530,14 +573,24 @@ void main() {
       return out;
     }
 
-    // فرقين في الكلمة، والموديل مش متأكد من كل واحد لوحده: بتتعلم برضه.
+    // حرف متأكد إنه اتقال غلط بدل الحرف الصح: بتتعلم.
     final two = aligner.align(
         passage,
         withSwaps({
           4: UnitIds.shortA,
           5: UnitIds.firstConsonant + 3,
-        }, 0.4));
+        }, 0.9));
     expect(two.words[0].verdict, WordVerdict.different);
+
+    // فرقين واللي اتسمع منهم أغلب الكلمة صح والموديل مش متأكد: ما بيعلمش.
+    // (قاعدة ١١ ديسمبر: ٦٠٪ من الوحدات مطابقة أو أكتر = الكلمة مش حمرا.)
+    final unsure = aligner.align(
+        passage,
+        withSwaps({
+          4: UnitIds.shortA,
+          5: UnitIds.firstConsonant + 3,
+        }, 0.4));
+    expect(unsure.words[0].verdict, WordVerdict.ok);
 
     // فرق واحد والوحدة مش واضحة: ما بنعلّمش، مش عارفين هي إيه أصلاً.
     final one = aligner.align(passage, withSwaps({4: UnitIds.shortA}, 0.4));
