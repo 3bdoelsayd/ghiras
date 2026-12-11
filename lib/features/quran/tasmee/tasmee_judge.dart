@@ -235,11 +235,15 @@ class TasmeeJudge {
         : 0;
     var forwardWords = 4 + heardUnits ~/ 2;
     if (forwardWords > maxWindowWords) forwardWords = maxWindowWords;
-    // في وضع القراءة، النافذة ضيقة قدام: سطر أو سطرين بس، عشان القارئ لو
-    // قرأ بسرعة أو ساب حرف ما يعلّموش صح بالغلط — كل كلمة لازم تتسمع.
+    // في وضع القراءة النافذة قدام على قد اللي اتسمع: المحرك بيبعت الشوط
+    // كله مرة واحدة (٢٢٣ وحدة ≈ ٧٤ كلمة)، فلو قصّرناها على ٦ كلمات
+    // المطابقة ما تلحقش الكلام، وcursorWord بيفضل ورا المؤشر، والمؤشر
+    // بيقف خلاص (لوج ١١:٥٩: heard=223 align=8 word=11).
+    // الأمان مش من ضيق النافذة دلوقتي: المؤشر مش بيمشي غير على كلمة فيها
+    // دليل (cursorLimit)، فالتوسيع مش بيعلّم كلمة ما اتسمعتش.
     if (strictWindow) {
-      const strictForward = 6;
-      if (forwardWords > strictForward) forwardWords = strictForward;
+      const strictMin = 6;
+      if (forwardWords < strictMin) forwardWords = strictMin;
     }
     final endWord =
         anchorWord + forwardWords < lastWord ? anchorWord + forwardWords : lastWord;

@@ -227,6 +227,12 @@ class TasmeeController {
 
   /// شوطات ورا بعض المايك فيها مفتوح والمحرك مش واصلوش صوت.
   int _deafTakes = 0;
+
+  /// كام جزء والمؤشر واقف على نفس الكلمة والكلام بيزيد.
+  int _stallChunks = 0;
+
+  /// عدد الوحدات المسموعة في آخر جزء، عشان نعرف إذا الكلام زاد ولا لأ.
+  int _lastHeardCount = 0;
   static const _maxRetries = 2;
 
   // ─── تحميل بيانات الصفحة ──────────────────────────────────────────────────
@@ -656,6 +662,8 @@ class TasmeeController {
           _deafTakes++;
         } else if (_speechChunks > 0) {
           _deafTakes = 0;
+    _stallChunks = 0;
+    _lastHeardCount = 0;
         }
         if (_deafTakes >= 2) {
           message.value =
@@ -694,11 +702,13 @@ class TasmeeController {
     final result = judge.judge(decoded,
         finalChunk: decoded.isFinal, anchorWord: cursor.value);
     _lastResult = result;
-    _apply(result, finalChunk: decoded.isFinal);
 
     // تشخيص: بيبان في logcat بوسم tasmee، وبيقول إذا كان المحرك سامع صوت
     // أصلاً، وإذا كان سامع حاجة مش مطابقة للآية.
     final heard = decoded.tokens.where((t) => t.id != 0 && t.id != 1).length;
+    final heardGrew = heard > _lastHeardCount;
+    _lastHeardCount = heard;
+    _apply(result, finalChunk: decoded.isFinal, heardGrew: heardGrew);
     if (chunk.speech) _speechChunks++;
     debugPrint('[tasmee] chunk=${chunk.index} speech=${chunk.speech} '
         'heard=$heard align=${result.cursorWord} '
@@ -721,7 +731,8 @@ class TasmeeController {
     }
   }
 
-  void _apply(AlignmentResult result, {required bool finalChunk}) {
+  void _apply(AlignmentResult result,
+      {required bool finalChunk, bool heardGrew = false}) {
     // رجع يعيد آية فاتت: المؤشر بيرجع معاه والخطأ المفتوح بيتشال، بدل ما التطبيق
     // يعلّم على الكلام الصح ويشدّه قدام.
     final judge = _judge;
@@ -737,6 +748,25 @@ class TasmeeController {
       return;
     }
 
+    // رجع كلمة أو اتنين لورا: المؤشر يرجع معاه، بشرطين — الكلمة اللي
+    // المؤشر واقف عليها دلوقتي مالهاش دليل (هو مش بيقراها)، والكلمة اللي
+    // رجع لها وراها ٣ كلمات ورا بعض فيها دليل. الشرطين بيمنعوا الرجوع
+    // وأنا بيقرا قدام (المؤشر بيسيبق المطابقة بكلمة عادي).
+    final back = result.cursorWord;
+    if (back >= 0 &&
+        back < cursor.value &&
+        cursor.value - back <= 3 &&
+        _heardRun(result, back, 3) &&
+        !_heardAt(result, cursor.value)) {
+      cursor.value = back;
+      done.value = back;
+      _clearError();
+      _retryCount = 0;
+      _stallChunks = 0;
+      message.value = 'رجعت تعيد — كمّل قراية عادي';
+      return;
+    }
+
     // المؤشر ما بيعديش آخر كلمة فيها دليل إنه قالها، وما بيقفزش بعيد على
     // كلام ما اتسمعش في النص. المطابقة جواها ممكن تروح بعيد (تستعيد نفسها)،
     // بس المؤشر والكشف بيقفوا عند اللي اتقال فعلاً.
@@ -748,6 +778,7 @@ class TasmeeController {
     );
     _lastTarget = target;
     _lastRefused = false;
+    final before = cursor.value;
     if (target > cursor.value) {
       final advance = target - cursor.value;
       // كل تقدم لازم يكون مسنود بوحدات اتسمعت صح. الرقم ده مش بيدقق أكتر
@@ -766,6 +797,27 @@ class TasmeeController {
       }
     } else {
       _stuckChunks++;
+    }
+
+    // قاعدة عدم التوقف: لو الكلام بيزيد والمؤشر واقف على نفس الكلمة،
+    // بنتخطاها من غير حكم ونكمّل. المستخدم (١١ ديسمبر): «واقف ليه؟ بقرا
+    // صح» — الوقوف للأبد أسوأ من أي إنذار كاذب.
+    if (cursor.value > before) {
+      _stallChunks = 0;
+    } else if (heardGrew) {
+      _stallChunks++;
+    }
+    if (shouldForceSkip(stallChunks: _stallChunks, heardGrew: heardGrew)) {
+      _stallChunks = 0;
+      _clearError();
+      _retryCount = 0;
+      final next = cursor.value + 1;
+      if (next < _recited.length) {
+        cursor.value = next;
+        done.value = next;
+        if (next > furthest.value) furthest.value = next;
+        message.value = 'تخطّينا كلمة ما اتطابقتش — كمّل قراية';
+      }
     }
 
     // الكشف بيقف عند اللي اتسمع فعلاً: الكلمة اللي اتعدّت من غير ما تتسمع
@@ -805,6 +857,22 @@ class TasmeeController {
     }
 
     _checkCompletion();
+  }
+
+  /// هل الكلمة [index] فيها دليل إنها اتسمعت؟
+  bool _heardAt(AlignmentResult result, int index) =>
+      index >= 0 && index < result.words.length && result.words[index].exact > 0;
+
+  /// هل فيه [count] كلمات ورا بعض آخرهم [endWord] كل واحدة فيها دليل؟
+  bool _heardRun(AlignmentResult result, int endWord, int count) {
+    if (endWord < 0 || endWord >= result.words.length) return false;
+    var run = 0;
+    for (var w = endWord; w >= 0; w--) {
+      if (!_heardAt(result, w)) break;
+      run++;
+      if (run >= count) return true;
+    }
+    return false;
   }
 
   /// الخطأ اللي مفتوح: بيتشال أول ما الكلمة تتقرأ صح، وبيتعدّ محاولة جديدة
@@ -1193,6 +1261,15 @@ int cursorAfterClearedError({
   if (pos >= wordCount) return cursorValue;
   return pos + 1;
 }
+
+/// أقصى عدد أجزاء يفضل فيها المؤشر واقف على نفس الكلمة والكلام بيزيد.
+/// بعدها بنتخطاها من غير حكم: الوقوف للأبد أسوأ من أي إنذار كاذب.
+const int maxStallChunks = 6;
+
+/// هل نتخطى الكلمة اللي المؤشر واقف عليها؟ لازم يكون الكلام زاد فعلاً
+/// (مش سكوت) والمؤشر قعد [maxStallChunks] أجزاء من غير ما يتحرك.
+bool shouldForceSkip({required int stallChunks, required bool heardGrew}) =>
+    heardGrew && stallChunks >= maxStallChunks;
 
 int cursorLimit({
   required int cursorValue,

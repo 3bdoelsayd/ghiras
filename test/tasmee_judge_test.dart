@@ -392,6 +392,55 @@ void main() {
         WordVerdict.different);
   });
 
+  test('«بذنوبهم» بدل «بربهم» بتتحمر وتتصحح', () {
+    // ١٣:٥ فيها «بِرَبِّهِمْ» (كلمة 14)، و«بِذُنُوبِهِمْ» من ٣:١١.
+    // المستخدم (١١ ديسمبر): الخطأ الحقيقي في الكلمة لازم يتحمر — قاعدة
+    // الـ60% مش بتسامح في كلمة مختلفة.
+    final page = unitsOf(13, 5);
+    final words = wordsOf(page);
+    expect(words.length, 25);
+    final other = wordsOf(unitsOf(3, 11))
+        .firstWhere((w) => w.length >= 7 && w[0] == 3 && w[1] == 32);
+    const target = 14;
+    expect(words[target], [3, 32, 11, 31, 3, 32, 27, 32, 25]);
+
+    final judge = TasmeeJudge.fromAyahs([page]);
+    final clean = judge.judgeUnits(hear(words));
+    expect(clean.flagged, isEmpty, reason: 'القراية الصح ما فيها تعليم');
+
+    final judge2 = TasmeeJudge.fromAyahs([page]);
+    final wrong = judge2.judgeUnits([
+      for (var i = 0; i < words.length; i++)
+        if (i == target)
+          for (final id in other) HeardUnit(id, 1.0)
+        else
+          for (final id in words[i]) HeardUnit(id, 1.0),
+    ]);
+    expect(wrong.words[target].flagged, isTrue,
+        reason: '«بذنوبهم» بدل «بربهم» لازم تتحمر');
+  });
+
+  test('«الأكبر» ما بتحمرش لو وحدة واحدة اختلفت', () {
+    // بلاغ ١١ ديسمبر: «الْأَكْبَرُ» كانت بتحمر والشريط يقول نفس الكلمة.
+    // الكلمة 8 وحدات: ل ء َ ك ب َ ر ُ.
+    final page = unitsOf(21, 103);
+    final words = wordsOf(page);
+    const target = 3;
+    expect(words[target].length, 8);
+
+    for (var drop = 0; drop < 8; drop++) {
+      final judge = TasmeeJudge.fromAyahs([page]);
+      final heard = <HeardUnit>[
+        for (var i = 0; i < words.length; i++)
+          for (var j = 0; j < words[i].length; j++)
+            if (i != target || j != drop) HeardUnit(words[i][j], 1.0),
+      ];
+      final r = judge.judgeUnits(heard);
+      expect(r.words[target].flagged, isFalse,
+          reason: 'سقوط الوحدة $drop ما يحمرش');
+    }
+  });
+
   test('مطابقة في وسط الصفحة ما بتدفعش تمن اللي قبلها', () {
     // ده كان سبب وقفة المؤشر: المطابقة في وسط الصفحة كانت بتدفع تمن كل
     // الوحدات اللي قبلها كفراغ، فتبقى أغلى من إن اللي اتسمع كله يتعدّى.

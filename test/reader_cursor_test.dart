@@ -125,4 +125,27 @@ void main() {
       4,
     );
   });
+
+  // قاعدة عدم التوقف (١١ ديسمبر): «واقف عند الموت ومش بيكمل».
+  test('heard بيزيد والمؤشر واقف ٦ أجزاء: لازم يتخطى ويكمل', () {
+    var stall = 0;
+    var cursor = 11;
+    for (var chunk = 0; chunk < 10; chunk++) {
+      // الكلام بيزيد كل جزء، والمؤشر مش بيتحرك.
+      final grew = true;
+      if (shouldForceSkip(stallChunks: stall, heardGrew: grew)) {
+        stall = 0;
+        cursor++;
+        continue;
+      }
+      stall++;
+    }
+    expect(cursor, greaterThan(11), reason: 'المؤشر لازم يعدّي الكلمة');
+    expect(stall, lessThan(maxStallChunks));
+  });
+
+  test('السكوت ما بيتخطاش الكلمة', () {
+    // من غير كلام جديد مفيش تخطي: السكوت مش دليل على إنه قراها.
+    expect(shouldForceSkip(stallChunks: 99, heardGrew: false), isFalse);
+  });
 }
