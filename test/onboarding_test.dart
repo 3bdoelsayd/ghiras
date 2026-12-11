@@ -38,8 +38,9 @@ void main() {
       // الصور مضغوطة WebP، وكل واحدة أقل من 120 كيلوبايت.
       expect(file.lengthSync(), lessThan(120 * 1024), reason: page.image);
     }
-    // شاشة الدعاء من غير شخصية، زي ما المستخدم طلب.
-    expect(onboardingPages.last.image, isNull);
+    // شاشة الدعاء: صورة التلاتة مع بعض صغيرة، والنص بس.
+    expect(onboardingPages.last.layout, OnboardingLayout.plain);
+    expect(onboardingPages.last.image, 'assets/onboarding/hero_trio.webp');
   });
 
   testWidgets('أول شاشة بترحيب وزرار تخطي', (tester) async {

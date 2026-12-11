@@ -65,14 +65,8 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
   OnboardingPage(
     title: 'أهلاً بك في غِراس',
     body: 'اغرس خير في يومك.\n'
-        'قرآن وتلاوات وذكر وأذان وقبلة، في تطبيق واحد بسيط، بلا إعلانات.',
-    image: 'assets/onboarding/hero_both.webp',
-    layout: OnboardingLayout.hero,
-  ),
-  OnboardingPage(
-    title: 'المصحف كامل، و$quranLabRecitersClaim',
-    body: 'اقرأ المصحف صفحة صفحة، واسمع نفس الصفحة بأصوات قراء كتير، '
-        'وانتقل بين السور في ثانية.',
+        'المصحف كامل، و$quranLabRecitersClaim، وذكر وأذان وقبلة — '
+        'في تطبيق واحد بسيط، بلا إعلانات.',
     image: 'assets/onboarding/char_young.webp',
     bullets: <String>[
       'المصحف كامل بخط المصحف',
@@ -82,13 +76,24 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
   ),
   OnboardingPage(
     title: 'ذكرك في كل وقت',
-    body: 'السبحة والتسبيح، والأذكار كلها، ومواقيت الصلاة والأذان، والقبلة، '
-        'والراديو، وأساسيات الإسلام — كله في مكان واحد.',
+    body: 'السبحة والتسبيح، وأذكار الصباح والمساء والنوم — '
+        'بتعدّ لك، وتفكّرك في وقتها.',
     image: 'assets/onboarding/char_old.webp',
     bullets: <String>[
       'سبحة إلكترونية بتعدّ لك',
       'أذكار الصباح والمساء والنوم',
-      'أذان ومواقيت صلاة على توقيت مكانك',
+      'أساسيات الإسلام خطوة خطوة',
+    ],
+  ),
+  OnboardingPage(
+    title: 'صلاتك في وقتها',
+    body: 'مواقيت الصلاة على توقيت مكانك، والأذان، والقبلة، والراديو — '
+        'كل حاجة محتاجها ليومك.',
+    image: 'assets/onboarding/char_woman.webp',
+    bullets: <String>[
+      'مواقيت صلاة وأذان على توقيت مكانك',
+      'قبلة بالبوصلة',
+      'راديو قرآن يشتغل بلا نت',
     ],
   ),
   OnboardingPage(
@@ -105,6 +110,7 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
     title: 'دعاء',
     body: 'اللهم اغفر لمن سعى في هذا العمل، وبارك له في عمره وعمله، '
         'واجعله صدقة جارية له. اللهم بارك في كل من ساهم فيه أو تصدق عليه.',
+    image: 'assets/onboarding/hero_trio.webp',
     layout: OnboardingLayout.plain,
   ),
 ];

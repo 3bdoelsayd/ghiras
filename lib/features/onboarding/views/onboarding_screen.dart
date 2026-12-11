@@ -144,7 +144,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   /// صورة كبيرة أعلى الشاشة، بتدوب في الخلفية الخضرا من تحت.
   Widget _heroPage(OnboardingPage page, BoxConstraints c) {
-    final double h = (c.maxHeight * 0.52).clamp(180.0, 330.0);
+    // نسبة الصورة ٢:١، فالارتفاع بيتحسب من العرض عشان الشخصيات التلاتة
+    // تبان كاملة وما تتقصّش من الجناب.
+    final double h = (c.maxWidth / 2).clamp(140.0, 260.0);
     return Column(
       children: <Widget>[
         SizedBox(
@@ -155,8 +157,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: <Widget>[
               Image.asset(
                 page.image!,
-                fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
+                fit: BoxFit.contain,
+                alignment: Alignment.bottomCenter,
                 errorBuilder: (BuildContext c2, Object e, StackTrace? s) =>
                     const SizedBox.shrink(),
               ),
@@ -185,7 +187,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _textPage(OnboardingPage page, BoxConstraints c) {
     final double size = page.image == null
         ? 0
-        : ((c.maxHeight * 0.40).clamp(120.0, 230.0));
+        : (page.layout == OnboardingLayout.plain
+            ? 110.0
+            : (c.maxHeight * 0.40).clamp(120.0, 230.0));
     return SingleChildScrollView(
       clipBehavior: Clip.hardEdge,
       padding: const EdgeInsets.symmetric(horizontal: 26),
@@ -196,7 +200,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           children: <Widget>[
             if (page.image != null) ...<Widget>[
               const SizedBox(height: 8),
-              Center(child: _Character(image: page.image!, size: size)),
+              Center(
+                child: page.layout == OnboardingLayout.plain
+                    ? SizedBox(
+                        height: size,
+                        child: Image.asset(page.image!, fit: BoxFit.contain),
+                      )
+                    : _Character(image: page.image!, size: size),
+              ),
             ],
             _text(page, top: page.image == null ? 0 : 16),
           ],
