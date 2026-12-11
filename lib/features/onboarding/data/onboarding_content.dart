@@ -114,7 +114,8 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
   OnboardingPage(
     pose: 'young_phone_tasmee',
     title: 'تسميع وقراءة مع التصحيح',
-    body: 'اقرأ والنص قدامك، والنظام يتابعك كلمة بكلمة ويصحح لك بصوت القارئ.',
+    body: 'اقرأ والنص قدامك، والتطبيق بيسمع قراءتك ويتابعك كلمة بكلمة، '
+        'ويصحح لك الغلط بصوت القارئ.',
     image: 'assets/onboarding/pose_young_phone_tasmee.webp',
     floating: true,
     bullets: <String>[
