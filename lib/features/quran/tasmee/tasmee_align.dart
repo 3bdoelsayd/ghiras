@@ -68,7 +68,6 @@ class TasmeeConfig {
     this.gapOpen = 0.9,
     this.gapExtend = 0.3,
     this.unknownBelow = 0.5,
-    this.evidenceFloor = 0.6,
     this.wordWrongCost = 0.6,
     this.wordWrongFraction = 0.4,
     this.vowelMismatchFlags = false,
@@ -112,14 +111,6 @@ class TasmeeConfig {
 
   /// A token below this confidence is treated as unknown.
   final double unknownBelow;
-
-  /// أقل ثقة نقبلها عشان الوحدة تتحسب «دليل» إن الكلمة اتقالت.
-  ///
-  /// المحرك بيرجّع وحدات على أي صوت: كلام عادي، نشرة، أو حتى سكوت. الوحدات
-  /// دي ثقتها واطية، وكانت بتتطابق مع النص (الوحدة المش متأكد منها رخيصة
-  /// في المطابقة) فالمؤشر كان بيمشي لوحده من غير قراية. الوحدة اللي تحت
-  /// الحد ده مش دليل: لا بتقدّم المؤشر ولا بتعلّم على كلمة.
-  final double evidenceFloor;
 
   /// A word is "different" at or above this normalised cost...
   final double wordWrongCost;
@@ -332,10 +323,6 @@ class AlignmentResult {
     required this.cursorWord,
     required this.matchedUnits,
     this.exactUnits = 0,
-    this.heardUnits = 0,
-    this.heardStrongUnits = 0,
-    this.strongMatchedUnits = 0,
-    this.weakMatchedUnits = 0,
     required this.totalCost,
     required this.touchedBandEdge,
     this.lastMatchedExpected = -1,
@@ -352,19 +339,6 @@ class AlignmentResult {
 
   /// الوحدات اللي اتسمعت صح من غير تبديل — دليل إن القارئ قال الكلمة فعلاً.
   final int exactUnits;
-
-  /// عدد الوحدات اللي اتسمعت في الجزء ده (بعد استبعاد الفواصل).
-  final int heardUnits;
-
-  /// عدد الوحدات اللي الموديل سمعها بثقة كفاية في الجزء ده. مقام النسبة اللي
-  /// بتقول إن اللي بيتقال ده قراية فعلًا مش كلام عادي.
-  final int heardStrongUnits;
-
-  /// الوحدات اللي اتطابقت والموديل واثق فيها: الدليل اللي بيحرّك المؤشر.
-  final int strongMatchedUnits;
-
-  /// وحدات اتطابقت بس بثقة واطية: ما اتحسبتش دليل ولا حكم.
-  final int weakMatchedUnits;
 
   final double totalCost;
 
@@ -421,8 +395,6 @@ class TasmeeAligner {
       for (final unit in heard)
         if (unit.id != UnitIds.blank && unit.id != UnitIds.wordBar) unit,
     ];
-    final heardStrongUnits =
-        heardUnits.where((u) => u.confidence >= config.evidenceFloor).length;
     final windowStart = startUnit < 0 ? 0 : startUnit;
     final windowEnd = (endUnit ?? passage.units.length) > passage.units.length
         ? passage.units.length
@@ -436,8 +408,6 @@ class TasmeeAligner {
         cursorWord: -1,
         matchedUnits: 0,
         exactUnits: 0,
-        heardUnits: heardUnits.length,
-        heardStrongUnits: heardStrongUnits,
         totalCost: 0,
         touchedBandEdge: false,
       );
@@ -656,8 +626,7 @@ class TasmeeAligner {
     }
 
     final ordered = ops.reversed.toList(growable: false);
-    return _judge(passage, ordered, bestEnd, touchedBandEdge, heardUnits,
-        heardStrongUnits);
+    return _judge(passage, ordered, bestEnd, touchedBandEdge, heardUnits);
   }
 
   AlignmentResult _judge(
@@ -666,7 +635,6 @@ class TasmeeAligner {
     double totalCost,
     bool touchedBandEdge,
     List<HeardUnit> heardUnits,
-    int heardStrongUnits,
   ) {
     // Ops before the first match are the reader starting further in: they are
     // not words he skipped.
@@ -682,11 +650,6 @@ class TasmeeAligner {
     final matchedInWord = List<int>.filled(passage.wordCount, 0);
     // كام وحدة اتسمعت صح (بتكلفة صفر) في كل كلمة.
     final exactInWord = List<int>.filled(passage.wordCount, 0);
-    // نفس العدّ بس لكل الوحدات، حتى اللي الموديل مش واثق فيها: ده اللي
-    // بيحكم على الكلمة (أحمر/صح)، مش اللي بيحرّك المؤشر.
-    final allExactInWord = List<int>.filled(passage.wordCount, 0);
-    // وحدات اتطابقت والموديل واثق فيها: دليل المؤشر.
-    final strongMatchedInWord = List<int>.filled(passage.wordCount, 0);
     // تشكيل غلط: حركة قصيرة مكان حركة قصيرة تانية (مش فرق طول).
     final vowelMismatch = List<int>.filled(passage.wordCount, 0);
     final consonantMismatch = List<int>.filled(passage.wordCount, 0);
@@ -694,9 +657,6 @@ class TasmeeAligner {
     final cost = List<double>.filled(passage.wordCount, 0);
     var matchedUnits = 0;
     var exactUnits = 0;
-    // وحدات اتطابقت بس الموديل مش واثق فيها: لا دليل ولا حكم.
-    var weakUnits = 0;
-    var strongMatchedUnits = 0;
     var lastMatchedExpected = -1;
     var lastMatchedHeard = -1;
 
@@ -705,21 +665,9 @@ class TasmeeAligner {
       if (op.kind == _Op.inserted) continue;
       final word = passage.units[op.expected].word;
       if (op.kind == _Op.match) {
-        // المطابقة نفسها بتتحسب زي الأول (الحكم على الكلمة ما يتغيرش)، بس
-        // الدليل اللي بيحرّك المؤشر لازم يكون بثقة: الوحدة اللي الموديل مش
-        // واثق فيها بتتطابق مع أي صوت، فلو حسبناها دليل المؤشر بيمشي لوحده
-        // على كلام عادي أو سكوت.
-        final strong =
-            heardUnits[op.heard].confidence >= config.evidenceFloor;
         matchedUnits++;
         matchedInWord[word]++;
-        if (strong) {
-          strongMatchedInWord[word]++;
-          strongMatchedUnits++;
-        }
-        if (!strong) weakUnits++;
         if (op.cost == 0) {
-          allExactInWord[word]++;
           exactUnits++;
           exactInWord[word]++;
         }
@@ -823,7 +771,7 @@ class TasmeeAligner {
         diffUnits: diffUnits[w],
         deletedSound: deletedSound[w],
         matched: matchedInWord[w],
-        exact: allExactInWord[w],
+        exact: exactInWord[w],
       );
       words.add(AlignedWord(
         word: w,
@@ -844,10 +792,6 @@ class TasmeeAligner {
       cursorWord: cursorWord,
       matchedUnits: matchedUnits,
       exactUnits: exactUnits,
-      heardUnits: heardUnits.length,
-      heardStrongUnits: heardStrongUnits,
-      strongMatchedUnits: strongMatchedUnits,
-      weakMatchedUnits: weakUnits,
       totalCost: totalCost,
       touchedBandEdge: touchedBandEdge,
       lastMatchedExpected: lastMatchedExpected,

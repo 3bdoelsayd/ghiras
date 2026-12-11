@@ -16,7 +16,6 @@ import '../data/quran_text.dart';
 import '../tasmee/quran_lab_service.dart';
 import '../tasmee/tasmee_align.dart';
 import '../tasmee/tasmee_judge.dart';
-import '../tasmee/tasmee_text_track.dart';
 import '../tasmee/word_audio.dart';
 import '../tasmee/tasmee_units_source.dart';
 import 'tasmee_matcher_v2.dart' show normalizeArabic;
@@ -225,9 +224,6 @@ class TasmeeController {
   /// (المطابقة ضاعت، مثلاً البداية اتحسبت غلط)، والكلمات المتخطّاة ما
   /// تتعلّمش — الكشف بيقف عندها وهي اللي يقراها بعد كده.
   int _stuckChunks = 0;
-  /// آخر هدف اتطلب من المطابقة في الجزء اللي فات. التقدم بيتأكد لما الهدف
-  /// يفضل زي ما هو جزءين ورا بعض.
-  int _pendingTarget = -1;
 
   /// شوطات ورا بعض المايك فيها مفتوح والمحرك مش واصلوش صوت.
   int _deafTakes = 0;
@@ -699,9 +695,6 @@ class TasmeeController {
   }
 
   void _onChunk(TajweedChunk chunk) {
-    // بعد الإيقاف أو الخروج من الشاشة مفيش حكم على أي جزء: الجلسة بتتقفل
-    // والجزء اللي في الطريق ما يحركش المؤشر.
-    if (!_active) return;
     final judge = _judge;
     if (judge == null) return;
     final decoded = chunk.decoded;
@@ -714,30 +707,14 @@ class TasmeeController {
     final heard = decoded.tokens.where((t) => t.id != 0 && t.id != 1).length;
     final heardGrew = heard > _lastHeardCount;
     _lastHeardCount = heard;
-    // بوابة سكوت محلية من إطارات الموديل نفسها (٤٠ مللي لكل إطار): نسبة
-    // الإطارات اللي أعلى احتمال فيها «فراغ» بتقيس إن الجزء ده فيه صوت
-    // فعلاً. مش معتمدة على علم speech بتاع المحرك (اللوج أثبت إنه بيقول
-    // speech=true على سكوت).
-    final perChunkFrames = ((chunk.endMs - chunk.startMs) / 40).round();
-    final audible = chunkHasSound(
-      frames: decoded.frames,
-      firstFrame: chunk.firstFrame,
-      frameCount: perChunkFrames,
-    );
-    _apply(result,
-        finalChunk: decoded.isFinal,
-        heardGrew: heardGrew,
-        said: decoded.text,
-        speech: chunk.speech && audible);
+    _apply(result, finalChunk: decoded.isFinal, heardGrew: heardGrew);
     if (chunk.speech) _speechChunks++;
     debugPrint('[tasmee] chunk=${chunk.index} speech=${chunk.speech} '
         'heard=$heard align=${result.cursorWord} '
         'flag=${result.flagged.map((w) => '${w.word}:${w.verdict.name}').toList()} '
         'exact=${result.exactUnits}/${judge.passage.units.length} '
         'word=${cursor.value} target=$_lastTarget '
-        'refused=$_lastRefused heard=${result.heardUnits} '
-        'strong=${result.heardStrongUnits} pend=$_pendingTarget '
-        'text=${decoded.text}');
+        'refused=$_lastRefused');
     if (listening.value &&
         errorPos.value == null &&
         result.cursorWord < 0 &&
@@ -754,10 +731,7 @@ class TasmeeController {
   }
 
   void _apply(AlignmentResult result,
-      {required bool finalChunk,
-      bool heardGrew = false,
-      String said = '',
-      bool speech = true}) {
+      {required bool finalChunk, bool heardGrew = false}) {
     // رجع يعيد آية فاتت: المؤشر بيرجع معاه والخطأ المفتوح بيتشال، بدل ما التطبيق
     // يعلّم على الكلام الصح ويشدّه قدام.
     final judge = _judge;
@@ -795,69 +769,23 @@ class TasmeeController {
     // المؤشر ما بيعديش آخر كلمة فيها دليل إنه قالها، وما بيقفزش بعيد على
     // كلام ما اتسمعش في النص. المطابقة جواها ممكن تروح بعيد (تستعيد نفسها)،
     // بس المؤشر والكشف بيقفوا عند اللي اتقال فعلاً.
-    // السكوت: المحرك نفسه بيقول إن الجزء مفيهوش كلام. مفيش تقدم ومفيش
-    // حكم على أي كلمة — ده كان أكبر مصدر للتقدم من غير قراية.
-    if (!speech) {
-      _lastTarget = cursor.value;
-      _lastRefused = true;
-      _pendingTarget = -1;
-      _stallChunks = 0;
-      return;
-    }
-
-    // الموضع بقى بيتحدد من النص المتصل اللي المحرك كتبه، مش من وحدات متفرقة:
-    // أطول مدى متصل من كلمات الصفحة موجود في النص بالترتيب، بشرط إنه واضح
-    // (٣ كلمات على الأقل ونص المدى مطابق وفارق عن أقرب موضع تاني).
-    // البسملة اللي قبل السورة خارج التتبع: بتتقال أو ما تتقالش، مش بتقدّم
-    // المؤشر ومش بتتحسب. بتتشال من النص اللي بنطابقه، فما تلاقيش كلمات
-    // الصفحة اللي بعديها.
-    final track = trackTranscript(
-      pageWords: _pageLetters(),
-      transcript: _lettersOf(said),
-      nearWord: cursor.value,
-    );
-    final textTarget = track != null && track.confident ? track.endWord : -1;
-    final unitLimit = cursorLimit(
+    final target = cursorLimit(
       cursorValue: cursor.value,
       cursorWord: result.cursorWord,
       aligned: result.words,
       stuckChunks: _stuckChunks,
     );
-    // النص هو الحاكم: لو مش واضح، مفيش تقدم حتى لو المطابقة شافت حاجة.
-    // نص المحرك على أجهزة المستخدم بيطلع فونيمات لاتينية مش كلمات عربية،
-    // فمطابقة النص ما بتلاقيش حاجة. لو النص ما أكّدش موضع، بنمشي على دليل
-    // الوحدات (مع التأكيد في جزئين وسقف ٤ كلمات) بدل ما نجمّد القراية.
-    var byText = textTarget > cursor.value
-        ? (textTarget < cursor.value + 4 ? textTarget : cursor.value + 4)
-        : (unitLimit > cursor.value ? unitLimit : cursor.value);
-    // المطابقة لازم تشوف دليل لحد الكلمة اللي بنروحها. من غير الشرط ده
-    // المؤشر مشي على كلام عادي والمطابقة واقفة على أول كلمة (align=1 مع
-    // exact=2 في لوج الجهاز).
-    if (textTarget > cursor.value && unitLimit < byText) byText = unitLimit;
-    final target = byText;
     _lastTarget = target;
     _lastRefused = false;
-    _pendingTarget = target;
     final before = cursor.value;
     if (target > cursor.value) {
+      final advance = target - cursor.value;
       // كل تقدم لازم يكون مسنود بوحدات اتسمعت صح. الرقم ده مش بيدقق أكتر
       // من كده لأن الجزء الواحد بيغطي كلمتين تلاتة بس: لو طلبنا ٣ وحدات
       // لكل كلمة، جزء صح ١٠٠٪ كان بيترفض، والكلمات اللي فيه ما تتسمعش
       // تاني، فالمؤشر كان بيقف للأبد. `cursorLimit` فوق هو اللي بيحكم
       // إن المدى نفسه اتسمع (كلمة ورا كلمة، بسقف كلمتين من غير دليل).
-      // التقدم بيتأكد في جزئين ورا بعض: نفس الهدف في الجزء اللي فاته والجزء
-      // الحالي. القراية الصح بتعيد نفس النتيجة، والكلام العادي بيلخبط الهدف
-      // من جزء لجزء فما بيتأكدش. الشرط القديم (وحدات مطابقة في المدى)
-      // كان بيرفض القراية الصح على أجهزة ثقتها واطية.
-      // الكلمة اللي عليها خطأ (متقالتش أو مختلفة) ما يتعداهاش المؤشر أبدًا:
-      // يفضل واقف عليها لحد ما تتقال. ده اللي كان بيخلي التطبيق «يكتب الآية
-      // اللي تحت» وهو لسه في اللي فوق.
-      final blocked = target < result.words.length &&
-          result.words[target].flagged;
-      // ممنوع أي تقدم من مطابقة أقل من ٣ وحدات حقيقية: ٢ مش كفاية (البسملة
-      // وحدها كانت بتطابق وحدتين وبتقدّم المؤشر).
-      final enough = result.exactUnits >= 3;
-      if (!blocked && enough) {
+      if (result.exactUnits >= advance * 2) {
         cursor.value = target;
         done.value = target;
         if (cursor.value > furthest.value) furthest.value = cursor.value;
@@ -878,8 +806,7 @@ class TasmeeController {
     } else if (heardGrew) {
       _stallChunks++;
     }
-    if (_reciting(result) &&
-        shouldForceSkip(stallChunks: _stallChunks, heardGrew: heardGrew)) {
+    if (shouldForceSkip(stallChunks: _stallChunks, heardGrew: heardGrew)) {
       _stallChunks = 0;
       _clearError();
       _retryCount = 0;
@@ -930,23 +857,6 @@ class TasmeeController {
 
     _checkCompletion();
   }
-
-  /// هل الجزء اللي اتسمع ده قراية فعلية؟
-  ///
-  /// الوحدات اللي الموديل سمعها بثقة لازم معظمها يتطابق مع النص. الكلام
-  /// العادي (واتساب، نشرة، حد بيتكلم جانبه) بيرجّع وحدات كتير مش من النص،
-  /// فالنسبة تنزل والمؤشر مايتحركش ولا كلمة.
-  bool _reciting(AlignmentResult result) => result.exactUnits > 0;
-
-  /// كلمات الصفحة بحروف متصلة من غير حركات، للمقارنة بالنص اللي اتسمع.
-  List<String> _pageLetters() => [
-        for (final w in _recited) _lettersOf(w.norm),
-      ];
-
-  /// نص المحرك أو كلمة صفحة في صورة حروف متصلة: الحركات والمسافات بتتشال،
-  /// عشان المحرك بيكتب الحروف منفصلة بمسافات.
-  String _lettersOf(String text) =>
-      normalizeArabic(text).replaceAll(RegExp(r'\s+'), '');
 
   /// هل الكلمة [index] فيها دليل إنها اتسمعت؟
   bool _heardAt(AlignmentResult result, int index) =>
@@ -1330,7 +1240,7 @@ int furthestReached({
 
 /// أقصى عدد كلمات ورا بعض من غير دليل بيعديها المؤشر والكشف. المحرك بيسقط
 /// كلمات وظيفية كتير، والتوقف عند أول سقوط كان بيجمّد التسميع.
-const int maxGapWords = 4;
+const int maxGapWords = 5;
 
 /// أبعد كلمة يقدر المؤشر يوصلها من غير ما يسبق اللي اتقال فعلاً.
 ///
@@ -1359,54 +1269,6 @@ const int maxStallChunks = 6;
 /// (مش سكوت) والمؤشر قعد [maxStallChunks] أجزاء من غير ما يتحرك.
 bool shouldForceSkip({required int stallChunks, required bool heardGrew}) =>
     heardGrew && stallChunks >= maxStallChunks;
-
-/// هل نتقدم للهدف ده؟ لازم يكون هو نفسه هدف الجزء اللي فات (أو أقل).
-///
-/// القراية الصح بترجّع نفس الهدف في أجزاء ورا بعض، والكلام العادي/الضوضاء
-/// بيلخبط الهدف من جزء لجزء (مطابقة عابرة هنا وهناك). الشرط ده بيمنع النطة
-/// اللي كانت بتحصل من تطابق عابر واحد.
-bool shouldCommitAdvance({required int pendingTarget, required int target}) =>
-    pendingTarget >= 0 && target >= pendingTarget;
-
-/// هل الجزء فيه صوت فعلاً؟ بيتقاس من إطارات الموديل: نسبة الإطارات اللي
-/// أعلى احتمال فيها توكن الفراغ. السكوت الحقيقي بيطلع فيها ~١٠٠٪ فراغ،
-/// والكلام (حتى لو مش قرآن) بينزّل النسبة.
-///
-/// ده مش علم [TajweedChunk.speech] — العلم ده مش موثوق (بيقول true على
-/// سكوت في لوجات الجهاز)، والنسبة دي مقاسة على إطارات الجزء نفسه.
-bool chunkHasSound({
-  required List<TajweedFrame> frames,
-  required int firstFrame,
-  required int frameCount,
-}) {
-  if (frames.isEmpty || frameCount <= 0) return true;
-  final from = firstFrame.clamp(0, frames.length);
-  final to = (firstFrame + frameCount).clamp(0, frames.length);
-  if (to <= from) return true;
-  var blanks = 0;
-  for (var i = from; i < to; i++) {
-    if (frames[i].top == 0) blanks++;
-  }
-  return blanks * 10 < (to - from) * 9;
-}
-
-/// هل الجزء اللي اتسمع ده قراية فعلية مش صوت عادي؟
-///
-/// الدليل هو الوحدات اللي طابقت النص بالظبط (بتكلفة صفر) — مش الثقة. الثقة
-/// على أجهزة المستخدم بتنزل مع إن القراية صح، فلو شرطنا ثقة عالية المؤشر
-/// بيجمّد. اللي بيفرّق القراية عن الكلام العادي إن القراية بترجّع وحدات
-/// مطابقة للنص بالترتيب، والكلام العادي بيرجّع وحدات مش من النص (المطابقة
-/// بتقبلها بتكلفة، مش بتطابق).
-bool isRecitationChunk({
-  required int heardUnits,
-  required int exactUnits,
-}) {
-  if (heardUnits <= 0) return false;
-  if (exactUnits <= 0) return false;
-  // جزء قصير: وحدة مطابقة واحدة كفاية.
-  if (heardUnits < 4) return true;
-  return exactUnits * 2 >= heardUnits;
-}
 
 int cursorLimit({
   required int cursorValue,
@@ -1442,7 +1304,7 @@ int cursorLimit({
   // من غير السقف ده، مطابقة بعيدة (كلمة مكرّرة أو صوت مش واضح) تقدر تنطّ
   // المؤشر لآخر الصفحة في جزء واحد، فتتكتب الصفحة كلها.
   final wide = range(cursorValue + 1, target);
-  final cap = 3 + wide.exact ~/ 3;
+  final cap = 4 + wide.exact ~/ 3;
   if (target - cursorValue > cap) target = cursorValue + cap;
   final advance = target - cursorValue;
   if (advance <= 0) return cursorValue;
@@ -1457,7 +1319,7 @@ int cursorLimit({
   // كلمة من غير دليل المؤشر بيقف خلاص والقارئ بيقرا ومافيش حاجة بتتكتب.
   // بنعدي لحد [maxGapWords] كلمات ورا بعض من غير دليل، وأول ما نلاقي دليل
   // بنكمّل منه. المتخطّي ما بيتعلّمش (مش أحمر ولا صح).
-  const maxGapWords = 4;
+  const maxGapWords = 5;
   var reach = cursorValue;
   var gap = 0;
   for (var w = cursorValue + 1; w <= target && w < aligned.length; w++) {
