@@ -103,7 +103,7 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
     title: 'اسمع بصوت اللي بتحبهم',
     body: 'تلاوات المنشاوي والحصري والبنا وغيرهم، صفحة صفحة — '
         'ونزّلها على جهازك تسمعها من غير نت.',
-    image: 'assets/onboarding/pose_old_listening.webp',
+    image: 'assets/onboarding/pose_old_radio.webp',
     floating: true,
     bullets: <String>[
       'المنشاوي · الحصري · البنا',
