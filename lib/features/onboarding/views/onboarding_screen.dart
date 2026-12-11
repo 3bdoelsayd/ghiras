@@ -64,6 +64,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
+  /// ارتفاع الشخصية: رقم واحد لكل الشاشات، محسوب من ارتفاع الشاشة.
+  /// المستخدم (١١ ديسمبر): «وحّد الطول، متتقلبش من شاشة لشاشة».
+  static double characterHeight(BuildContext context) =>
+      (MediaQuery.of(context).size.height * 0.40).clamp(150.0, 330.0);
+
   @override
   Widget build(BuildContext context) {
     AppColors.syncOf(context);
@@ -185,13 +190,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   /// شخصية في نص الشاشة، والنص تحتها.
   Widget _textPage(OnboardingPage page, BoxConstraints c) {
-    // الشخصية بتاخد أطول مساحة متاحة بعد الكلام، وبتتحط على طولها الكامل
-    // من غير أي دايرة أو إطار.
+    // ارتفاع واحد لكل الشاشات، مش نسبة من المساحة الفاضلة، عشان الشخصية
+    // تبان بنفس الحجم من شاشة لشاشة.
+    final double base = characterHeight(context);
     final double charHeight = page.image == null
         ? 0
-        : (page.layout == OnboardingLayout.plain
-            ? 96.0
-            : (c.maxHeight * 0.46).clamp(150.0, 330.0));
+        : base;
     return SingleChildScrollView(
       clipBehavior: Clip.hardEdge,
       padding: const EdgeInsets.symmetric(horizontal: 26),
