@@ -480,9 +480,11 @@ void main() {
     final one = aligner.align(passage, withSwaps({4: UnitIds.shortA}, 0.4));
     expect(one.words[0].verdict, WordVerdict.ok);
 
-    // فرق واحد بس الموديل متأكد منه: بيتعلم.
+    // فرق حركة واحد حتى لو الموديل متأكد منه: ما بيعلمش لوحده.
+    // (الإنذارات الكاذبة على قارئ حافظ كانت بتيجي من هنا.)
     final sure = aligner.align(passage, withSwaps({4: UnitIds.shortA}, 0.9));
-    expect(sure.words[0].verdict, WordVerdict.different);
+    expect(sure.words[0].verdict, WordVerdict.ok,
+        reason: 'فرق تشكيل واحد ما بيعلمش');
 
     // غنّة مكان ساكن أو العكس: مش غلط، ده تجويد طبيعي.
     final nasal = aligner.align(
@@ -506,10 +508,11 @@ void main() {
 
     final wrongVowel = [...heard]..[at] = HeardUnit(other, 1.0);
     final flagged = const TasmeeAligner().align(judge.passage, wrongVowel);
-    expect(flagged.words.first.verdict, WordVerdict.different,
-        reason: 'حركة غلط في أول كلمة لازم تتعلم');
-    expect(flagged.flagged.length, 1,
-        reason: 'الكلمات التانية ما تتأثرش بحركة واحدة');
+    // حركة واحدة لوحدها ما بتعلّمش: ده كان بيعلّم على قارئ حافظ لأن
+    // الموديل سمع الحركة بشكل مختلف. لازم فرق تاني معاها.
+    expect(flagged.words.first.verdict, WordVerdict.ok,
+        reason: 'حركة واحدة لوحدها ما بتعلّمش');
+    expect(flagged.flagged, isEmpty);
 
     // نفس الحركة بس أطول (مد): مش غلط تشكيل.
     final longVowel = [...heard]

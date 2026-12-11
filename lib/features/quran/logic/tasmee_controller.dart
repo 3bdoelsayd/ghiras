@@ -9,6 +9,7 @@ import 'package:quran/quran.dart' as quran;
 import 'package:quranlab_tajweedformer/quranlab_tajweedformer.dart';
 
 import '../../quran/data/reciters_data.dart';
+import '../../quran/logic/quran_audio_controller.dart';
 import '../../quran/logic/reciter_audio_controller.dart';
 import '../data/quran_database_service.dart';
 import '../data/quran_text.dart';
@@ -144,6 +145,11 @@ class TasmeeController {
   /// بنوقف فتح جلسات جديدة طول ما صوت القارئ شغال، عشان المايك ما يسمعوش
   /// ويحسبه تسميع.
   bool _holdForAudio = false;
+
+  /// تأكيد الخطأ: كلمة بتتحول أحمر بس لما تتعلّم في جزئين ورا بعض (أو
+  /// الشوط خلص). جزء واحد مش كفاية — ده اللي كان بيعلّم على قراءة صحيحة.
+  int _flagCandidate = -1;
+  int _flagHits = 0;
 
   /// طلب إعادة الآية بصوت القارئ، بينفذ بعد ما الجلسة تقفل وتسيب المايك.
   int? _replayPos;
@@ -407,6 +413,8 @@ class TasmeeController {
 
     _clearError();
     _retryCount = 0;
+    _flagCandidate = -1;
+    _flagHits = 0;
     heard.value = '';
     message.value = '';
 
@@ -502,6 +510,29 @@ class TasmeeController {
   /// جلسة ورا جلسة: المحرك بيقفل الجلسة لو سكت القارئ أو حصل خطأ، فبنفتح
   /// واحدة جديدة من مكان المؤشر. الجلسة اللي خلصت لوحدها مش بنلغيها، ومفيش
   /// مكان تاني بيلغي غير اللوب ده — الإلغاء من مكانين كان بيوقّع التطبيق.
+  /// مفيش صوت شغّال دلوقتي: لا تلاوة من التطبيق، ولا تصحيح بيتشغّل، ولا
+  /// تشغيل من صفحة المصحف. بيرجع true لما نسمح للمايك يفتح.
+  ///
+  /// السبب: لو المستخدم شغّل قارئ من التطبيق أو من موبايل تاني والمايك
+  /// سامع، المطابقة بتقارن صوت القارئ بالنص وتعلّم عليه غلط.
+  bool _silentAudioCheck() {
+    if (_holdForAudio) return false;
+    if ((playingSurah.value ?? 0) != 0) return false;
+    try {
+      if (Get.isRegistered<QuranAudioController>() &&
+          Get.find<QuranAudioController>().isPlaying.value) {
+        return false;
+      }
+      if (Get.isRegistered<ReciterAudioController>() &&
+          Get.find<ReciterAudioController>().isPlaying.value) {
+        return false;
+      }
+    } catch (_) {
+      // مفيش كنترولر مسجّل: مفيش صوت من التطبيق.
+    }
+    return true;
+  }
+
   Future<void> _runTakes() async {
     try {
       while (_active) {
@@ -732,6 +763,15 @@ class TasmeeController {
       if (w.word > limit) break;
       if (w.word < _base) continue;
       if (!w.flagged) continue;
+      // تأكيد قبل الأحمر: نفس الكلمة لازم تتعلّم في جزئين ورا بعض، أو
+      // يكون الشوط خلص (سكوت/نهاية) — جزء واحد مش كفاية.
+      if (w.word == _flagCandidate) {
+        _flagHits++;
+      } else {
+        _flagCandidate = w.word;
+        _flagHits = 1;
+      }
+      if (_flagHits < 2 && !finalChunk) return;
       _onMistake(w);
       return;
     }
