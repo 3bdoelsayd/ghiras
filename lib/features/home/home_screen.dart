@@ -16,6 +16,8 @@ import '../main_layout.dart';
 import '../../core/services/prayer_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../shared/widgets/support_dialog.dart';
+import '../../shared/widgets/dua_card.dart';
+import '../../core/utils/launch_dialogs.dart';
 import 'package:hive/hive.dart';
 
 
@@ -105,13 +107,34 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     openCount++;
     box.put('app_open_count', openCount);
 
-    if (openCount % 5 == 0) {
+    final pending = box.get('dua_card_pending', defaultValue: false) == true;
+    final dialogs =
+        LaunchDialogs.forOpen(openCount: openCount, pending: pending);
+    box.put('dua_card_pending', dialogs.duaPending);
+
+    if (dialogs.support) {
       Future.delayed(const Duration(seconds: 2), () {
         if (mounted) {
           SupportDialog.show(context);
         }
       });
     }
+    // كارت الدعاء خفيف: ما بيظهرش في وضع التسميع ولا القراءة.
+    if (dialogs.dua) {
+      Future.delayed(const Duration(seconds: 2), () {
+        if (mounted && !_inQuranReader()) {
+          DuaCard.show(context);
+        }
+      });
+    }
+  }
+
+  /// هل إحنا في القرآن/المصحف (قراءة أو تسميع)؟ الكارت ما بيظهرش هناك.
+  bool _inQuranReader() {
+    final path =
+        GoRouter.of(context).routeInformationProvider.value.uri.path;
+    return path.startsWith(AppRouter.mushaf) ||
+        path.startsWith(AppRouter.quranHome);
   }
 
   void _initRandomContent() {

@@ -7,6 +7,7 @@ import 'package:hijri/hijri_calendar.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
+import '../../shared/widgets/dua_card.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/theme_controller.dart';
 import '../../core/constants/app_strings.dart';
@@ -442,6 +443,9 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ]),
+
+          const SizedBox(height: 8),
+          const DuaCard(),
 
           const SizedBox(height: 32),
           Center(
