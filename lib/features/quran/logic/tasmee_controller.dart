@@ -142,10 +142,10 @@ class TasmeeController {
   /// ويحسبه تسميع.
   bool _holdForAudio = false;
 
-  /// تأكيد الخطأ: كلمة بتتحول أحمر بس لما تتعلّم في جزئين ورا بعض (أو
-  /// الشوط خلص). جزء واحد مش كفاية — ده اللي كان بيعلّم على قراءة صحيحة.
-  int _flagCandidate = -1;
-  int _flagHits = 0;
+  /// تأكيد الخطأ: كلمة بتتحول أحمر بس لما تتعلّم في جزئين ورا بعض. جزء
+  /// واحد مش كفاية — ده اللي كان بيعلّم على قراءة صحيحة. آخر جزء في الشوط
+  /// زي أي جزء تاني: الشوط ممكن يخلص في نص كلمة.
+  final FlagGate _flagGate = FlagGate();
 
   /// طلب إعادة الآية بصوت القارئ، بينفذ بعد ما الجلسة تقفل وتسيب المايك.
   int? _replayPos;
@@ -435,8 +435,7 @@ class TasmeeController {
 
     _clearError();
     _retryCount = 0;
-    _flagCandidate = -1;
-    _flagHits = 0;
+    _flagGate.reset();
     audioUnavailable.value = false;
     heard.value = '';
     message.value = '';
@@ -845,13 +844,13 @@ class TasmeeController {
       if (!w.flagged) continue;
       // تأكيد قبل الأحمر: نفس الكلمة لازم تتعلّم في جزئين ورا بعض، أو
       // يكون الشوط خلص (سكوت/نهاية) — جزء واحد مش كفاية.
-      if (w.word == _flagCandidate) {
-        _flagHits++;
-      } else {
-        _flagCandidate = w.word;
-        _flagHits = 1;
+      if (!_flagGate.confirm(w.word)) {
+        // ما اتأكدتش: في جزء عادي بنستنى الجزء اللي بعده. في آخر جزء مفيش
+        // جزء بعده، فالكلمة ما تحمرش — وبنكمّل باقي الكلمات وفحص الإتمام
+        // بدل ما نرجع من غير فحص.
+        if (!finalChunk) return;
+        continue;
       }
-      if (_flagHits < 2 && !finalChunk) return;
       _onMistake(w);
       return;
     }
