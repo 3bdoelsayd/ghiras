@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:just_audio/just_audio.dart';
@@ -8,6 +9,7 @@ import '../../core/constants/app_colors.dart';
 import '../../features/quran/logic/player_bloc/player_bloc_bloc.dart';
 import '../../features/quran/logic/player_bar_bloc/player_bar_bloc.dart';
 import '../../core/helpers/hive_helper.dart';
+import '../../core/utils/app_router.dart';
 import '../../core/services/sleep_timer_service.dart';
 import 'sleep_timer_dialog.dart';
 import 'package:ghiras/main.dart';
@@ -51,7 +53,10 @@ class MiniPlayerBar extends StatelessWidget {
                     // شريط التقدم في الأعلى
                     _buildProgressBar(),
                     
-                    Padding(
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => context.push(AppRouter.player),
+                      child: Padding(
                       padding: EdgeInsets.fromLTRB(
                         isTablet ? 12 : 10.w,
                         isTablet ? 6 : 4.h,
@@ -115,6 +120,7 @@ class MiniPlayerBar extends StatelessWidget {
                           _buildActionButtons(context, isTablet),
                         ],
                       ),
+                    ),
                     ),
                     Divider(height: 1, color: AppColors.divider),
                   ],

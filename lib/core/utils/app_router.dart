@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/home/splash_screen.dart';
 import '../../features/onboarding/views/onboarding_screen.dart';
+import '../../features/quran/views/full_player_screen.dart';
 import '../../features/ghiras/ghiras_screen.dart';
 import '../../features/prayer/prayer_screen.dart';
 import '../../features/athkar/athkar_screen.dart';
@@ -29,6 +30,7 @@ class AppRouter {
   static const String quranHome = '/quran';
   static const String mushaf = '/mushaf';
   static const String reciters = '/reciters';
+  static const String player = '/player';
   static const String radio = '/radio';
   static const String khatmah = '/khatmah';
   static const String tasbeeh = '/tasbeeh';
@@ -45,6 +47,10 @@ class AppRouter {
       GoRoute(
         path: splash,
         builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: player,
+        builder: (context, state) => const FullPlayerScreen(),
       ),
       GoRoute(
         path: onboarding,
