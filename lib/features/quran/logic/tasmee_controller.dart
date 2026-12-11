@@ -16,6 +16,7 @@ import '../data/quran_text.dart';
 import '../tasmee/quran_lab_service.dart';
 import '../tasmee/tasmee_align.dart';
 import '../tasmee/tasmee_judge.dart';
+import '../tasmee/tasmee_text_track.dart';
 import '../tasmee/word_audio.dart';
 import '../tasmee/tasmee_units_source.dart';
 import 'tasmee_matcher_v2.dart' show normalizeArabic;
@@ -713,7 +714,10 @@ class TasmeeController {
     final heard = decoded.tokens.where((t) => t.id != 0 && t.id != 1).length;
     final heardGrew = heard > _lastHeardCount;
     _lastHeardCount = heard;
-    _apply(result, finalChunk: decoded.isFinal, heardGrew: heardGrew);
+    _apply(result,
+        finalChunk: decoded.isFinal,
+        heardGrew: heardGrew,
+        said: decoded.text);
     if (chunk.speech) _speechChunks++;
     debugPrint('[tasmee] chunk=${chunk.index} speech=${chunk.speech} '
         'heard=$heard align=${result.cursorWord} '
@@ -738,7 +742,7 @@ class TasmeeController {
   }
 
   void _apply(AlignmentResult result,
-      {required bool finalChunk, bool heardGrew = false}) {
+      {required bool finalChunk, bool heardGrew = false, String said = ''}) {
     // رجع يعيد آية فاتت: المؤشر بيرجع معاه والخطأ المفتوح بيتشال، بدل ما التطبيق
     // يعلّم على الكلام الصح ويشدّه قدام.
     final judge = _judge;
@@ -776,12 +780,27 @@ class TasmeeController {
     // المؤشر ما بيعديش آخر كلمة فيها دليل إنه قالها، وما بيقفزش بعيد على
     // كلام ما اتسمعش في النص. المطابقة جواها ممكن تروح بعيد (تستعيد نفسها)،
     // بس المؤشر والكشف بيقفوا عند اللي اتقال فعلاً.
-    final target = cursorLimit(
+    // الموضع بقى بيتحدد من النص المتصل اللي المحرك كتبه، مش من وحدات متفرقة:
+    // أطول مدى متصل من كلمات الصفحة موجود في النص بالترتيب، بشرط إنه واضح
+    // (٣ كلمات على الأقل ونص المدى مطابق وفارق عن أقرب موضع تاني).
+    final track = trackTranscript(
+      pageWords: _pageLetters(),
+      transcript: _lettersOf(said),
+      nearWord: cursor.value,
+    );
+    final textTarget = track != null && track.confident ? track.endWord : -1;
+    final unitLimit = cursorLimit(
       cursorValue: cursor.value,
       cursorWord: result.cursorWord,
       aligned: result.words,
       stuckChunks: _stuckChunks,
     );
+    // النص هو الحاكم: لو مش واضح، مفيش تقدم حتى لو المطابقة شافت حاجة.
+    var byText = textTarget > cursor.value
+        ? (textTarget < cursor.value + 3 ? textTarget : cursor.value + 3)
+        : cursor.value;
+    if (unitLimit > cursor.value && unitLimit < byText) byText = unitLimit;
+    final target = byText;
     _lastTarget = target;
     _lastRefused = false;
     final wasPending = _pendingTarget;
@@ -797,7 +816,13 @@ class TasmeeController {
       // الحالي. القراية الصح بتعيد نفس النتيجة، والكلام العادي بيلخبط الهدف
       // من جزء لجزء فما بيتأكدش. الشرط القديم (وحدات مطابقة في المدى)
       // كان بيرفض القراية الصح على أجهزة ثقتها واطية.
-      if (shouldCommitAdvance(pendingTarget: wasPending, target: target)) {
+      // الكلمة اللي عليها خطأ (متقالتش أو مختلفة) ما يتعداهاش المؤشر أبدًا:
+      // يفضل واقف عليها لحد ما تتقال. ده اللي كان بيخلي التطبيق «يكتب الآية
+      // اللي تحت» وهو لسه في اللي فوق.
+      final blocked = target < result.words.length &&
+          result.words[target].flagged;
+      if (!blocked &&
+          shouldCommitAdvance(pendingTarget: wasPending, target: target)) {
         cursor.value = target;
         done.value = target;
         if (cursor.value > furthest.value) furthest.value = cursor.value;
@@ -877,6 +902,16 @@ class TasmeeController {
   /// العادي (واتساب، نشرة، حد بيتكلم جانبه) بيرجّع وحدات كتير مش من النص،
   /// فالنسبة تنزل والمؤشر مايتحركش ولا كلمة.
   bool _reciting(AlignmentResult result) => result.exactUnits > 0;
+
+  /// كلمات الصفحة بحروف متصلة من غير حركات، للمقارنة بالنص اللي اتسمع.
+  List<String> _pageLetters() => [
+        for (final w in _recited) _lettersOf(w.norm),
+      ];
+
+  /// نص المحرك أو كلمة صفحة في صورة حروف متصلة: الحركات والمسافات بتتشال،
+  /// عشان المحرك بيكتب الحروف منفصلة بمسافات.
+  String _lettersOf(String text) =>
+      normalizeArabic(text).replaceAll(RegExp(r'\s+'), '');
 
   /// هل الكلمة [index] فيها دليل إنها اتسمعت؟
   bool _heardAt(AlignmentResult result, int index) =>
