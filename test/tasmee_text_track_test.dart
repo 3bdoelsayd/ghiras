@@ -42,4 +42,12 @@ void main() {
     );
     expect(t == null || !t.confident, isTrue, reason: '$t');
   });
+
+  test('كلمتين مطابقتين مش كفاية (البسملة)', () {
+    final t = trackTranscript(
+      pageWords: const ['بسم', 'الله', 'الرحمن', 'الرحيم', 'تبارك', 'الذي'],
+      transcript: 'بسماللهالرحمنالرحيم',
+    );
+    expect(t == null || !t.confident, isTrue, reason: '$t');
+  });
 }

@@ -717,7 +717,8 @@ class TasmeeController {
     _apply(result,
         finalChunk: decoded.isFinal,
         heardGrew: heardGrew,
-        said: decoded.text);
+        said: decoded.text,
+        speech: chunk.speech);
     if (chunk.speech) _speechChunks++;
     debugPrint('[tasmee] chunk=${chunk.index} speech=${chunk.speech} '
         'heard=$heard align=${result.cursorWord} '
@@ -726,8 +727,6 @@ class TasmeeController {
         'word=${cursor.value} target=$_lastTarget '
         'refused=$_lastRefused heard=${result.heardUnits} '
         'strong=${result.heardStrongUnits} pend=$_pendingTarget '
-        // نص المحرك المتصل: بيبان في اللوج عشان نقدر نقارنه بنص الصفحة
-        // ونضبط عتبة التشابه على جهاز المستخدم نفسه.
         'text=${decoded.text}');
     if (listening.value &&
         errorPos.value == null &&
@@ -745,7 +744,10 @@ class TasmeeController {
   }
 
   void _apply(AlignmentResult result,
-      {required bool finalChunk, bool heardGrew = false, String said = ''}) {
+      {required bool finalChunk,
+      bool heardGrew = false,
+      String said = '',
+      bool speech = true}) {
     // رجع يعيد آية فاتت: المؤشر بيرجع معاه والخطأ المفتوح بيتشال، بدل ما التطبيق
     // يعلّم على الكلام الصح ويشدّه قدام.
     final judge = _judge;
@@ -783,9 +785,22 @@ class TasmeeController {
     // المؤشر ما بيعديش آخر كلمة فيها دليل إنه قالها، وما بيقفزش بعيد على
     // كلام ما اتسمعش في النص. المطابقة جواها ممكن تروح بعيد (تستعيد نفسها)،
     // بس المؤشر والكشف بيقفوا عند اللي اتقال فعلاً.
+    // السكوت: المحرك نفسه بيقول إن الجزء مفيهوش كلام. مفيش تقدم ومفيش
+    // حكم على أي كلمة — ده كان أكبر مصدر للتقدم من غير قراية.
+    if (!speech) {
+      _lastTarget = cursor.value;
+      _lastRefused = true;
+      _pendingTarget = -1;
+      _stallChunks = 0;
+      return;
+    }
+
     // الموضع بقى بيتحدد من النص المتصل اللي المحرك كتبه، مش من وحدات متفرقة:
     // أطول مدى متصل من كلمات الصفحة موجود في النص بالترتيب، بشرط إنه واضح
     // (٣ كلمات على الأقل ونص المدى مطابق وفارق عن أقرب موضع تاني).
+    // البسملة اللي قبل السورة خارج التتبع: بتتقال أو ما تتقالش، مش بتقدّم
+    // المؤشر ومش بتتحسب. بتتشال من النص اللي بنطابقه، فما تلاقيش كلمات
+    // الصفحة اللي بعديها.
     final track = trackTranscript(
       pageWords: _pageLetters(),
       transcript: _lettersOf(said),
@@ -799,14 +814,19 @@ class TasmeeController {
       stuckChunks: _stuckChunks,
     );
     // النص هو الحاكم: لو مش واضح، مفيش تقدم حتى لو المطابقة شافت حاجة.
+    // نص المحرك على أجهزة المستخدم بيطلع فونيمات لاتينية مش كلمات عربية،
+    // فمطابقة النص ما بتلاقيش حاجة. لو النص ما أكّدش موضع، بنمشي على دليل
+    // الوحدات (مع التأكيد في جزئين وسقف ٤ كلمات) بدل ما نجمّد القراية.
     var byText = textTarget > cursor.value
-        ? (textTarget < cursor.value + 3 ? textTarget : cursor.value + 3)
-        : cursor.value;
-    if (unitLimit > cursor.value && unitLimit < byText) byText = unitLimit;
+        ? (textTarget < cursor.value + 4 ? textTarget : cursor.value + 4)
+        : (unitLimit > cursor.value ? unitLimit : cursor.value);
+    // المطابقة لازم تشوف دليل لحد الكلمة اللي بنروحها. من غير الشرط ده
+    // المؤشر مشي على كلام عادي والمطابقة واقفة على أول كلمة (align=1 مع
+    // exact=2 في لوج الجهاز).
+    if (textTarget > cursor.value && unitLimit < byText) byText = unitLimit;
     final target = byText;
     _lastTarget = target;
     _lastRefused = false;
-    final wasPending = _pendingTarget;
     _pendingTarget = target;
     final before = cursor.value;
     if (target > cursor.value) {
@@ -824,8 +844,10 @@ class TasmeeController {
       // اللي تحت» وهو لسه في اللي فوق.
       final blocked = target < result.words.length &&
           result.words[target].flagged;
-      if (!blocked &&
-          shouldCommitAdvance(pendingTarget: wasPending, target: target)) {
+      // ممنوع أي تقدم من مطابقة أقل من ٣ وحدات حقيقية: ٢ مش كفاية (البسملة
+      // وحدها كانت بتطابق وحدتين وبتقدّم المؤشر).
+      final enough = result.exactUnits >= 3;
+      if (!blocked && enough) {
         cursor.value = target;
         done.value = target;
         if (cursor.value > furthest.value) furthest.value = cursor.value;
