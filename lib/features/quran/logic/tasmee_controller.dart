@@ -138,10 +138,6 @@ class TasmeeController {
   /// الجلسة الحالية خلصت بسبب خطأ، فلازم نبدأ واحدة جديدة من موضع الخطأ.
   bool _takeOver = false;
 
-  /// آخر موضع كان فيه الـ judge لما فتحنا جلسة: بنستخدمه نعرف لو
-  /// رجعنا ورا (إعادة آية) ونصفّر الـ band، بدل ما نعمل كده كل شوط.
-  int _lastJudgeCursor = -1;
-
   /// بنوقف فتح جلسات جديدة طول ما صوت القارئ شغال، عشان المايك ما يسمعوش
   /// ويحسبه تسميع.
   bool _holdForAudio = false;
@@ -156,6 +152,9 @@ class TasmeeController {
 
   /// السورة اللي بتتسمع دلوقتي (لو فيه)، عشان الزرار يبان واقف.
   final playingSurah = Rxn<int>();
+
+  /// صوت التصحيح مش متاح (ملف الكلمة مش موجود أو مفيش نت).
+  final audioUnavailable = false.obs;
 
   int _speechChunks = 0;
 
@@ -231,7 +230,6 @@ class TasmeeController {
     words.clear();
     _recited.clear();
     _judge = null;
-    _lastJudgeCursor = -1;
 
     // الآيات اللي على الصفحة بالترتيب، وكلمات كل آية اللي ظاهرة عليها.
     final ayahOrder = <String>[];
@@ -415,6 +413,7 @@ class TasmeeController {
     _retryCount = 0;
     _flagCandidate = -1;
     _flagHits = 0;
+    audioUnavailable.value = false;
     heard.value = '';
     message.value = '';
 
@@ -562,13 +561,9 @@ class TasmeeController {
         _base = cursor.value;
         _takeOver = false;
         _speechChunks = 0;
-        // مش بنصفّر الـ judge كل شوط: النافذة بتتبع المؤشر أوتوماتيك،
-        // فالإبقاء على `last` بيخلّي المطابقة incremental ورخيصة. بنصفّر
-        // بس لو رجعنا ورا (إعادة آية) عشان الـ band ميتلخبطش.
-        if (_base < (_lastJudgeCursor)) {
-          _judge?.reset();
-        }
-        _lastJudgeCursor = _base;
+        // بنصفّر الـ judge كل شوط: الـ band القديم بيفضل مقيّد الشوط الجديد
+        // وممكن يجمّد المؤشر.
+        _judge?.reset();
 
         TajweedSession session;
         try {
@@ -636,9 +631,8 @@ class TasmeeController {
             'code=$endCode');
 
         // الجلسة اللي خلصت لوحدها بيكون المحرك سابها، فمابنلغيهاش.
-        // بنستنى بس ٦٠ms بدل ١٥٠ — ده وقت تقفل الـ SDK نفسه مش شغل زيادة.
         if (!ended) {
-          await Future.delayed(const Duration(milliseconds: 60));
+          await Future.delayed(const Duration(milliseconds: 150));
         }
         if (!ended) {
           await _endTake(session);
@@ -907,8 +901,9 @@ class TasmeeController {
       // الكلمة الغلط لوحدها هي الأصل — مفيش بديل: لو ملف الكلمة مش موجود
       // أو الشبكة ضعيفة، منسكتش ونكمّل على طول بدل ما نشغّل الآية كلها.
       // المستخدم طلب صراحة: التصحيح يكون الكلمة فقط، مش الشيخ بيقرأ الآية.
-      await _playWordOnly(w)
+      final played = await _playWordOnly(w)
           .timeout(const Duration(seconds: 5), onTimeout: () => false);
+      if (!played) audioUnavailable.value = true;
     } catch (_) {
       // مفيش نت أو مفيش ملف: بنكمل من غير الصوت.
     } finally {

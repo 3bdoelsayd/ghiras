@@ -43,7 +43,9 @@ class ReaderCorrectionBar extends StatelessWidget {
         // بس بدل ما نكرّرها. ومن غير خطأ بنعرض الصفحة اللي المطابقة شغالة
         // عليها ورقم الكلمة اللي واقف عليها المؤشر.
         final String subtitle = hasError && correct.isNotEmpty
-            ? 'اقراها صح وكرّرها'
+            ? (tasmee.audioUnavailable.value
+                ? 'اقراها صح وكرّرها · الصوت مش متاح'
+                : 'اقراها صح وكرّرها')
             : (tasmee.wordCount > 0
                 ? 'صفحة ${tasmee.pageNumber} · الكلمة '
                     '${(tasmee.cursor.value + 1).clamp(1, tasmee.wordCount)} '

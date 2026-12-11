@@ -32,6 +32,9 @@ class TasmeeJudge {
 
   AlignmentResult? last;
 
+  /// عدد الأجزاء اللي ورا بعض اللي ما اتطابق فيها ولا وحدة.
+  int _zeroChunks = 0;
+
   /// Builds the passage from the ayat the page shows, in order. Each ayah is
   /// its unit ids from its start to its stop, the word bar (id 1) between
   /// words, exactly as `assets/tasmee/units` holds them.
@@ -47,6 +50,7 @@ class TasmeeJudge {
   /// instead of a band around where the old take ended.
   void reset() {
     last = null;
+    _zeroChunks = 0;
   }
 
   /// Judged words, indexed by word in the passage.
@@ -110,10 +114,9 @@ class TasmeeJudge {
     // النافذة حوالين المؤشر إما علّمت على كلام، أو ما فسّرتش نص اللي اتسمع:
     // يعني اللي بيقوله مش حوالين المؤشر. يمكن رجع يعيد آية فاتت، فبندوّر في
     // كل الصفحة اللي ورا المؤشر قبل ما نعلّم على أي حاجة.
-    // في وضع القراءة الضيق (strictWindow) منعملش البحث ده: القارئ بيقرا قدام
-    // وممكن يسبق سطر، ولو سطر تحت فيه كلمة شبه اللي فوق، البحث ورا كان بيلاقيها
-    // "أحسن" فينزل المؤشر غلط — وده اللي كان بيحصل.
-    if (!strictWindow && anchor > 0 && heard.length >= 4) {
+    // البحث ورا موجود عشان شكوى ٢ ديسمبر: لو رجع يعيد آية فاتت ما يتعلّمش
+    // عليها. شغّال في وضع القراءة الضيق كمان.
+    if (anchor > 0 && heard.length >= 4) {
       final (backStart, backEnd) = windowBehind(anchor);
       final behind = aligner.align(passage, heard,
           startUnit: backStart, endUnit: backEnd, preferExpected: prefer);
@@ -131,10 +134,27 @@ class TasmeeJudge {
     // المؤشر بكتير، فنجرب الصفحة كلها مرة. في وضع القراءة الضيق منعملش كده —
     // القارئ بيقرا ورا بعض وممكن يسبق شوية، بس المطابقة الكاملة كانت بتخليه
     // يعدّي على كلمات من غير ما تتسمع.
-    if (!strictWindow &&
+    // شبكة الأمان: لو جزئين ورا بعض ما اتطابق فيهم ولا وحدة، يبقى المؤشر
+    // اتوه (وقف ودخل تاني بعد سطرين مثلاً) — بنجرب الصفحة كلها.
+    if (result.matchedUnits == 0) {
+      _zeroChunks++;
+    } else {
+      _zeroChunks = 0;
+    }
+    // مفيش ولا وحدة اتطابقت والكلام كتير: نجرب الصفحة كلها.
+    // في وضع التسميع ده كان شغال على طول؛ في وضع القراءة الضيق بنسيبه
+    // شبكة أمان بس: بعد جزئين ورا بعض، وبشرط إنه يقدّم المؤشر ومش يرجّعه.
+    final bool tryFull = heard.length >= 12 &&
         result.matchedUnits == 0 &&
-        heard.length >= 12) {
-      result = aligner.align(passage, heard, preferExpected: prefer);
+        (!strictWindow || _zeroChunks >= 2);
+    if (tryFull) {
+      final full = aligner.align(passage, heard, preferExpected: prefer);
+      if (!strictWindow) {
+        result = full;
+      } else if (full.matchedUnits > 0 && full.cursorWord > result.cursorWord) {
+        result = full;
+      }
+      _zeroChunks = 0;
     }
     last = result;
     return result;
