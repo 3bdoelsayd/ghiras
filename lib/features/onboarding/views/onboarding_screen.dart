@@ -249,7 +249,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 // الطبيعي من غير ما نحشرها في نفس ارتفاع الشخصية الواحدة.
                 child: Opacity(
                   opacity: imageOpacity,
-                  child: page.layout == OnboardingLayout.plain
+                  child: page.fullBody
+                      ? _FullBodyCharacter(
+                          image: page.image!,
+                          available: c.maxHeight,
+                        )
+                      : page.layout == OnboardingLayout.plain
                     ? ConstrainedBox(
                         constraints: BoxConstraints(
                           maxWidth: c.maxWidth - 52 > 380
@@ -483,6 +488,45 @@ class _CircleCharacter extends StatelessWidget {
 /// المستخدم (١١ ديسمبر): «ميكونوش جوا دايره، يكونوا شخصيه عايمه كده ومقصوص
 /// الخلفيه منها». عشان كده مفيش ClipOval ولا إطار — بس ظل خفيف تحت الرجلين
 /// عشان الشخصية تبان واقفة على حاجة.
+/// شخصية واقفة بكامل جسمها (من الكوفية للرجلين).
+///
+/// بتحسب أطول ارتفاع ينفع من غير ما تلمس العنوان ولا القايمة: بتاخد المساحة
+/// الفاضية فوق النص ناقص هامش صغير، وعرضها = الارتفاع / ٢.٣ (نسبة الصورة
+/// الأصلية) — مفيش قص ولا تمديد. لو الشاشة قصيرة الارتفاع بيصغر تلقائي.
+class _FullBodyCharacter extends StatelessWidget {
+  const _FullBodyCharacter({required this.image, required this.available});
+
+  final String image;
+
+  /// ارتفاع المساحة المتاحة للصفحة كلها (الصورة + النص).
+  final double available;
+
+  /// نسبة الصورة: ١٦٠٠ / ٦٩٥ = ٢.٣.
+  static const double aspect = 1600 / 695;
+
+  @override
+  Widget build(BuildContext context) {
+    // سقف الارتفاع: أغلب المساحة (٦٤٪) والنص بياخد الباقي، وبحد أقصى ٥٢٠
+    // عشان على التابلت ما تبقاش ضخمة، وبحد أدنى ١٦٠ عشان ما تختفيش.
+    final double h = (available * 0.64).clamp(160.0, 520.0);
+    final double w = h / aspect;
+    return SizedBox(
+      height: h,
+      width: w,
+      child: Image.asset(
+        image,
+        fit: BoxFit.contain,
+        alignment: Alignment.topCenter,
+        errorBuilder: (BuildContext c, Object e, StackTrace? s) => SizedBox(
+          height: h,
+          child: const Icon(Icons.person_rounded,
+              color: Colors.white24, size: 64),
+        ),
+      ),
+    );
+  }
+}
+
 class _FloatingCharacter extends StatelessWidget {
   const _FloatingCharacter({required this.image, required this.height});
 

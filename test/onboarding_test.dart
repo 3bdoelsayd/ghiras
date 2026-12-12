@@ -44,7 +44,7 @@ void main() {
     expect(
       onboardingPages.map((OnboardingPage p) => p.image).toList(),
       <String>[
-        'assets/onboarding/pose_young_phone_out.webp',
+        'assets/onboarding/pose_young_phone_standing.webp',
         'assets/onboarding/pose_woman_phone_tasbeeh.webp',
         'assets/onboarding/pose_old_radio.webp',
         'assets/onboarding/pose_young_phone_tasmee.webp',

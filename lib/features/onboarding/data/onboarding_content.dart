@@ -13,6 +13,7 @@ class OnboardingPage {
     this.layout = OnboardingLayout.portrait,
     this.pose,
     this.floating = false,
+    this.fullBody = false,
     this.bullets = const <String>[],
     this.highlight,
   });
@@ -36,6 +37,11 @@ class OnboardingPage {
   /// الشخصية عايمة على طولها (PNG مقصوص الخلفية) بدل ما تكون جوه دايرة.
   /// بيتفعّل لما وضعيات الفنان الشفافة تتحط مكان الصور المربعة.
   final bool floating;
+
+  /// الشخصية واقفة بكامل جسمها (من الراس للرجلين): بتتحجّم بارتفاع المساحة
+  /// الفاضية فوق العنوان، وعرضها = الارتفاع / ٢.٣ عشان نسبة الصورة تفضل زي
+  /// ما هي من غير قص ولا تمديد.
+  final bool fullBody;
 
   /// نقاط قصيرة تظهر تحت الشرح.
   final List<String> bullets;
@@ -77,8 +83,8 @@ const List<OnboardingPage> onboardingPages = <OnboardingPage>[
     title: 'أهلاً بك في غِراس',
     body: 'اغرس خير في يومك.\n'
         'قرآن وتلاوات وذكر وأذان وقبلة، في تطبيق واحد بسيط، بلا إعلانات.',
-    image: 'assets/onboarding/pose_young_phone_out.webp',
-    floating: true,
+    image: 'assets/onboarding/pose_young_phone_standing.webp',
+    fullBody: true,
     bullets: <String>[
       'بلا إعلانات، وبلا حساب تسجّل بيه',
       'خفيف، وباللغة العربية',
