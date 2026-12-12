@@ -779,11 +779,16 @@ class TasmeeController {
       return;
     }
 
-    // **نمط صارم**: لا رجوع قصير. كل الرجوع محظور.
-    // المؤشر يمشي للأمام بس كلمة كلمة.
+    // الرجوع: مسموح بمقدار ضيق لما المطابقة تلاقي إن اللي بيقوله ورا
+    // المؤشر (بيعيد كلمة أو آية). أقصى [maxBackWords] كلمة في الجزء، وما
+    // بينزلش تحت أول كلمة فيها دليل — الرجوع الكبير مش رجوع، ده مطابقة غلط.
+    const maxBackWords = 3;
     final back = result.cursorWord;
     if (back >= 0 && back < cursor.value) {
-      // محاولة رجوع — غير مسموح في النمط الصارم
+      if (cursor.value - back > maxBackWords) return;
+      cursor.value = back;
+      done.value = back;
+      _stuckChunks = 0;
       return;
     }
 
@@ -1389,18 +1394,18 @@ int cursorLimit({
   if (target <= cursorValue) return cursorValue;
   if (target >= aligned.length) target = aligned.length - 1;
 
-  // السقف: كل ~٣ وحدات اتسمعت = كلمة واحدة مسموح يتقدمها في الجزء الواحد،
-  // زائد ٢ للكلمة اللي الجزء بيقطعها في نصها.
-  var exactInRange = 0;
-  for (var w = cursorValue + 1; w <= target && w < aligned.length; w++) {
-    exactInRange += aligned[w].exact;
+  // سقف صارم للجزء الواحد: الجزء الصوتي بيغطي ٢-٤ كلمات، فأي تقدم أكبر من
+  // كده معناه إن المطابقة لقيت الكلام في مكان تاني (آية مكررة) — وده اللي
+  // كان بيخلي المؤشر يسبق القارئ آية كاملة.
+  const maxAdvancePerChunk = 5;
+  if (target - cursorValue > maxAdvancePerChunk) {
+    target = cursorValue + maxAdvancePerChunk;
   }
-  final cap = 2 + exactInRange ~/ 3;
-  if (target - cursorValue > cap) target = cursorValue + cap;
 
-  // بنمشي على الكلمات اللي فيها دليل، وبنسمح بـ[maxGapWords] كلمات ورا
-  // بعض من غير دليل لأن المحرك بيسقط كلمات وظيفية (مِن، ما، ثم...). أكتر من
-  // كده معناه كلام مش متسمع خالص، فبنقف.
+  // بنمشي كلمة كلمة من المؤشر: كل كلمة لازم يكون فيها دليل إنها اتسمعت.
+  // سماح [maxGapWords] كلمات ورا بعض من غير دليل: المحرك بيسقط كلمات
+  // وظيفية كتير، والتوقف عند أول سقوط بيجمّد المؤشر. السقف الحقيقي للتقدم
+  // بقى maxAdvancePerChunk فوق، مش عدد الكلمات المسموح تعديها.
   var reach = cursorValue;
   var gap = 0;
   for (var w = cursorValue + 1; w <= target && w < aligned.length; w++) {

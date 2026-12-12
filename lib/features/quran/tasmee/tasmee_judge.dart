@@ -107,8 +107,11 @@ class TasmeeJudge {
         ? anchor - windowBackWords
         : 0;
     final lastWord = passage.wordCount - 1;
-    var forwardWords = 1 + heard.length ~/ 3;
-    if (forwardWords > maxWindowWords) forwardWords = maxWindowWords;
+    // نافذة قدام ضيقة: آية واحدة على الأكثر. النافذة الواسعة كانت بتسمح
+    // للمطابقة تلاقي كلام شبه اللي بيقوله في آية جاية (آية مكررة) فالمؤشر
+    // يقفز آية كاملة وهو لسه ما وصلش.
+    var forwardWords = 2 + heard.length ~/ 4;
+    if (forwardWords > 6) forwardWords = 6;
     final endWord =
         anchor + forwardWords < lastWord ? anchor + forwardWords : lastWord;
 
