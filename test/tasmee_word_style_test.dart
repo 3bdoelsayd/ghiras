@@ -195,6 +195,8 @@ void main() {
 
   test('كلمة اتخطّاها واحدة ما بتوقفش التقدم', () {
     final words = resultWith([3, 3, 3, 0, 3, 3, 3, 3, 3, 3]).words;
-    expect(cursorLimit(cursorValue: 1, cursorWord: 9, aligned: words), 9);
+    // الكلمة الساقطة ما بتوقفش التقدم، بس الجزء الواحد بيسقّف التقدم بـ٥
+    // كلمات (١٢ ديسمبر: ممنوع يسبق القارئ).
+    expect(cursorLimit(cursorValue: 1, cursorWord: 9, aligned: words), 6);
   });
 }
