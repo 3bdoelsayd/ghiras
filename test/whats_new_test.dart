@@ -47,7 +47,6 @@ void main() {
       expect(find.text(item), findsOneWidget);
     }
     expect(find.text('تمام'), findsOneWidget);
-    expect(find.text('هيظهر تاني بس لما ينزل تحديث جديد'), findsOneWidget);
   });
 
   testWidgets('زرار تمام بيقفل الكارت', (tester) async {

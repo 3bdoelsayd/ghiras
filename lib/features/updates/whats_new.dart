@@ -22,8 +22,7 @@ class WhatsNew {
         'بأرقام حقيقية.',
     'ويدجت الشاشة الرئيسية (أندرويد): المواقيت والعد التنازلي وآية اليوم '
         'والأذكار من غير ما تفتح التطبيق.',
-    'الإشعارات بقت أحسن: التطبيق ما بيقفش لو حصلت مشكلة فيها، ولو مقفولة '
-        'من النظام بيقولك ويديك زرار تفتحها.',
+    'تحسين المشاكل.',
   ];
 
   /// هل الكارت مستحق في الفتحة دي؟ بيتقارن رقم النسخة الحالي بالمخزّن.
@@ -169,17 +168,6 @@ class WhatsNewCard extends StatelessWidget {
                       fontFamily: 'Cairo',
                       fontSize: 15,
                       fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Center(
-              child: Text(
-                'هيظهر تاني بس لما ينزل تحديث جديد',
-                style: TextStyle(
-                  fontFamily: 'Cairo',
-                  fontSize: 11,
-                  color: AppColors.textGrey,
                 ),
               ),
             ),
