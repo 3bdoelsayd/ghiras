@@ -4,6 +4,7 @@
     android:minHeight="40dp"
     android:updatePeriodMillis="60000"
     android:initialLayout="@layout/prayer_countdown_widget"
+    android:previewLayout="@layout/prayer_countdown_widget"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen|keyguard"
     android:description="@string/prayer_countdown_widget_description" />
