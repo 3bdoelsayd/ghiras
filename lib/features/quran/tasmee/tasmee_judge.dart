@@ -97,12 +97,20 @@ class TasmeeJudge {
     final anchor = anchorWord >= 0 ? anchorWord : (last?.cursorWord ?? -1);
     if (anchor < 0) return judge(decoded, finalChunk: finalChunk);
 
-    // النافذة: من أول الكلمة (anchor - windowBackWords) لكلمة واحدة قدام
+    // النافذة: من أول الكلمة (anchor - windowBackWords) لقدام على قد اللي
+    // اتسمع — كل ~٣ وحدات ≈ كلمة. كلمة واحدة قدام كانت نافذة أضيق من الكلام:
+    // الجزء الواحد بيغطي ٣-٤ كلمات، فالمؤشر كان بيفضل ورا القارئ للأبد
+    // (قياس ١٢ ديسمبر: وقف عند ٥٦ من ١٢٧ في قراية صح). الأمان مش من ضيق
+    // النافذة، ده دور cursorLimit: المؤشر مش بيمشي على كلمة من غير دليل
+    // مهما وسعت النافذة.
     final firstWord = anchor - windowBackWords > 0
         ? anchor - windowBackWords
         : 0;
     final lastWord = passage.wordCount - 1;
-    final endWord = anchor + 1 < lastWord ? anchor + 1 : lastWord;
+    var forwardWords = 1 + heard.length ~/ 3;
+    if (forwardWords > maxWindowWords) forwardWords = maxWindowWords;
+    final endWord =
+        anchor + forwardWords < lastWord ? anchor + forwardWords : lastWord;
 
     final startUnit = passage.firstUnitOf(firstWord);
     final endUnit = endWord >= lastWord

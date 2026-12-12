@@ -728,9 +728,10 @@ class TasmeeController {
     final judge = _judge;
     if (judge == null) return;
     final decoded = chunk.decoded;
-    // **نمط صارم**: بنستخدم judgeStrict عشان المطابقة تبقى في نافذة ضيقة
-    // (كلمة واحدة قدام المؤشر بس). ده بيمنع القفزات البعيدة زي align=27
-    // بينما cursor=2 اللي كانت بتحصل في اللوج.
+    // **نمط صارم**: بنستخدم judgeStrict عشان المطابقة تبقى في نافذة حوالين
+    // المؤشر (كلمتين ورا وعلى قد اللي اتسمع قدام)، والقفزات البعيدة زي
+    // align=27 بينما cursor=2 بتتمنع في cursorLimit: المؤشر ما بيمشي على
+    // كلمة من غير دليل.
     final result = judge.judgeStrict(decoded,
         finalChunk: decoded.isFinal, anchorWord: cursor.value);
     _lastResult = result;
@@ -1308,17 +1309,20 @@ int furthestReached({
   required int cursorValue,
   required int currentFurthest,
 }) {
-  // **نمط صارم**: الكشف مش ممكن يتجاوز المؤشر + 1 كلمة.
-  // يعني: الكلمة اللي اتسمعت صح هي اللي بتتكشف، ومفيش قفزات.
-  //
-  // بدل ما نسمح بـ maxGapWords كلمات فاضية، هنا بنقف عند أي كلمة
-  // exact == 0 — مفيش استثناءات.
+  // الكشف ما بيعديش المؤشر، وبيعدي الكلمات اللي المحرك سقطها (لحد
+  // [maxGapWords] ورا بعض) زي المؤشر بالظبط. من غير السماح ده الكشف كان
+  // بيقف عند أول كلمة ساقطة والمؤشر بيكمل، فالآية كانت بتفضل مخفية.
   final limit =
       cursorValue < result.words.length ? cursorValue : result.words.length - 1;
   var reach = currentFurthest;
+  var gap = 0;
   for (var w = reach + 1; w <= limit; w++) {
-    // **صارم**: أول كلمة من غير دليل بتوقف الكشف فوراً
-    if (result.words[w].exact == 0) break;
+    if (result.words[w].exact == 0) {
+      gap++;
+      if (gap > maxGapWords) break;
+      continue;
+    }
+    gap = 0;
     reach = w;
   }
   return reach;
@@ -1368,25 +1372,45 @@ int cursorLimit({
   required List<AlignedWord> aligned,
   int stuckChunks = 0,
 }) {
-  // **نمط صارم**: المؤشر يتحرك كلمة واحدة بالضبط. لا قفزات على الإطلاق.
-  // أي كلمة ما اتسمعتش = خطأ فوري، والمؤشر ما يتحركش.
+  // المؤشر ما بيمشيش غير على كلام اتسمع، وبيمشي كلمة كلمة.
   //
-  // بدل ما نحسب أقصى وحدات ونسمح بقفزات، بننظر على الكلمة اللي تالي الحالية
-  // بس: لو اتسمعت صح (exact > 0)، المؤشر يعديها؛ وإلا بيقف هنا والقارئ
-  // يعيد الكلمة اللي الحالية.
-  if (cursorWord <= cursorValue) return cursorValue;
-  if (cursorWord >= aligned.length) return cursorValue;
-
-  // بنتحقق من الكلمة اللي جاي على الكلمة الحالية مباشرة
-  final nextWord = cursorValue + 1;
-  if (nextWord >= aligned.length) return cursorValue;
-
-  // الكلمة الجاية لازم تكون مسموعة (exact > 0)، وإلا مش معناه التقدم
-  if (aligned[nextWord].exact > 0) {
-    return nextWord;
+  // النسخة اللي كانت بتسمح بكلمة واحدة بس في الجزء الواحد كانت بتخلي
+  // المؤشر يتأخر عن القارئ للأبد: الجزء الواحد بيغطي ٣-٤ كلمات، فالمؤشر
+  // بيعدي كلمة والفرق بيكبر (قياس ١٢ ديسمبر: وقف عند ٥٦ من ١٢٧ في قراية
+  // صح). القفزة البعيدة اللي كانت بتزعجه (align=27 والمؤشر على 2) سببها
+  // مطابقة مش سببها المؤشر، وبتتمنع من هنا: مفيش تقدم على كلمة من غير
+  // دليل، والسقف في الجزء الواحد مربوط بالوحدات اللي اتسمعت فعلاً.
+  var lastHeard = -1;
+  for (final w in aligned) {
+    if (w.exact > 0 && w.word > lastHeard) lastHeard = w.word;
   }
+  if (lastHeard < 0) return cursorValue;
+  var target = cursorWord < lastHeard ? cursorWord : lastHeard;
+  if (target <= cursorValue) return cursorValue;
+  if (target >= aligned.length) target = aligned.length - 1;
 
-  // الكلمة الجاية ما اتسمعتش: بنقف بدل ما نقفز
-  // القارئ إما يعيد الكلمة الحالية، أو بيقول كلمة غلط = خطأ أحمر
-  return cursorValue;
+  // السقف: كل ~٣ وحدات اتسمعت = كلمة واحدة مسموح يتقدمها في الجزء الواحد،
+  // زائد ٢ للكلمة اللي الجزء بيقطعها في نصها.
+  var exactInRange = 0;
+  for (var w = cursorValue + 1; w <= target && w < aligned.length; w++) {
+    exactInRange += aligned[w].exact;
+  }
+  final cap = 2 + exactInRange ~/ 3;
+  if (target - cursorValue > cap) target = cursorValue + cap;
+
+  // بنمشي على الكلمات اللي فيها دليل، وبنسمح بـ[maxGapWords] كلمات ورا
+  // بعض من غير دليل لأن المحرك بيسقط كلمات وظيفية (مِن، ما، ثم...). أكتر من
+  // كده معناه كلام مش متسمع خالص، فبنقف.
+  var reach = cursorValue;
+  var gap = 0;
+  for (var w = cursorValue + 1; w <= target && w < aligned.length; w++) {
+    if (aligned[w].exact == 0) {
+      gap++;
+      if (gap > maxGapWords) break;
+      continue;
+    }
+    gap = 0;
+    reach = w;
+  }
+  return reach;
 }
