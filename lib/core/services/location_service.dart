@@ -30,6 +30,7 @@ class GeoPlace {
     this.country = '',
     this.fromLastKnown = false,
     this.fixedAt,
+    this.accuracy = 0,
   });
 
   final double lat;
@@ -43,6 +44,9 @@ class GeoPlace {
   /// الإحداثيات دي جاية من آخر موقع معروف مش من قراءة جديدة.
   final bool fromLastKnown;
   final DateTime? fixedAt;
+
+  /// دقة القراءة بالمتر (٠ لو مش معروفة).
+  final double accuracy;
 
   @override
   String toString() => 'GeoPlace($label, $lat, $lng, last=$fromLastKnown)';
@@ -137,7 +141,9 @@ class LocationService {
       return LocationOutcome(
         LocationStatus.ok,
         await _placeOf(last.latitude, last.longitude,
-            fixedAt: last.timestamp, fromLastKnown: true),
+            fixedAt: last.timestamp,
+            fromLastKnown: true,
+            accuracy: last.accuracy),
       );
     }
 
@@ -149,7 +155,7 @@ class LocationService {
       return LocationOutcome(
         LocationStatus.ok,
         await _placeOf(position.latitude, position.longitude,
-            fixedAt: position.timestamp),
+            fixedAt: position.timestamp, accuracy: position.accuracy),
       );
     } catch (_) {
       // جوّه البيت القراءة بكتير بتفشل: بنرجع لآخر موقع معروف لو موجود،
@@ -170,15 +176,50 @@ class LocationService {
     double lng, {
     DateTime? fixedAt,
     bool fromLastKnown = false,
+    double accuracy = 0,
   }) async {
-    final label = await labelFor(lat, lng);
+    final named = await nameOf(lat, lng);
     return GeoPlace(
       lat: lat,
       lng: lng,
-      label: label ?? 'موقعي الحالي',
+      label: named?.label ?? 'موقعي الحالي',
+      city: named?.city ?? '',
+      country: named?.country ?? '',
       fromLastKnown: fromLastKnown,
       fixedAt: fixedAt,
+      accuracy: accuracy,
     );
+  }
+
+  /// اسم المكان مقسوم: الاسم المعروض والمدينة والبلد.
+  static Future<GeoPlace?> nameOf(double lat, double lng) async {
+    for (final locale in const ['ar', 'en']) {
+      try {
+        await setLocaleIdentifier(locale);
+        final marks = await placemarkFromCoordinates(lat, lng);
+        if (marks.isEmpty) continue;
+        final p = marks.first;
+        final city = (p.locality ?? p.subAdministrativeArea ?? '').trim();
+        final country = (p.country ?? '').trim();
+        final parts = <String>[];
+        void add(String? value) {
+          final text = (value ?? '').trim();
+          if (text.isNotEmpty && !parts.contains(text)) parts.add(text);
+        }
+
+        add(city);
+        add(country);
+        if (parts.isEmpty) continue;
+        return GeoPlace(
+          lat: lat,
+          lng: lng,
+          label: parts.join('، '),
+          city: city,
+          country: country,
+        );
+      } catch (_) {}
+    }
+    return null;
   }
 
   /// اسم المكان اللي بيتعرض للقارئ، عربي الأول وبعدين إنجليزي.

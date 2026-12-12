@@ -341,6 +341,7 @@ class SettingsScreen extends StatelessWidget {
           _buildThemeCard(),
 
           const SettingSectionHeader(title: "مواقيت الصلاة"),
+          const _PrayerPlaceNotice(),
           _buildCard([
             _buildSwitchTileSimple(
               "تحديد الموقع تلقائياً",
@@ -349,6 +350,25 @@ class SettingsScreen extends StatelessWidget {
               Colors.blue,
               controller,
               onChanged: (v) => controller.toggleAutomaticLocation(v),
+            ),
+            const Divider(height: 1, indent: 50),
+            // تحديث الموقع فوراً: بيتخطى الحد الأدنى بين المحاولات.
+            _buildSettingTile(
+              title: "تحديث الموقع الآن",
+              subtitle: "لو سافرت أو غيّرت مكانك",
+              icon: Icons.my_location_rounded,
+              iconColor: Colors.teal,
+              onTap: () async {
+                final prayer = Get.find<PrayerService>();
+                await prayer.refreshLocationNow();
+                Get.snackbar(
+                  'الموقع',
+                  prayer.placeStale.value
+                      ? 'مش قادرين نقرا موقعك. المواقيت على آخر مكان معروف.'
+                      : 'المواقيت اتحدّثت على ${prayer.currentCity.value}.',
+                  snackPosition: SnackPosition.BOTTOM,
+                );
+              },
             ),
             const Divider(height: 1, indent: 50),
             _buildSettingTile(
@@ -1169,5 +1189,83 @@ class _NotificationHealthTileState extends State<_NotificationHealthTile> {
         ),
       ),
     );
+  }
+}
+
+/// تنبيه تحت قسم المواقيت: بيظهر لو الموقع متقفل (بنعرض آخر مكان معروف)
+/// أو لو المستخدم مختار موقع يدوي ولسه ما حددش مكانه.
+class _PrayerPlaceNotice extends StatelessWidget {
+  const _PrayerPlaceNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Get.isRegistered<PrayerService>()) return const SizedBox.shrink();
+    final prayer = Get.find<PrayerService>();
+    return Obx(() {
+      if (!prayer.placeStale.value && !prayer.manualNeedsPick.value) {
+        return const SizedBox.shrink();
+      }
+      final manual = prayer.manualNeedsPick.value;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.orange.withOpacity(0.08),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.orange.withOpacity(0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.location_off_rounded,
+                      color: Colors.orange, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      manual
+                          ? 'اختار مكانك على الخريطة'
+                          : 'المواقيت على آخر مكان معروف: ${prayer.currentCity.value}',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  TextButton(
+                    onPressed: () =>
+                        context.push(AppRouter.locationPicker),
+                    child: const Text('اختار على الخريطة',
+                        style: TextStyle(fontFamily: 'Cairo')),
+                  ),
+                  if (!manual)
+                    TextButton(
+                      onPressed: () async {
+                        await prayer.refreshLocationNow();
+                        // النظام مش هيسأل تاني بعد رفض دائم: بنفتح إعدادات
+                        // التطبيق عشان يفعّل الموقع من هناك.
+                        if (prayer.placeStale.value) {
+                          await openAppSettings();
+                        }
+                      },
+                      child: const Text('فعّل الموقع',
+                          style: TextStyle(fontFamily: 'Cairo')),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    });
   }
 }

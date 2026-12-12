@@ -5,11 +5,17 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'location_gateway.dart';
 import 'location_service.dart';
 import 'notification_service.dart';
 import '../../features/widgets/home_widget_service.dart';
 
-class PrayerService extends GetxController {
+class PrayerService extends GetxController with WidgetsBindingObserver {
+  PrayerService({LocationGateway? gateway})
+      : _gateway = gateway ?? const DeviceLocationGateway();
+
+  final LocationGateway _gateway;
+
   final _settingsBox = Hive.box('settings');
   
   Timer? _pollTimer;
@@ -26,16 +32,42 @@ class PrayerService extends GetxController {
   var currentCity = 'جاري تحديد الموقع...'.obs; 
   var isLoading = true.obs;
 
+  /// آخر مكان معروف والموقع متقفل: المواقيت عليه بس محتاجة تنبيه.
+  var placeStale = false.obs;
+
+  /// «موقع يدوي» مختار من غير إحداثيات: لازم يختار مكانه على الخريطة.
+  var manualNeedsPick = false.obs;
+
+  /// أقل مدة بين محاولتين لتتبع السفر (من غير تتبع مستمر).
+  static const Duration travelThrottle = Duration(minutes: 30);
+
+  /// أقل مسافة تعتبر سفر (٥٠ كم).
+  static const double travelDistanceMeters = 50000;
+
+  /// قراءة أدق من كده بس نعتد بيها (٥ كم).
+  static const double maxUsefulAccuracyMeters = 5000;
+
+  DateTime? _lastTravelAttempt;
+
   @override
   void onInit() {
     super.onInit();
+    WidgetsBinding.instance.addObserver(this);
     updateSettings();
+    // أول ما يفتح التطبيق: نشوف لو المكان اتغير (بحد أدنى بين المحاولات).
+    followTravel();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) followTravel();
   }
 
   @override
   void onClose() {
     _pollTimer?.cancel();
     _pollTimer = null;
+    WidgetsBinding.instance.removeObserver(this);
     super.onClose();
   }
 
@@ -52,9 +84,16 @@ class PrayerService extends GetxController {
         lat = _settingsBox.get('manualLat');
         lng = _settingsBox.get('manualLng');
         cityName = _settingsBox.get('manualCity');
-        // المستخدم اختار «يدوي» بس مفيش إحداثيات محفوظة: نجيبها بالـ GPS
-        // بدل ما نقع على القاهرة في صمت.
-        if (lat == null || lng == null) useManual = false;
+        // «يدوي» من غير إحداثيات: مفيش أي طلب صلاحية. بنفضل على آخر مكان
+        // معروف وبنقول للمستخدم يختار مكانه على الخريطة.
+        manualNeedsPick.value = lat == null || lng == null;
+        if (manualNeedsPick.value) {
+          lat = _settingsBox.get('lastLat') ?? 30.0444;
+          lng = _settingsBox.get('lastLng') ?? 31.2357;
+          cityName = _settingsBox.get('lastCity') ?? 'القاهرة (موقع افتراضي)';
+        }
+      } else {
+        manualNeedsPick.value = false;
       }
 
       if (!useManual) {
@@ -67,16 +106,22 @@ class PrayerService extends GetxController {
         // الموقع المحفوظ ليه صلاحية: بعدها بنحاول نقراه من جديد بدل ما
         // المواقيت تفضل على إحداثيات قديمة.
         if (lat == null || lng == null || LocationService.isStale(fixedAt)) {
-          final outcome = await LocationService.locate();
-          if (outcome.ok) {
-            final place = outcome.place!;
-            lat = place.lat;
-            lng = place.lng;
-            cityName = place.label;
+          final fix = await _gateway.fix();
+          if (fix != null) {
+            final name = await _gateway.nameFor(fix.lat, fix.lng);
+            lat = fix.lat;
+            lng = fix.lng;
+            if (name != null && name.label.isNotEmpty) cityName = name.label;
             _settingsBox.put('lastLat', lat);
             _settingsBox.put('lastLng', lng);
-            _settingsBox.put('lastCity', cityName);
-            _settingsBox.put('lastFixedAt', DateTime.now().toIso8601String());
+            _settingsBox.put('lastFixedAt', _now.toIso8601String());
+            if (name != null && name.label.isNotEmpty) {
+              _settingsBox.put('lastCity', name.label);
+            }
+            if (name != null && name.country.isNotEmpty) {
+              _settingsBox.put('lastCountry', name.country);
+            }
+            placeStale.value = false;
           } else if (lat == null || lng == null) {
             // مفيش إذن ومفيش إحداثيات محفوظة: بنفضل على القاهرة، بس
             // الاسم بيقول إنها مش موقع المستخدم الحقيقي.
@@ -94,6 +139,87 @@ class PrayerService extends GetxController {
       debugPrint("Prayer Update Error: $e");
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  /// «تحديث الموقع» من الواجهة: بيتخطى الـthrottle.
+  Future<bool> refreshLocationNow() => followTravel(force: true);
+
+  /// تتبّع السفر: قراءة موقع واحدة (بحد أدنى ٣٠ دقيقة بين المحاولات)، ولو
+  /// المكان اتغير بمسافة معتبرة أو البلد اتغير بنحدّث المواقيت والاسم
+  /// والإشعارات. مفيش تتبع مستمر ومفيش صلاحية في الخلفية.
+  Future<bool> followTravel({bool force = false}) async {
+    // الموقع اليدوي بيتحترم: مفيش أي قراءة ومفيش طلب صلاحية.
+    if (_settingsBox.get('useManualLocation', defaultValue: false) == true) {
+      return false;
+    }
+    final now = _now;
+    if (!force &&
+        _lastTravelAttempt != null &&
+        now.difference(_lastTravelAttempt!) < travelThrottle) {
+      return false;
+    }
+    _lastTravelAttempt = now;
+
+    final fix = await _gateway.fix();
+    if (fix == null) {
+      // مفيش صلاحية أو القراءة فشلت: بنفضل على آخر مكان معروف مع تنبيه.
+      placeStale.value = true;
+      return false;
+    }
+    // قراءة مش دقيقة كفاية: ما نغيّرش حاجة عشان ما نحركش المواقيت بالغلط.
+    if (fix.accuracyM > maxUsefulAccuracyMeters) return false;
+
+    final savedLat = _settingsBox.get('lastLat');
+    final savedLng = _settingsBox.get('lastLng');
+    final savedCountry = (_settingsBox.get('lastCountry') ?? '').toString();
+
+    final name = await _gateway.nameFor(fix.lat, fix.lng);
+    final country = (name?.country.isNotEmpty ?? false)
+        ? name!.country
+        : savedCountry;
+
+    final moved = (savedLat is! num || savedLng is! num)
+        ? true
+        : _gateway.distanceMeters(savedLat.toDouble(), savedLng.toDouble(),
+                fix.lat, fix.lng) >=
+            travelDistanceMeters;
+    final countryChanged = country.isNotEmpty &&
+        savedCountry.isNotEmpty &&
+        country != savedCountry;
+
+    if (!moved && !countryChanged) {
+      placeStale.value = false;
+      return false;
+    }
+
+    _settingsBox.put('lastLat', fix.lat);
+    _settingsBox.put('lastLng', fix.lng);
+    _settingsBox.put('lastFixedAt', now.toIso8601String());
+    if (country.isNotEmpty) _settingsBox.put('lastCountry', country);
+    // الـgeocode لو فشل ما نمسحش الاسم القديم.
+    if (name != null && name.label.isNotEmpty) {
+      _settingsBox.put('lastCity', name.label);
+      currentCity.value = name.label;
+    }
+    placeStale.value = false;
+
+    await _calculatePrayerTimes(fix.lat, fix.lng);
+    // تغيير البلد معناه تغيير توقيت: لازم نحدّث المنطقة الزمنية ونعيد
+    // جدولة الإشعارات، وإلا الأذان هيفضل على توقيت البلد القديم.
+    if (countryChanged) {
+      await _applyTimeZone();
+    }
+    _updateNextPrayer();
+    return true;
+  }
+
+  Future<void> _applyTimeZone() async {
+    if (!Get.isRegistered<NotificationService>()) return;
+    try {
+      await Get.find<NotificationService>().applyTimeZone();
+    } catch (e) {
+      debugPrint('Time zone update failed: $e');
     }
   }
 

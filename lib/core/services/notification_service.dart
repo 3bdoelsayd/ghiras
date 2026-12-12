@@ -162,6 +162,32 @@ class NotificationService extends GetxService {
     }
   }
 
+  /// بتظبط المنطقة الزمنية من جديد وتعيد جدولة الإشعارات. بتتنادى لما
+  /// المستخدم يسافر لبلد بتوقيت مختلف: tz بتتظبط مرة واحدة وقت التهيئة،
+  /// فمن غير كده الأذان بيفضل على توقيت البلد القديم.
+  Future<void> applyTimeZone() async {
+    if (kIsWeb) return;
+    try {
+      tz_data.initializeTimeZones();
+      final name = await FlutterTimezone.getLocalTimezone().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => 'Africa/Cairo',
+      );
+      tz.setLocalLocation(tz.getLocation(name));
+    } catch (e) {
+      debugPrint('Could not update local timezone: $e');
+      return;
+    }
+    if (!_ready) {
+      await retryInit();
+    }
+    try {
+      await updateScheduledNotifications();
+    } catch (e) {
+      debugPrint('Notification reschedule failed: $e');
+    }
+  }
+
   /// بتفتح إعدادات إشعارات التطبيق في النظام، وبترجع true لو الصلاحية بقت
   /// مفعّلة بعدها. بتستخدمها الواجهة لما النظام يرفض يسأل تاني.
   Future<bool> openNotificationSettings() async {
