@@ -68,4 +68,29 @@ void main() {
     expect(find.textContaining('استماع'), findsNothing);
     expect(find.textContaining('السلسلة'), findsNothing);
   });
+
+  testWidgets('الختمة اللي لسه ما اتقراتش بتظهر كختمة جارية', (tester) async {
+    // الكتابة على Hive لازم تكون جوه runAsync، وإلا الـfake async بيعلّق.
+    await tester.runAsync(() => Hive.box('khatmah_box')
+        .put('khatmat_list', <Map<String, dynamic>>[
+      {
+        'id': 'c',
+        'title': 'ختمة جديدة',
+        'startDate': DateTime(2026, 12, 1).toIso8601String(),
+        'durationDays': 30,
+        'initialPage': 1,
+        'lastReadPage': 40,
+        'readPages': <int>[],
+      },
+    ]));
+    await tester.pumpWidget(wrap(const StatisticsScreen()));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('مفيش ختمة جارية'), findsNothing);
+    expect(find.textContaining('ختمة جديدة'), findsOneWidget);
+    // آخر صفحة وقف عليها مش إنجاز: الصفر لسه صفر لحد ما يدوس «أتممت القراءة».
+    expect(find.text('0%'), findsOneWidget);
+  });
 }

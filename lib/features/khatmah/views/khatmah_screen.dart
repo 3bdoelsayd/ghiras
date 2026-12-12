@@ -11,7 +11,11 @@ class KhatmahScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppColors.syncOf(context);
-    final controller = Get.put(KhatmahController());
+    // كان `Get.put` جوه build: كل rebuild كان بيعمل controller جديد بقائمة
+    // فاضية، فالختمة اللي اتسجلت تختفي من الشاشة. الموجود في main دائم.
+    final controller = Get.isRegistered<KhatmahController>()
+        ? Get.find<KhatmahController>()
+        : Get.put(KhatmahController(), permanent: true);
 
     return Scaffold(
       backgroundColor: AppColors.background,

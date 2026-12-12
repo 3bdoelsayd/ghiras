@@ -43,7 +43,11 @@ class KhatmahController extends GetxController {
     if (index != -1) {
       if (!khatmat[index].readPages.contains(page)) {
         khatmat[index].readPages.add(page);
-        khatmat[index].lastReadPage = page;
+        // آخر صفحة بتتقدم للأمام بس: القارئ اللي بيرجع يصحح صفحة قديمة ما
+        // بيرجّعش ورد الختمة لورا.
+        if (page > khatmat[index].lastReadPage) {
+          khatmat[index].lastReadPage = page;
+        }
         khatmat.refresh();
         _saveToHive();
       }
@@ -109,8 +113,15 @@ class KhatmahController extends GetxController {
     _saveToHive();
   }
 
-  void _saveToHive() {
-    _khatmahBox.put('khatmat_list', khatmat.map((e) => e.toMap()).toList());
+  /// الحفظ بيفتح الصندوق لو لسه ما اتفتحش. قبل كده كان بيكتب على
+  /// `_khatmahBox` اللي بيتظبط في onInit (اللي بيستنى openBox)، فلو المستخدم
+  /// أنشأ ختمة قبل ما onInit يخلص الحفظ كان بيرمي LateInitializationError
+  /// والختمة ما كانتش بتتسجل خالص.
+  Future<void> _saveToHive() async {
+    final box = Hive.isBoxOpen('khatmah_box')
+        ? Hive.box('khatmah_box')
+        : await Hive.openBox('khatmah_box');
+    await box.put('khatmat_list', khatmat.map((e) => e.toMap()).toList());
   }
 
   void completeKhatmah(String id) {

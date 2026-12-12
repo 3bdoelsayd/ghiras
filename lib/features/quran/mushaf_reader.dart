@@ -10,6 +10,7 @@ import 'logic/quran_audio_controller.dart';
 import 'logic/reader_correction_mixin.dart';
 import 'widgets/reader_correction_bar.dart';
 import 'tasmee_screen.dart';
+import '../khatmah/data/khatmah_model.dart';
 import '../khatmah/logic/khatmah_controller.dart';
 import '../../core/services/sleep_timer_service.dart';
 import '../../shared/widgets/sleep_timer_dialog.dart';
@@ -109,6 +110,36 @@ class _MushafReaderState extends State<MushafReader>
       pagesRead.add(page);
       _settingsBox.put(todayKey, pagesRead);
     }
+  }
+
+  /// الختمة اللي بنسجّل فيها: اللي القارئ جاي من شاشتها، أو أول ختمة لسه
+  /// ما خلصتش.
+  KhatmahModel? get _khatmahForReading {
+    if (!Get.isRegistered<KhatmahController>()) return null;
+    final controller = Get.find<KhatmahController>();
+    if (widget.khatmahId != null) {
+      for (final k in controller.khatmat) {
+        if (k.id == widget.khatmahId) return k;
+      }
+      return null;
+    }
+    for (final k in controller.khatmat) {
+      if (k.readPages.length < 604) return k;
+    }
+    return null;
+  }
+
+  /// «أتممت القراءة»: التسجيل يدوي بقرار القارئ. مفيش أي احتساب أوتوماتيك
+  /// لما يوصل لآخر الورد — هو اللي يقول إنه قرأ الصفحة دي.
+  void _markCurrentPageRead() {
+    final khatmah = _khatmahForReading;
+    if (khatmah == null) return;
+    Get.find<KhatmahController>().updateProgress(khatmah.id, _currentPage);
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('اتسجلت صفحة $_currentPage في الختمة'),
+      duration: const Duration(seconds: 2),
+    ));
   }
 
   void _showFinishedWirdDialog() {
@@ -394,6 +425,31 @@ class _MushafReaderState extends State<MushafReader>
             },
             ),
           ),
+          if (_khatmahForReading != null)
+            Positioned(
+              right: 16,
+              bottom: widget.khatmahId != null ? 20 : 16,
+              child: ElevatedButton.icon(
+                onPressed: _markCurrentPageRead,
+                icon: const Icon(Icons.check_circle_outline, size: 18),
+                label: const Text(
+                  'أتممت القراءة',
+                  style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryFill,
+                  foregroundColor: Colors.white,
+                  elevation: 3,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20)),
+                ),
+              ),
+            ),
           if (widget.khatmahId != null)
             Positioned(
               bottom: 0,

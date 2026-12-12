@@ -34,7 +34,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
   Future<void> _load() async {
     var completed = 0;
-    var pages = 0;
+    final pages = <int>{};
     var progress = 0;
     var title = '';
     var bookmarks = 0;
@@ -43,7 +43,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       final box = await Hive.openBox('khatmah_box');
       final data = box.get('khatmat_list', defaultValue: []);
       if (data is List) {
-        final allPages = <int>{};
+        // الختمة الجارية: أول ختمة لسه ما خلصتش.
+        Map<String, dynamic>? active;
         for (final raw in data) {
           if (raw is! Map) continue;
           final map = Map<String, dynamic>.from(raw);
@@ -51,23 +52,21 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             for (final p in (map['readPages'] as List? ?? const []))
               if (p is num) p.toInt(),
           };
-          allPages.addAll(read);
-          if (read.length >= 604) completed++;
-        }
-        pages = allPages.length;
-
-        // الختمة الجارية: اللي لسه ما خلصتش وأحدث واحدة.
-        Map<String, dynamic>? active;
-        for (final raw in data) {
-          if (raw is! Map) continue;
-          final map = Map<String, dynamic>.from(raw);
-          final read = (map['readPages'] as List? ?? const []).length;
-          if (read >= 604) continue;
+          pages.addAll(read);
+          if (read.length >= 604) {
+            completed++;
+            continue;
+          }
           active ??= map;
         }
         if (active != null) {
-          final read = (active['readPages'] as List? ?? const []).length;
-          progress = ((read / 604) * 100).round().clamp(0, 100);
+          // التقدم بيتحرك بزرار «أتممت القراءة» بس — الصفحات اللي هو سجّلها
+          // بنفسه. آخر صفحة وقف عليها بتتحفظ للموضع بس، مش محسوبة كإنجاز.
+          final read = <int>{
+            for (final p in (active['readPages'] as List? ?? const []))
+              if (p is num) p.toInt(),
+          };
+          progress = ((read.length / 604) * 100).round().clamp(0, 100);
           title = (active['title'] ?? '').toString();
         }
       }
@@ -77,6 +76,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
     try {
       final settings = Hive.box('settings');
+      // الآيات المعلّم عليها: دي حاجة بيعملها بنفسه، فبتتحسب.
       final list = settings.get('ayah_bookmarks', defaultValue: []);
       if (list is List) bookmarks = list.length;
     } catch (_) {}
@@ -84,7 +84,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     if (!mounted) return;
     setState(() {
       _completedKhatmahs = completed;
-      _pagesRead = pages;
+      _pagesRead = pages.length;
       _currentProgress = progress;
       _currentTitle = title;
       _bookmarks = bookmarks;
@@ -208,6 +208,10 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     );
   }
 
+  /// `.sp` بتكبر مع شاشة التابلت لحد ما الكارت نفسه يبقى ضخم. بنسقّف
+  /// الحجم عند حد معقول عشان الأيقونة والنص يفضلوا متوازنين.
+  static double _capped(double size, double max) => size > max ? max : size;
+
   Widget _buildStatCard(String icon, String label, String value, Color color) {
     return Container(
       padding: EdgeInsets.all(16.w),
@@ -225,12 +229,23 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(icon, style: TextStyle(fontSize: 28.sp)),
-          SizedBox(height: 8.h),
+          // الأيقونة بحجم منطقي ثابت: `.sp` بتتكبّر مع شاشة التابلت فكانت
+          // بتطلع أكبر من الكارت نفسه.
+          SizedBox(
+            height: 36,
+            child: Center(
+              child: Text(
+                icon,
+                style: const TextStyle(fontSize: 30),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+          SizedBox(height: 6.h),
           Text(
             value,
             style: TextStyle(
-              fontSize: 24.sp,
+              fontSize: _capped(24.sp, 34),
               fontWeight: FontWeight.bold,
               color: color,
             ),
@@ -238,7 +253,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           SizedBox(height: 4.h),
           Text(
             label,
-            style: TextStyle(fontSize: 12.sp, color: Colors.grey[600]),
+            style: TextStyle(
+                fontSize: _capped(12.sp, 15), color: Colors.grey[600]),
             textAlign: TextAlign.center,
           ),
         ],
