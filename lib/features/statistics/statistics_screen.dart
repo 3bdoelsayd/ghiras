@@ -1,28 +1,99 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'models/quran_statistics.dart';
+import 'package:hive/hive.dart';
 
-/// شاشة الإحصائيات الشاملة
-class StatisticsScreen extends StatelessWidget {
+/// شاشة الإحصائيات: كل رقم هنا جاي من بيانات محفوظة فعلًا على الجهاز.
+///
+/// المصدر الوحيد اللي التطبيق بيحفظه دلوقتي:
+/// - صندوق `khatmah_box` مفتاح `khatmat_list`: قائمة الختمات، وكل ختمة فيها
+///   `readPages` (الصفحات اللي اتقرت) و`lastReadPage`.
+/// - صندوق `settings` مفتاح `ayah_bookmarks`: الآيات المعلّم عليها.
+///
+/// مفيش أي تخزين لصفحات التسميع ولا الأخطاء ولا ساعات الاستماع ولا السلاسل
+/// اليومية، فالبطاقات دي اتشالت بدل ما تتعرض بأرقام وهمية.
+class StatisticsScreen extends StatefulWidget {
   const StatisticsScreen({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
-    // بيانات تجريبية - يجب استبدالها ببيانات حقيقية من قاعدة البيانات
-    final stats = QuranStatistics(
-      totalPagesRead: 150,
-      totalAyahsRead: 2500,
-      totalReadingHours: 25.5,
-      totalPagesTasmee: 50,
-      totalMistakes: 120,
-      tasmeeAccuracy: 85.5,
-      totalListeningHours: 15.0,
-      currentStreak: 7,
-      longestStreak: 15,
-      completedKhatmahs: 2,
-      currentKhatmahProgress: 45,
-    );
+  State<StatisticsScreen> createState() => _StatisticsScreenState();
+}
 
+class _StatisticsScreenState extends State<StatisticsScreen> {
+  bool _loading = true;
+  int _completedKhatmahs = 0;
+  int _pagesRead = 0;
+  int _currentProgress = 0;
+  String _currentTitle = '';
+  int _bookmarks = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    var completed = 0;
+    var pages = 0;
+    var progress = 0;
+    var title = '';
+    var bookmarks = 0;
+
+    try {
+      final box = await Hive.openBox('khatmah_box');
+      final data = box.get('khatmat_list', defaultValue: []);
+      if (data is List) {
+        final allPages = <int>{};
+        for (final raw in data) {
+          if (raw is! Map) continue;
+          final map = Map<String, dynamic>.from(raw);
+          final read = <int>{
+            for (final p in (map['readPages'] as List? ?? const []))
+              if (p is num) p.toInt(),
+          };
+          allPages.addAll(read);
+          if (read.length >= 604) completed++;
+        }
+        pages = allPages.length;
+
+        // الختمة الجارية: اللي لسه ما خلصتش وأحدث واحدة.
+        Map<String, dynamic>? active;
+        for (final raw in data) {
+          if (raw is! Map) continue;
+          final map = Map<String, dynamic>.from(raw);
+          final read = (map['readPages'] as List? ?? const []).length;
+          if (read >= 604) continue;
+          active ??= map;
+        }
+        if (active != null) {
+          final read = (active['readPages'] as List? ?? const []).length;
+          progress = ((read / 604) * 100).round().clamp(0, 100);
+          title = (active['title'] ?? '').toString();
+        }
+      }
+    } catch (_) {
+      // الصندوق لسه ما اتفتحش أو البيانات قديمة: بنعرض أصفار.
+    }
+
+    try {
+      final settings = Hive.box('settings');
+      final list = settings.get('ayah_bookmarks', defaultValue: []);
+      if (list is List) bookmarks = list.length;
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() {
+      _completedKhatmahs = completed;
+      _pagesRead = pages;
+      _currentProgress = progress;
+      _currentTitle = title;
+      _bookmarks = bookmarks;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
@@ -34,135 +105,106 @@ class StatisticsScreen extends StatelessWidget {
         backgroundColor: const Color(0xFF1A5F4A),
         elevation: 0,
       ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(16.w),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // بطاقة السلاسل
-            _buildStreakCard(stats),
-            SizedBox(height: 16.h),
-
-            // بطاقات الإحصائيات الرئيسية
-            _buildMainStatsGrid(stats),
-            SizedBox(height: 16.h),
-
-            // إحصائيات القراءة
-            _buildSectionTitle('📖 إحصائيات القراءة'),
-            SizedBox(height: 12.h),
-            _buildReadingStats(stats),
-            SizedBox(height: 16.h),
-
-            // إحصائيات التسميع
-            _buildSectionTitle('🎯 إحصائيات التسميع'),
-            SizedBox(height: 12.h),
-            _buildTasmeeStats(stats),
-            SizedBox(height: 16.h),
-
-            // إحصائيات الاستماع
-            _buildSectionTitle('🎧 إحصائيات الاستماع'),
-            SizedBox(height: 12.h),
-            _buildListeningStats(stats),
-            SizedBox(height: 16.h),
-
-            // الإنجازات
-            _buildSectionTitle('🏆 الإنجازات'),
-            SizedBox(height: 12.h),
-            _buildAchievements(),
-          ],
-        ),
-      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: EdgeInsets.all(16.w),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildProgressCard(),
+                  SizedBox(height: 16.h),
+                  _buildSectionTitle('📖 إحصائيات القراءة'),
+                  SizedBox(height: 12.h),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildStatCard('📚', 'ختمات مكتملة',
+                            '$_completedKhatmahs', const Color(0xFF1A5F4A)),
+                      ),
+                      SizedBox(width: 12.w),
+                      Expanded(
+                        child: _buildStatCard('📖', 'صفحات مقروءة',
+                            '$_pagesRead', const Color(0xFF3498DB)),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 12.h),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildStatCard('🔖', 'آيات معلّم عليها',
+                            '$_bookmarks', const Color(0xFFD9B65E)),
+                      ),
+                      SizedBox(width: 12.w),
+                      const Expanded(child: SizedBox.shrink()),
+                    ],
+                  ),
+                  SizedBox(height: 24.h),
+                  Text(
+                    'الأرقام دي بتتحدّث لما تقرا صفحة في المصحف وتعلّمها في ختمة، '
+                    'ولما تعلّم على آية.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.sp, color: Colors.grey[600]),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 
-  Widget _buildStreakCard(QuranStatistics stats) {
+  Widget _buildProgressCard() {
     return Container(
       padding: EdgeInsets.all(20.w),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF1A5F4A), Color(0xFF2ECC71)],
+          colors: [Color(0xFF1A5F4A), Color(0xFF0E3A2C)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(16.r),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildStreakItem('🔥', 'السلسلة الحالية', '${stats.currentStreak} يوم'),
-          Container(width: 1, height: 50.h, color: Colors.white30),
-          _buildStreakItem('💎', 'أطول سلسلة', '${stats.longestStreak} يوم'),
+          Text(
+            _currentTitle.isEmpty ? 'مفيش ختمة جارية' : 'الختمة الجارية: $_currentTitle',
+            style: TextStyle(
+              fontSize: 14.sp,
+              color: Colors.white70,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          SizedBox(height: 12.h),
+          Row(
+            children: [
+              Text(
+                '$_currentProgress%',
+                style: TextStyle(
+                  fontSize: 32.sp,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'من ٦٠٤ صفحة',
+                style: TextStyle(fontSize: 12.sp, color: Colors.white54),
+              ),
+            ],
+          ),
+          SizedBox(height: 8.h),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8.r),
+            child: LinearProgressIndicator(
+              value: _currentProgress / 100,
+              minHeight: 8.h,
+              backgroundColor: Colors.white24,
+              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFD9B65E)),
+            ),
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildStreakItem(String icon, String label, String value) {
-    return Column(
-      children: [
-        Text(icon, style: TextStyle(fontSize: 32.sp)),
-        SizedBox(height: 8.h),
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white70,
-            fontSize: 12.sp,
-          ),
-        ),
-        SizedBox(height: 4.h),
-        Text(
-          value,
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 20.sp,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMainStatsGrid(QuranStatistics stats) {
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12.h,
-      crossAxisSpacing: 12.w,
-      childAspectRatio: 1.5,
-      children: [
-        _buildStatCard(
-          '📚',
-          'ختمات مكتملة',
-          '${stats.completedKhatmahs}',
-          const Color(0xFF3498DB),
-        ),
-        _buildStatCard(
-          '📖',
-          'صفحات مقروءة',
-          '${stats.totalPagesRead}',
-          const Color(0xFF9B59B6),
-        ),
-        _buildStatCard(
-          '🎯',
-          'صفحات تسميع',
-          '${stats.totalPagesTasmee}',
-          const Color(0xFFE67E22),
-        ),
-        _buildStatCard(
-          '⏰',
-          'ساعات قراءة',
-          '${stats.totalReadingHours.toStringAsFixed(1)}',
-          const Color(0xFF1ABC9C),
-        ),
-      ],
     );
   }
 
@@ -196,10 +238,7 @@ class StatisticsScreen extends StatelessWidget {
           SizedBox(height: 4.h),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 12.sp,
-              color: Colors.grey[600],
-            ),
+            style: TextStyle(fontSize: 12.sp, color: Colors.grey[600]),
             textAlign: TextAlign.center,
           ),
         ],
@@ -214,216 +253,6 @@ class StatisticsScreen extends StatelessWidget {
         fontSize: 18.sp,
         fontWeight: FontWeight.bold,
         color: const Color(0xFF2C3E50),
-      ),
-    );
-  }
-
-  Widget _buildReadingStats(QuranStatistics stats) {
-    return Container(
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12.r),
-      ),
-      child: Column(
-        children: [
-          _buildStatRow('صفحات مقروءة', '${stats.totalPagesRead} صفحة'),
-          Divider(height: 24.h),
-          _buildStatRow('آيات مقروءة', '${stats.totalAyahsRead} آية'),
-          Divider(height: 24.h),
-          _buildStatRow('ساعات القراءة', '${stats.totalReadingHours.toStringAsFixed(1)} ساعة'),
-          Divider(height: 24.h),
-          _buildProgressRow(
-            'الختمة الحالية',
-            stats.currentKhatmahProgress / 100,
-            '${stats.currentKhatmahProgress}%',
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTasmeeStats(QuranStatistics stats) {
-    return Container(
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12.r),
-      ),
-      child: Column(
-        children: [
-          _buildStatRow('صفحات تسميع', '${stats.totalPagesTasmee} صفحة'),
-          Divider(height: 24.h),
-          _buildStatRow('إجمالي الأخطاء', '${stats.totalMistakes} خطأ'),
-          Divider(height: 24.h),
-          _buildProgressRow(
-            'دقة التسميع',
-            stats.tasmeeAccuracy / 100,
-            '${stats.tasmeeAccuracy.toStringAsFixed(1)}%',
-            color: stats.tasmeeAccuracy >= 80
-              ? const Color(0xFF2ECC71)
-              : const Color(0xFFE74C3C),
-          ),
-          Divider(height: 24.h),
-          _buildStatRow(
-            'متوسط الأخطاء لكل صفحة',
-            stats.totalPagesTasmee > 0
-                ? '${(stats.totalMistakes / stats.totalPagesTasmee).toStringAsFixed(1)} خطأ'
-                : '0 خطأ',
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildListeningStats(QuranStatistics stats) {
-    return Container(
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12.r),
-      ),
-      child: Column(
-        children: [
-          _buildStatRow(
-            'ساعات الاستماع',
-            '${stats.totalListeningHours.toStringAsFixed(1)} ساعة',
-          ),
-          Divider(height: 24.h),
-          _buildStatRow(
-            'متوسط الاستماع اليومي',
-            '${(stats.totalListeningHours / 30).toStringAsFixed(1)} ساعة',
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatRow(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 14.sp,
-            color: Colors.grey[700],
-          ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 14.sp,
-            fontWeight: FontWeight.bold,
-            color: const Color(0xFF2C3E50),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildProgressRow(String label, double progress, String text, {Color? color}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 14.sp,
-                color: Colors.grey[700],
-              ),
-            ),
-            Text(
-              text,
-              style: TextStyle(
-                fontSize: 14.sp,
-                fontWeight: FontWeight.bold,
-                color: color ?? const Color(0xFF1A5F4A),
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: 8.h),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(10.r),
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 8.h,
-            backgroundColor: Colors.grey[200],
-            valueColor: AlwaysStoppedAnimation<Color>(
-              color ?? const Color(0xFF1A5F4A),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAchievements() {
-    final achievements = [
-      ('🏆', 'ختمة كاملة', 'أتممت قراءة القرآن الكريم'),
-      ('⭐', 'حافظ متقن', 'سمّعت 50 صفحة بدقة 90%+'),
-      ('🔥', 'المثابر', 'قرأت لمدة 7 أيام متواصلة'),
-      ('📚', 'قارئ نشيط', 'قرأت 100 صفحة'),
-    ];
-
-    return Container(
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12.r),
-      ),
-      child: Column(
-        children: achievements.map((achievement) {
-          return Padding(
-            padding: EdgeInsets.only(bottom: 16.h),
-            child: Row(
-              children: [
-                Container(
-                  width: 50.w,
-                  height: 50.w,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0F9FF),
-                    borderRadius: BorderRadius.circular(12.r),
-                  ),
-                  child: Center(
-                    child: Text(
-                      achievement.$1,
-                      style: TextStyle(fontSize: 24.sp),
-                    ),
-                  ),
-                ),
-                SizedBox(width: 12.w),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        achievement.$2,
-                        style: TextStyle(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF2C3E50),
-                        ),
-                      ),
-                      SizedBox(height: 4.h),
-                      Text(
-                        achievement.$3,
-                        style: TextStyle(
-                          fontSize: 12.sp,
-                          color: Colors.grey[600],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        }).toList(),
       ),
     );
   }
