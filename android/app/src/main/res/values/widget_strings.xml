@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget Descriptions -->
+    <string name="verse_of_day_widget_description">عرض آية اليوم على الشاشة الرئيسية</string>
+    <string name="prayer_times_widget_description">عرض مواقيت الصلاة على الشاشة الرئيسية</string>
+    <string name="athkar_widget_description">عرض الأذكار على الشاشة الرئيسية</string>
+    <string name="prayer_countdown_widget_description">عداد تنازلي للصلاة القادمة</string>
+</resources>

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_centerInParent="true"
+        android:orientation="vertical">
+
+        <!-- عنوان Widget -->
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="آية اليوم"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#1A5F4A"
+            android:gravity="center"
+            android:paddingBottom="8dp" />
+
+        <!-- نص الآية -->
+        <TextView
+            android:id="@+id/verse_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"
+            android:textSize="16sp"
+            android:textColor="#2C3E50"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.3"
+            android:paddingBottom="8dp" />
+
+        <!-- اسم السورة ورقم الآية -->
+        <TextView
+            android:id="@+id/surah_info"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="سورة الفاتحة - آية 1"
+            android:textSize="12sp"
+            android:textColor="#7F8C8D"
+            android:gravity="center" />
+
+    </LinearLayout>
+
+</RelativeLayout>

@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- عنوان Widget -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="مواقيت الصلاة"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#1A5F4A"
+            android:gravity="center"
+            android:paddingBottom="8dp" />
+
+        <!-- الصلاة القادمة -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:id="@+id/next_prayer_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="الظهر"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="#2C3E50" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=" - "
+                android:textSize="18sp"
+                android:textColor="#2C3E50" />
+
+            <TextView
+                android:id="@+id/next_prayer_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="12:30"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="#1A5F4A" />
+
+        </LinearLayout>
+
+        <!-- جميع الصلوات -->
+        <GridLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:columnCount="2"
+            android:rowCount="3">
+
+            <!-- الفجر -->
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:text="الفجر"
+                android:textSize="12sp"
+                android:textColor="#34495E"
+                android:padding="4dp" />
+
+            <TextView
+                android:id="@+id/fajr_time"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:text="05:00"
+                android:textSize="12sp"
+                android:textColor="#1A5F4A"
+                android:padding="4dp"
+                android:gravity="end" />
+
+            <!-- الظهر -->
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:text="الظهر"
+                android:textSize="12sp"
+                android:textColor="#34495E"
+                android:padding="4dp" />
+
+            <TextView
+                android:id="@+id/dhuhr_time"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:text="12:00"
+                android:textSize="12sp"
+                android:textColor="#1A5F4A"
+                android:padding="4dp"
+                android:gravity="end" />
+
+            <!-- العصر -->
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:text="العصر"
+                android:textSize="12sp"
+                android:textColor="#34495E"
+                android:padding="4dp" />
+
+            <TextView
+                android:id="@+id/asr_time"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:text="15:30"
+                android:textSize="12sp"
+                android:textColor="#1A5F4A"
+                android:padding="4dp"
+                android:gravity="end" />
+
+            <!-- المغرب -->
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:text="المغرب"
+                android:textSize="12sp"
+                android:textColor="#34495E"
+                android:padding="4dp" />
+
+            <TextView
+                android:id="@+id/maghrib_time"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:text="18:00"
+                android:textSize="12sp"
+                android:textColor="#1A5F4A"
+                android:padding="4dp"
+                android:gravity="end" />
+
+            <!-- العشاء -->
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:text="العشاء"
+                android:textSize="12sp"
+                android:textColor="#34495E"
+                android:padding="4dp" />
+
+            <TextView
+                android:id="@+id/isha_time"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_columnWeight="1"
+                android:text="19:30"
+                android:textSize="12sp"
+                android:textColor="#1A5F4A"
+                android:padding="4dp"
+                android:gravity="end" />
+
+        </GridLayout>
+
+    </LinearLayout>
+
+</RelativeLayout>
