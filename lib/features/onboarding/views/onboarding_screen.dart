@@ -24,6 +24,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _controller = PageController();
   int _index = 0;
 
+  /// بيقلب لـtrue لحظة الخروج (تخطي/ابدأ) عشان الصورة تدوب قبل ما الشاشة
+  /// تتقفل، بدل ما تتقطع فجأة.
+  bool _leaving = false;
+
   static const Color _deepGreen = Color(0xFF0E3A2C);
   static const Color _softGreen = Color(0xFF1A5F4A);
 
@@ -48,12 +52,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _finish() {
     OnboardingSeen.mark();
-    final done = widget.onFinish;
-    if (done != null) {
-      done();
-    } else if (mounted) {
-      Navigator.of(context).maybePop();
-    }
+    if (_leaving) return;
+    setState(() => _leaving = true);
+    // الصورة بتدوب في ~٢٤٠ مللي، وبعدها بننادي اللي فوق. التنقل نفسه مش
+    // بيتأخر أكتر من كده، فالإحساس إن الشاشة دابت في اللي بعدها.
+    Future<void>.delayed(const Duration(milliseconds: 240), () {
+      if (!mounted) return;
+      final done = widget.onFinish;
+      if (done != null) {
+        done();
+      } else {
+        Navigator.of(context).maybePop();
+      }
+    });
   }
 
   Future<void> _share() async {
@@ -82,7 +93,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             colors: <Color>[_deepGreen, Color(0xFF071F18)],
           ),
         ),
-        child: SafeArea(
+        child: AnimatedOpacity(
+          opacity: _leaving ? 0 : 1,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOut,
+          child: SafeArea(
           child: Column(
             children: <Widget>[
               _topBar(),
@@ -91,7 +106,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   controller: _controller,
                   itemCount: onboardingPages.length,
                   onPageChanged: (int i) => setState(() => _index = i),
-                  itemBuilder: (BuildContext context, int i) => _page(onboardingPages[i]),
+                  itemBuilder: (BuildContext context, int i) => AnimatedBuilder(
+                    animation: _controller,
+                    builder: (BuildContext context, Widget? child) => _page(
+                      onboardingPages[i],
+                      imageOpacity: _imageOpacityAt(i),
+                    ),
+                  ),
                 ),
               ),
               _dots(),
@@ -99,6 +120,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               _bottom(),
               const SizedBox(height: 18),
             ],
+          ),
           ),
         ),
       ),
@@ -136,19 +158,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _page(OnboardingPage page) {
+  /// شفافية صورة الصفحة [i] بالنسبة لموضع السحب الحالي: الصفحة اللي في النص
+  /// ١، واللي جنبها ٠، وأي حاجة بينهم بتتداخل مع حركة الصباع.
+  double _imageOpacityAt(int i) {
+    if (!_controller.hasClients || !_controller.position.haveDimensions) {
+      return i == _index ? 1 : 0;
+    }
+    final double at = _controller.page ?? _index.toDouble();
+    final double d = (at - i).abs();
+    return (1 - d).clamp(0.0, 1.0);
+  }
+
+  Widget _page(OnboardingPage page, {double imageOpacity = 1}) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints c) {
         if (page.layout == OnboardingLayout.hero) {
-          return _heroPage(page, c);
+          return _heroPage(page, c, imageOpacity: imageOpacity);
         }
-        return _textPage(page, c);
+        return _textPage(page, c, imageOpacity: imageOpacity);
       },
     );
   }
 
   /// صورة كبيرة أعلى الشاشة، بتدوب في الخلفية الخضرا من تحت.
-  Widget _heroPage(OnboardingPage page, BoxConstraints c) {
+  Widget _heroPage(OnboardingPage page, BoxConstraints c,
+      {double imageOpacity = 1}) {
     // نسبة الصورة ٢:١، فالارتفاع بيتحسب من العرض عشان الشخصيات التلاتة
     // تبان كاملة وما تتقصّش من الجناب.
     final double h = (c.maxWidth / 2).clamp(140.0, 260.0);
@@ -160,12 +194,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
-              Image.asset(
-                page.image!,
-                fit: BoxFit.contain,
-                alignment: Alignment.bottomCenter,
-                errorBuilder: (BuildContext c2, Object e, StackTrace? s) =>
-                    const SizedBox.shrink(),
+              Opacity(
+                opacity: imageOpacity,
+                child: Image.asset(
+                  page.image!,
+                  fit: BoxFit.contain,
+                  alignment: Alignment.bottomCenter,
+                  errorBuilder: (BuildContext c2, Object e, StackTrace? s) =>
+                      const SizedBox.shrink(),
+                ),
               ),
               // تدريج من لون الشاشة عشان الصورة تندمج في الخلفية.
               const DecoratedBox(
@@ -189,7 +226,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   /// شخصية في نص الشاشة، والنص تحتها.
-  Widget _textPage(OnboardingPage page, BoxConstraints c) {
+  Widget _textPage(OnboardingPage page, BoxConstraints c,
+      {double imageOpacity = 1}) {
     // ارتفاع واحد لكل الشاشات، مش نسبة من المساحة الفاضلة، عشان الشخصية
     // تبان بنفس الحجم من شاشة لشاشة.
     final double base = characterHeight(context);
@@ -209,7 +247,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Center(
                 // الدعاء صورة جماعية عريضة (تلاتة جنب بعض)، فبتاخد عرضها
                 // الطبيعي من غير ما نحشرها في نفس ارتفاع الشخصية الواحدة.
-                child: page.layout == OnboardingLayout.plain
+                child: Opacity(
+                  opacity: imageOpacity,
+                  child: page.layout == OnboardingLayout.plain
                     ? ConstrainedBox(
                         constraints: BoxConstraints(
                           maxWidth: c.maxWidth - 52 > 380
@@ -224,6 +264,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             image: page.image!, height: charHeight)
                         : _CircleCharacter(
                             image: page.image!, size: charHeight * 0.92),
+                ),
               ),
             ],
             _text(page, top: page.image == null ? 0 : 16),

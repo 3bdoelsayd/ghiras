@@ -80,7 +80,9 @@ void main() {
     await pump(tester, onFinish: () => finished++);
     expect(OnboardingSeen.value, isFalse);
     await tester.tap(find.text('تخطي'));
+    // الشاشة بتدوب ٢٤٠ مللي قبل ما تنادي onFinish.
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(finished, 1);
     expect(OnboardingSeen.value, isTrue);
   });
