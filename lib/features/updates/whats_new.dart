@@ -72,20 +72,7 @@ class WhatsNewCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // الشخصية بجسمها كامل، زي شاشة الترحيب ١ بالظبط: نفس الأصل
-            // ومش مقصوصة ولا محصورة في دايرة.
-            Image(
-              image: character ??
-                  const AssetImage(
-                      'assets/onboarding/pose_young_phone_standing.webp'),
-              height: 200,
-              fit: BoxFit.contain,
-            ),
-            // ذيل الفقاعة: مثلث صغير طالع من الشخصية للفقاعة.
-            CustomPaint(
-              size: const Size(26, 14),
-              painter: _BubbleTailPainter(color: AppColors.surface),
-            ),
+            // الفقاعة فوق: سطر واحد وأربع نقط.
             Container(
               decoration: BoxDecoration(
                 color: AppColors.surface,
@@ -99,7 +86,7 @@ class WhatsNewCard extends StatelessWidget {
                   ),
                 ],
               ),
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -144,40 +131,56 @@ class WhatsNewCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  const SizedBox(height: 6),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryFill,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16)),
-                      ),
-                      child: const Text(
-                        'تمام',
-                        style: TextStyle(
-                            fontFamily: 'Cairo',
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Center(
-                    child: Text(
-                      'هيظهر تاني بس لما ينزل تحديث جديد',
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 11,
-                        color: AppColors.textGrey,
-                      ),
-                    ),
-                  ),
                 ],
+              ),
+            ),
+            // ذيل الفقاعة: مثلث نازل على الشخصية اللي تحتها.
+            CustomPaint(
+              size: const Size(26, 14),
+              painter: _BubbleTailPainter(
+                color: AppColors.surface,
+                pointsUp: false,
+              ),
+            ),
+            // الشخصية تحت الفقاعة، بجسمها كامل، أكبر شوية من قبل.
+            Image(
+              image: character ??
+                  const AssetImage(
+                      'assets/onboarding/pose_young_phone_tasmee.webp'),
+              height: 260,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryFill,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16)),
+                ),
+                child: const Text(
+                  'تمام',
+                  style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Center(
+              child: Text(
+                'هيظهر تاني بس لما ينزل تحديث جديد',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 11,
+                  color: AppColors.textGrey,
+                ),
               ),
             ),
           ],
@@ -189,22 +192,31 @@ class WhatsNewCard extends StatelessWidget {
 
 /// مثلث الفقاعة، بيتفتح لبره عند الشخصية.
 class _BubbleTailPainter extends CustomPainter {
-  const _BubbleTailPainter({required this.color});
+  const _BubbleTailPainter({required this.color, this.pointsUp = true});
 
   final Color color;
+
+  /// true: المثلث بيطلع لفوق (الفقاعة تحت الشخصية)، false: بينزل لتحت.
+  final bool pointsUp;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..color = color;
-    final path = Path()
-      ..moveTo(size.width / 2, 0)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
+    final path = pointsUp
+        ? (Path()
+          ..moveTo(size.width / 2, 0)
+          ..lineTo(size.width, size.height)
+          ..lineTo(0, size.height)
+          ..close())
+        : (Path()
+          ..moveTo(0, 0)
+          ..lineTo(size.width, 0)
+          ..lineTo(size.width / 2, size.height)
+          ..close());
     canvas.drawPath(path, paint);
   }
 
   @override
   bool shouldRepaint(covariant _BubbleTailPainter oldDelegate) =>
-      oldDelegate.color != color;
+      oldDelegate.color != color || oldDelegate.pointsUp != pointsUp;
 }

@@ -51,6 +51,9 @@ void main() {
   });
 
   testWidgets('زرار تمام بيقفل الكارت', (tester) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: Builder(
@@ -69,6 +72,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(WhatsNewCard), findsOneWidget);
 
+    await tester.ensureVisible(find.text('تمام'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('تمام'));
     await tester.pumpAndSettle();
     expect(find.byType(WhatsNewCard), findsNothing);
