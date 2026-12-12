@@ -122,6 +122,9 @@ class _AthkarScreenState extends State<AthkarScreen> {
       centerTitle: true,
       automaticallyImplyLeading: false,
       flexibleSpace: FlexibleSpaceBar(
+        // هامش جانبي للعنوان: من غيره العنوان بيلزق في حرف الشاشة
+        // وآخر حرف فيه بيتقص.
+        titlePadding: const EdgeInsetsDirectional.only(start: 24, bottom: 16),
         title: const Text(
           'الأذكار والدعاء',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 18),
