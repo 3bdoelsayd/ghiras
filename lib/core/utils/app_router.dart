@@ -130,6 +130,10 @@ class AppRouter {
         path: zekrReminders,
         builder: (context, state) => const ZekrRemindersScreen(),
       ),
+      GoRoute(
+        path: statistics,
+        builder: (context, state) => const StatisticsScreen(),
+      ),
 
       // ✅ /mushaf بدون رقم — يفتح من الصفحة 1
       GoRoute(
