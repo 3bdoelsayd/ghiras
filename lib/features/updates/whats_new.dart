@@ -41,12 +41,18 @@ class WhatsNew {
   /// بيعرض الكارت لو مستحق. بيرجع true لو اتعرض.
   static Future<bool> showIfDue(BuildContext context) async {
     if (!isDue()) return false;
-    await showDialog<void>(
+    // showGeneralDialog عشان الكارت والخلفية يتلاشوا مع بعض (٢٢٠ مللي) بدل
+    // ما الكارت يختفي فجأة زي showDialog.
+    await showGeneralDialog<void>(
       context: context,
       barrierDismissible: false,
+      barrierLabel: 'الجديد في التحديث',
       // الخلفية ورا الكارت فاتحة بلون التطبيق بدل الرمادي الغامق الافتراضي.
       barrierColor: AppColors.background.withOpacity(0.96),
-      builder: (_) => const WhatsNewCard(),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (_, __, ___) => const WhatsNewCard(),
+      transitionBuilder: (_, animation, __, child) =>
+          FadeTransition(opacity: animation, child: child),
     );
     await markSeen();
     return true;

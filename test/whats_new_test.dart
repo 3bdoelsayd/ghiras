@@ -49,18 +49,25 @@ void main() {
     expect(find.text('تمام'), findsOneWidget);
   });
 
-  testWidgets('زرار تمام بيقفل الكارت', (tester) async {
+  testWidgets('زرار تمام بيعمل fade للكارت بدل ما يختفي فجأة', (tester) async {
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
+
+    // بنفتح بنفس طريقة التطبيق (showGeneralDialog + fade ٢٢٠ مللي)، لأن
+    // الحفظ في Hive مش بيشتغل جوه الـfake async بتاع اختبار الويدجت.
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
-            onPressed: () => showDialog<void>(
+            onPressed: () => showGeneralDialog<void>(
               context: context,
               barrierDismissible: false,
-              builder: (_) => const WhatsNewCard(),
+              barrierLabel: 'الجديد في التحديث',
+              transitionDuration: const Duration(milliseconds: 220),
+              pageBuilder: (_, __, ___) => const WhatsNewCard(),
+              transitionBuilder: (_, animation, __, child) =>
+                  FadeTransition(opacity: animation, child: child),
             ),
             child: const Text('افتح'),
           ),
@@ -74,6 +81,9 @@ void main() {
     await tester.ensureVisible(find.text('تمام'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('تمام'));
+    // لسه موجود بعد ٨٠ مللي من الدوس: بيتلاشى مش بيختفي فجأة.
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.byType(WhatsNewCard), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byType(WhatsNewCard), findsNothing);
   });
