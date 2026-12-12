@@ -12,8 +12,8 @@ import '../../core/utils/string_utils.dart';
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key, this.today});
 
-  /// تاريخ ثابت للاختبارات (سطر التاريخ الهجري). التطبيق بيسيبها فاضية
-  /// فبتاخد تاريخ اليوم.
+  /// وقت ثابت للاختبارات: سطر التاريخ الهجري والعدّاد للصلاة الجاية.
+  /// التطبيق بيسيبها فاضية فبتاخد الوقت الحالي.
   final DateTime? today;
 
   @override
@@ -51,7 +51,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     final prayerTimes = _prayerService.prayerTimes.value;
     if (prayerTimes == null) return;
 
-    final now = DateTime.now();
+    final now = widget.today ?? DateTime.now();
     final nextPrayer = prayerTimes.nextPrayer();
     DateTime nextTime;
 

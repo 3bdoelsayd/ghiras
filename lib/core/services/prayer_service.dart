@@ -12,6 +12,14 @@ import '../../features/widgets/home_widget_service.dart';
 class PrayerService extends GetxController {
   final _settingsBox = Hive.box('settings');
   
+  Timer? _pollTimer;
+
+  /// وقت ثابت للاختبارات: المواقيت والعداد بيتحسبوا عليه بدل الوقت الحقيقي،
+  /// عشان لقطات الشاشة (الجولدنس) ما تتغيرش مع اليوم والساعة.
+  DateTime? fixedNow;
+
+  DateTime get _now => fixedNow ?? DateTime.now();
+
   var prayerTimes = Rxn<PrayerTimes>();
   var nextPrayerName = ''.obs;
   var timeToNextPrayer = ''.obs;
@@ -22,6 +30,13 @@ class PrayerService extends GetxController {
   void onInit() {
     super.onInit();
     updateSettings();
+  }
+
+  @override
+  void onClose() {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    super.onClose();
   }
 
   Future<void> updateSettings() async {
@@ -108,7 +123,7 @@ class PrayerService extends GetxController {
     params.adjustments.maghrib = _settingsBox.get('maghribOffset', defaultValue: 0);
     params.adjustments.isha = _settingsBox.get('ishaOffset', defaultValue: 0);
 
-    final date = DateComponents.from(DateTime.now());
+    final date = DateComponents.from(_now);
     prayerTimes.value = PrayerTimes(coordinates, date, params);
 
     // إلغاء كافة الإشعارات القديمة وإعادة جدولتها بشكل متسلسل مع انتظار التنفيذ
@@ -116,20 +131,27 @@ class PrayerService extends GetxController {
   }
 
   Future<void> _rescheduleAllNotifications() async {
-    final notificationService = Get.find<NotificationService>();
-    
-    // إلغاء الإشعارات القديمة بشكل متسلسل
-    for (int i = 0; i <= 7; i++) {
-      final date = DateTime.now().add(Duration(days: i));
-      final int dayOfYear = _getDayOfYear(date);
-      for (int prayerIndex = 0; prayerIndex < 5; prayerIndex++) {
-        final int notificationId = (dayOfYear * 10) + prayerIndex;
-        await notificationService.cancelNotification(notificationId);
+    // الإشعارات لو وقعت (بلجن مش متسجل، صلاحية مرفوضة، أو خطأ منصة) المواقيت
+    // لازم تفضل تتحدّث. الخطأ بيتسجل بس، والواجهة بتقول للمستخدم إن
+    // الإشعارات متوقفة.
+    try {
+      final notificationService = Get.find<NotificationService>();
+
+      // إلغاء الإشعارات القديمة بشكل متسلسل
+      for (int i = 0; i <= 7; i++) {
+        final date = DateTime.now().add(Duration(days: i));
+        final int dayOfYear = _getDayOfYear(date);
+        for (int prayerIndex = 0; prayerIndex < 5; prayerIndex++) {
+          final int notificationId = (dayOfYear * 10) + prayerIndex;
+          await notificationService.cancelNotification(notificationId);
+        }
       }
+
+      // انتظار انتهاء الحذف قبل بدء الجدولة الجديدة
+      await _scheduleAthanNotifications();
+    } catch (e) {
+      debugPrint("Prayer notifications skipped: $e");
     }
-    
-    // انتظار انتهاء الحذف قبل بدء الجدولة الجديدة
-    await _scheduleAthanNotifications();
   }
 
   CalculationMethod _getCalculationMethod(String key) {
@@ -214,7 +236,7 @@ class PrayerService extends GetxController {
   void _updateNextPrayer() {
     if (prayerTimes.value == null) return;
 
-    final now = DateTime.now();
+    final now = _now;
     final next = prayerTimes.value!.nextPrayer();
     
     // التحقق التلقائي إذا حان وقت أي صلاة الآن لتشغيل الأذان كاملاً داخل التطبيق
@@ -254,7 +276,10 @@ class PrayerService extends GetxController {
     // تحديث Widget العداد التنازلي
     _updateCountdownWidget();
 
-    Future.delayed(const Duration(seconds: 20), _updateNextPrayer); // تقليل المدة لزيادة دقة الفحص
+    // مؤقت قابل للإلغاء بدل Future.delayed: كان بيفضل شغال للأبد حتى بعد ما
+    // الخدمة تتقفل (وبيسيب تايمر معلّق في الاختبارات).
+    _pollTimer?.cancel();
+    _pollTimer = Timer(const Duration(seconds: 20), _updateNextPrayer);
   }
 
   // تحديث widget مواقيت الصلاة

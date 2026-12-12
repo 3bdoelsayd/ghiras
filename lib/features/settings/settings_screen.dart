@@ -5,6 +5,7 @@ import 'package:geocoding/geocoding.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:hijri/hijri_calendar.dart';
 import 'package:go_router/go_router.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import '../../shared/widgets/dua_card.dart';
@@ -388,6 +389,8 @@ class SettingsScreen extends StatelessWidget {
               onTap: () => context.push(AppRouter.zekrReminders),
             ),
           ]),
+
+          const _NotificationHealthTile(),
 
           const SettingSectionHeader(title: "المصحف والختمات"),
           _buildCard([
@@ -1038,6 +1041,133 @@ class SettingsScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// سطر بيظهر بس لما الإشعارات مش شغالة (التهيئة فشلت أو الصلاحية مرفوضة).
+///
+/// الزرار بيحاول يهيّئ تاني في نفس الجلسة، ويطلب الصلاحية تاني، ولو النظام
+/// رافض إنه يسأل تاني بيفتح إعدادات التطبيق في النظام.
+class _NotificationHealthTile extends StatefulWidget {
+  const _NotificationHealthTile();
+
+  @override
+  State<_NotificationHealthTile> createState() =>
+      _NotificationHealthTileState();
+}
+
+class _NotificationHealthTileState extends State<_NotificationHealthTile> {
+  bool _needsAttention = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<bool> _granted() async {
+    try {
+      return (await Permission.notification.status).isGranted;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _check() async {
+    final granted = await _granted();
+    final ready = Get.isRegistered<NotificationService>()
+        ? Get.find<NotificationService>().isReady
+        : true;
+    if (!mounted) return;
+    setState(() => _needsAttention = !granted || !ready);
+  }
+
+  Future<void> _fix() async {
+    setState(() => _busy = true);
+    final service =
+        Get.isRegistered<NotificationService>() ? Get.find<NotificationService>() : null;
+    // محاولة تهيئة تانية جوه نفس الجلسة.
+    await service?.retryInit();
+    // طلب الصلاحية تاني. النظام ممكن يتجاهل السؤال لو المستخدم رفض قبل كده.
+    await service?.requestFullPermissions();
+    var granted = await _granted();
+    if (!granted) {
+      // مفيش سؤال تاني من النظام: بنفتح إعدادات التطبيق.
+      await service?.openNotificationSettings();
+      granted = await _granted();
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _needsAttention = !granted;
+    });
+    Get.snackbar(
+      granted ? 'الإشعارات شغالة' : 'الإشعارات لسه مقفولة',
+      granted
+          ? 'تم تفعيل الإشعارات.'
+          : 'فعّلها من إعدادات التطبيق في النظام.',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_needsAttention) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: _busy ? null : _fix,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.orange.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.orange.withOpacity(0.35)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.notifications_off_rounded,
+                    color: Colors.orange, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'الإشعارات متوقفة',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        _busy
+                            ? 'بنجرّب نفعّلها…'
+                            : 'دوس لتفعيلها. لو النظام رفض السؤال هنفتحلك إعدادات التطبيق.',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 12,
+                          color: AppColors.textGrey,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_left_rounded,
+                    color: Colors.orange, size: 20),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -23,7 +23,14 @@ void notificationTapBackground(NotificationResponse details) {
 class NotificationService extends GetxService {
   final FlutterLocalNotificationsPlugin _notificationsPlugin = FlutterLocalNotificationsPlugin();
   final _settingsBox = Hive.box('settings');
-  final _initCompleter = Completer<void>();
+  Completer<void> _initCompleter = Completer<void>();
+
+  /// التهيئة نجحت؟ لو لأ، الإشعارات مش هتشتغل والواجهة بتقول للمستخدم.
+  bool _ready = false;
+  bool get isReady => _ready;
+
+  /// فيه محاولة تهيئة شغالة دلوقتي.
+  bool _running = false;
 
   @override
   void onInit() {
@@ -32,16 +39,33 @@ class NotificationService extends GetxService {
     _initNotifications();
   }
 
+  /// بتستنى أول محاولة تهيئة. بتخلص دايماً — نجحت أو فشلت — عشان التطبيق
+  /// ما يعلّقش على شاشة البداية لو الإشعارات وقعت.
   Future<void> init() async {
+    if (_initCompleter.isCompleted) return;
     return _initCompleter.future;
+  }
+
+  /// محاولة تانية جوه نفس الجلسة (بعد فشل التهيئة). بتتنادى لما المستخدم
+  /// يفتح إعدادات الإشعارات أو يدوس «فعّل الإشعارات».
+  Future<void> retryInit() async {
+    if (_ready || _running) return;
+    if (_initCompleter.isCompleted) _initCompleter = Completer<void>();
+    await _initNotifications();
   }
 
   Future<void> _initNotifications() async {
     if (kIsWeb) {
+      _ready = true;
       if (!_initCompleter.isCompleted) _initCompleter.complete();
       return;
     }
-    if (_initCompleter.isCompleted) return;
+    if (_running) return;
+    if (_ready) {
+      if (!_initCompleter.isCompleted) _initCompleter.complete();
+      return;
+    }
+    _running = true;
 
     try {
       tz_data.initializeTimeZones();
@@ -77,48 +101,80 @@ class NotificationService extends GetxService {
       audioAttributesUsage: AudioAttributesUsage.notification,
     );
 
-    final androidImplementation = _notificationsPlugin
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    try {
+      final androidImplementation = _notificationsPlugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
 
-    await androidImplementation?.createNotificationChannel(dailyChannel);
-    await androidImplementation?.createNotificationChannel(prayerChannel);
+      await androidImplementation?.createNotificationChannel(dailyChannel);
+      await androidImplementation?.createNotificationChannel(prayerChannel);
 
-    const AndroidInitializationSettings initializationSettingsAndroid =
-        AndroidInitializationSettings('@mipmap/launcher_icon');
+      const AndroidInitializationSettings initializationSettingsAndroid =
+          AndroidInitializationSettings('@mipmap/launcher_icon');
 
-    const DarwinInitializationSettings initializationSettingsDarwin =
-        DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
-      defaultPresentAlert: true,
-      defaultPresentSound: true,
-      defaultPresentBadge: true,
-    );
+      const DarwinInitializationSettings initializationSettingsDarwin =
+          DarwinInitializationSettings(
+        requestAlertPermission: true,
+        requestBadgePermission: true,
+        requestSoundPermission: true,
+        defaultPresentAlert: true,
+        defaultPresentSound: true,
+        defaultPresentBadge: true,
+      );
 
-    const InitializationSettings initializationSettings = InitializationSettings(
-      android: initializationSettingsAndroid,
-      iOS: initializationSettingsDarwin,
-    );
+      const InitializationSettings initializationSettings = InitializationSettings(
+        android: initializationSettingsAndroid,
+        iOS: initializationSettingsDarwin,
+      );
 
-    await _notificationsPlugin.initialize(
-      initializationSettings,
-      onDidReceiveNotificationResponse: (details) {},
-      onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
-    );
+      await _notificationsPlugin.initialize(
+        initializationSettings,
+        onDidReceiveNotificationResponse: (details) {},
+        onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
+      );
 
-    // 2. طلب الصلاحيات والتحقق من البطارية (فقط للأندرويد، أو بشكل آمن لـ iOS)
-    if (Platform.isAndroid) {
-      await requestFullPermissions();
-      await checkBatteryOptimization();
-    } else if (Platform.isIOS) {
-      // الصلاحيات تطلب تلقائياً بواسطة DarwinInitializationSettings عند الـ initialize
-      // نطلب هنا صلاحية الموقع فقط لضمان عمل مواقيت الصلاة بدقة
-      await Permission.locationWhenInUse.request();
+      // 2. طلب الصلاحيات والتحقق من البطارية (فقط للأندرويد، أو بشكل آمن لـ iOS)
+      if (Platform.isAndroid) {
+        await requestFullPermissions();
+        await checkBatteryOptimization();
+      } else if (Platform.isIOS) {
+        // الصلاحيات تطلب تلقائياً بواسطة DarwinInitializationSettings عند الـ initialize
+        // نطلب هنا صلاحية الموقع فقط لضمان عمل مواقيت الصلاة بدقة
+        await Permission.locationWhenInUse.request();
+      }
+      _ready = true;
+    } catch (e) {
+      // أي فشل في الإشعارات بيتسجل وخلاص: التطبيق بيكمّل من غيره، والمستخدم
+      // بيشوف في الإعدادات إن الإشعارات متوقفة وزرار يفتح إعدادات النظام.
+      debugPrint('Notification init failed: $e');
+    } finally {
+      _running = false;
+      // الكومبليتر بيتكمل في الحالتين: من غيره main() كان بيفضل مستني
+      // للأبد والتطبيق يقف على شاشة البداية.
+      if (!_initCompleter.isCompleted) _initCompleter.complete();
     }
 
-    _initCompleter.complete();
-    updateScheduledNotifications();
+    if (_ready) {
+      try {
+        updateScheduledNotifications();
+      } catch (e) {
+        debugPrint('Notification scheduling failed: $e');
+      }
+    }
+  }
+
+  /// بتفتح إعدادات إشعارات التطبيق في النظام، وبترجع true لو الصلاحية بقت
+  /// مفعّلة بعدها. بتستخدمها الواجهة لما النظام يرفض يسأل تاني.
+  Future<bool> openNotificationSettings() async {
+    try {
+      await openAppSettings();
+    } catch (e) {
+      debugPrint('Could not open app settings: $e');
+    }
+    try {
+      return (await Permission.notification.status).isGranted;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> checkBatteryOptimization() async {

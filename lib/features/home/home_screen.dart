@@ -61,7 +61,10 @@ class HomePalette {
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.random});
+  const HomeScreen({super.key, this.random, this.now});
+
+  /// وقت ثابت للاختبارات (العداد وسطر الترحيب). التطبيق بيسيبها فاضية.
+  final DateTime? now;
 
   /// مصدر العشوائية لآية اليوم. الاختبارات بتديها seed ثابت عشان الشاشة
   /// تترسم بنفس الآية كل مرة؛ التطبيق بيسيبها فاضية فيبقى عشوائي زي ما هو.
@@ -179,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final prayerTimes = _prayerService.prayerTimes.value;
     if (prayerTimes == null) return;
 
-    final now = DateTime.now();
+    final now = widget.now ?? DateTime.now();
     final nextPrayer = prayerTimes.nextPrayer();
     DateTime nextTime;
 

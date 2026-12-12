@@ -21,8 +21,28 @@ import 'package:ghiras/shared/widgets/dua_card.dart';
 
 /// خدمة إشعارات ساكتة: الشاشات بتحتاجها موجودة، ومفيش بلاتفورم في الاختبار.
 class _SilentNotifications extends NotificationService {
+  // مفيش بلجن إشعارات في flutter_test، فأي ميثود بتلمس البلجن لازم تتعمل
+  // override هنا بدل ما تنفّذ الحقيقي وترمي.
   @override
   void onInit() {}
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<void> requestFullPermissions() async {}
+
+  @override
+  Future<void> checkBatteryOptimization() async {}
+
+  @override
+  Future<void> updateScheduledNotifications() async {}
+
+  @override
+  Future<void> cancelNotification(int id) async {}
+
+  @override
+  Future<void> showInstantNotification(String title, String body) async {}
 }
 
 /// لقطات نظيفة لشاشات التطبيق (من غير فريم موبايل) للاستخدام في الإعلان.
@@ -86,6 +106,14 @@ void main() {
       Get.put<NotificationService>(_SilentNotifications(), permanent: true);
     }
     if (!Get.isRegistered<PrayerService>()) Get.put(PrayerService());
+    Get.find<PrayerService>().fixedNow = DateTime(2026, 12, 12, 14, 0);
+    // الخدمة بتعمل مؤقت تحديث كل ٢٠ ثانية؛ بنقفلها في آخر الاختبار عشان ما
+    // يفضلش تايمر معلّق.
+    addTearDown(() {
+      if (Get.isRegistered<PrayerService>()) {
+        Get.delete<PrayerService>(force: true);
+      }
+    });
     await shot(tester,
         PrayerScreen(today: DateTime(2026, 12, 12)), 'shot_prayer',
         waitMs: 1500);
@@ -117,6 +145,15 @@ void main() {
       Get.put<NotificationService>(_SilentNotifications(), permanent: true);
     }
     if (!Get.isRegistered<PrayerService>()) Get.put(PrayerService());
-    await shot(tester, HomeScreen(random: Random(7)), 'shot_home', waitMs: 1500);
+    Get.find<PrayerService>().fixedNow = DateTime(2026, 12, 12, 14, 0);
+    addTearDown(() {
+      if (Get.isRegistered<PrayerService>()) {
+        Get.delete<PrayerService>(force: true);
+      }
+    });
+    await shot(tester,
+        HomeScreen(random: Random(7), now: DateTime(2026, 12, 12, 14, 0)),
+        'shot_home',
+        waitMs: 1500);
   });
 }
