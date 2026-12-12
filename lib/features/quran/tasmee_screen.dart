@@ -412,6 +412,30 @@ class _TasmeeScreenState extends State<TasmeeScreen> {
                         ],
                       ],
                     ),
+                    // زرار التخطي: بيعدّي الكلمة اللي واقف عليها وكمّل، من غير
+                    // ما يوقف التسميع ولا يعيد الآية.
+                    if (_tasmee.listening.value && !hasError)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: OutlinedButton.icon(
+                          onPressed: _tasmee.skipWord,
+                          icon: const Icon(Icons.skip_next_rounded, size: 18),
+                          label: const Text(
+                            'تخطي الكلمة',
+                            style: TextStyle(
+                                fontFamily: 'cairo',
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.gold,
+                            side: BorderSide(
+                                color: AppColors.gold.withOpacity(0.6)),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 18, vertical: 8),
+                          ),
+                        ),
+                      ),
                     TextButton.icon(
                       onPressed:
                           _tasmee.loading.value ? null : _tasmee.revealNextAyah,

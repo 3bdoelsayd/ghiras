@@ -228,6 +228,10 @@ class TasmeeController {
   /// المايك اللي فاتحه الشوط الحالي بإعداداتنا (mic_capture.dart).
   MicCapture? _mic;
 
+  /// الكلمات اللي المستخدم داس «تخطي» عليها: بتتعدى من غير حكم — لا أحمر
+  /// ولا تصحيح، والشوط بيكمل من اللي بعدها.
+  final Set<int> _skipped = <int>{};
+
   /// شوطات ورا بعض المايك فيها مفتوح والمحرك مش واصلوش صوت.
   int _deafTakes = 0;
 
@@ -867,6 +871,7 @@ class TasmeeController {
       if (w.word > limit) break;
       if (w.word > maxAllowedWord) break; // **جديد**: ممنوع الكلمات البعيدة
       if (w.word < _base) continue;
+      if (_skipped.contains(w.word)) continue;
       if (!w.flagged) continue;
       // تأكيد قبل الأحمر:
       // ١) الكلمة اللي القارئ عدّاها بكلمتين والمطابقة لسه شايفاها «مختلفة»
@@ -1225,8 +1230,53 @@ class TasmeeController {
     message.value = 'الآية $ayah ظاهرة دلوقتي — اقراها وكمّل';
   }
 
+  /// زرار «تخطي»: بيسيب الكلمة اللي واقف عليها (مش عارف ينطقها أو غلط فيها)
+  /// ويمشي للكلمة اللي بعدها، والشوط بيكمل عادي.
+  ///
+  /// - المؤشر بيتحرك كلمة واحدة لقدام (مش آية، ومش للآخر).
+  /// - الكلمة بتتسجّل في [_skipped] فما تتحمرش ولا تتحسب خطأ.
+  /// - مفيش إعادة تشغيل ولا إنهاء للشوط، والنتيجة ما بتتغيّرش.
+  void skipWord() {
+    if (_recited.isEmpty) return;
+    final next = cursor.value + 1;
+    if (next >= _recited.length) {
+      message.value = 'دي آخر كلمة في الصفحة';
+      return;
+    }
+    _skipped.add(cursor.value);
+    _clearError();
+    _retryCount = 0;
+    _stallChunks = 0;
+    _stuckChunks = 0;
+    cursor.value = next;
+    done.value = next;
+    if (next > furthest.value) furthest.value = next;
+    message.value = 'تخطّينا الكلمة — كمّل قراية';
+  }
+
+  /// هل الكلمة دي اتخطت بإيد المستخدم؟
+  bool wasSkipped(int word) => _skipped.contains(word);
+
+  /// تحميل كلمات للاختبارات بس: من غير محرك ولا شبكة.
+  @visibleForTesting
+  void loadWordsForTest(List<List<String>> ayat) {
+    words.clear();
+    _recited.clear();
+    for (var a = 0; a < ayat.length; a++) {
+      for (var w = 0; w < ayat[a].length; w++) {
+        final tw = TasmeeWord(1, a + 1, w, w == ayat[a].length - 1,
+            ayat[a][w],
+            text: ayat[a][w]);
+        tw.matchIndex = _recited.length;
+        _recited.add(tw);
+        words.add(tw);
+      }
+    }
+  }
+
   void reset() {
     stop();
+    _skipped.clear();
     cursor.value = 0;
     _stuckChunks = 0;
     _deafTakes = 0;
