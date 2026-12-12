@@ -262,6 +262,26 @@ class QuranLabService {
     );
   }
 
+  /// شوط بنغذّيه بإيدينا: بنفتح المايك بإعداداتنا (mic_capture.dart) وبنبعت
+  /// العيّنات للمحرك. ده المسار اللي بيشيل إعادة تعيين التردد ومعالجة صوت
+  /// النظام من الطريق.
+  Future<TajweedSession> sessionForPush({
+    required TajweedModel model,
+    int endOnSilenceMs = 8000,
+    bool cpuOnly = true,
+    int sampleRate = 16000,
+  }) {
+    return model.session(
+      options: TajweedSessionOptions(
+        sampleRate: sampleRate,
+        endOnSilenceMs: endOnSilenceMs,
+        backend: cpuOnly
+            ? TajweedSessionBackend.cpu
+            : TajweedSessionBackend.auto,
+      ),
+    );
+  }
+
   /// Kept for a caller that wants to free the engine. The tasmee page never
   /// calls it: a closed model cannot be opened again in the same process.
   static Future<void> shutdown() async {

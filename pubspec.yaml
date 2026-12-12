@@ -67,7 +67,8 @@ dependencies:
   url_launcher: ^6.3.2
   audioplayers: ^6.1.0
   home_widget: ^0.6.0
-dev_dependencies:
+  record: ^7.2.0
+  dev_dependencies:
   flutter_test:
     sdk: flutter
   hive_generator: ^2.0.1

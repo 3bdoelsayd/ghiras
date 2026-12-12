@@ -15,6 +15,7 @@ import '../data/quran_database_service.dart';
 import '../data/quran_text.dart';
 import '../tasmee/quran_lab_service.dart';
 import '../tasmee/tasmee_align.dart';
+import '../tasmee/mic_capture.dart';
 import '../tasmee/tasmee_judge.dart';
 import '../tasmee/word_audio.dart';
 import '../tasmee/tasmee_units_source.dart';
@@ -224,6 +225,8 @@ class TasmeeController {
   /// (المطابقة ضاعت، مثلاً البداية اتحسبت غلط)، والكلمات المتخطّاة ما
   /// تتعلّمش — الكشف بيقف عندها وهي اللي يقراها بعد كده.
   int _stuckChunks = 0;
+  /// المايك اللي فاتحه الشوط الحالي بإعداداتنا (mic_capture.dart).
+  MicCapture? _mic;
 
   /// شوطات ورا بعض المايك فيها مفتوح والمحرك مش واصلوش صوت.
   int _deafTakes = 0;
@@ -590,24 +593,43 @@ class TasmeeController {
         // وممكن يجمّد المؤشر.
         _judge?.reset();
 
-        TajweedSession session;
+        // الشوط بيبدأ بمايك بإعداداتنا (١٦٠٠٠ هرتز، voiceRecognition، من غير
+        // AGC/قمع ضوضاء)، والعيّنات بتتبعت للمحرك. لو المايك ما فتحش نرجع
+        // لمسار الـSDK زي الأول — الفشل هنا ما يوقفش التسميع.
+        TajweedSession? session;
+        MicCapture? mic;
         try {
-          session = await _service.listen(model: model);
-          _listenFailures = 0;
-        } on TajweedError catch (e) {
-          message.value = tasmeeMessageFor(e.code);
-          break;
+          final pushed = await _service.sessionForPush(model: model);
+          final capture = MicCapture();
+          if (await capture.start(pushed.push)) {
+            mic = capture;
+            _mic = capture;
+            session = pushed;
+          } else {
+            await _endTake(pushed);
+          }
         } catch (_) {
+          mic = null;
+        }
+        if (session == null) {
+          try {
+            session = await _service.listen(model: model);
+            _listenFailures = 0;
+          } on TajweedError catch (e) {
+            message.value = tasmeeMessageFor(e.code);
+            break;
+          } catch (_) {
           // فشل عابر في فتح المايك (جلسة صوت لسه بتتقفل بعد شوط أو تشغيل):
           // بنحاول تاني بدل ما نوقف التسميع كله. المحاولات المتكررة بس هي
           // اللي بتوقف.
-          _listenFailures++;
-          if (_listenFailures >= 3) {
-            message.value = 'حصلت مشكلة في تشغيل المايك';
-            break;
+            _listenFailures++;
+            if (_listenFailures >= 3) {
+              message.value = 'حصلت مشكلة في تشغيل المايك';
+              break;
+            }
+            await Future.delayed(const Duration(milliseconds: 400));
+            continue;
           }
-          await Future.delayed(const Duration(milliseconds: 400));
-          continue;
         }
         _session = session;
 
@@ -649,6 +671,9 @@ class TasmeeController {
           // جلسة اتقفلت أو اتلغت: اللي بعدها بيبدأ واحدة جديدة.
         } finally {
           await events.cancel();
+          await mic?.stop();
+          await mic?.dispose();
+          if (identical(_mic, mic)) _mic = null;
         }
 
         debugPrint('[tasmee] take end chunks=$chunkCount '
@@ -797,7 +822,13 @@ class TasmeeController {
     } else if (heardGrew) {
       _stallChunks++;
     }
-    if (shouldForceSkip(stallChunks: _stallChunks, heardGrew: heardGrew)) {
+    // التخطي القسري ما بيحصلش غير لما الكلمة اللي بعد المؤشر يكون فيها دليل
+    // إنها اتسمعت. من غير الشرط ده، الكلام العادي (اللي بيزوّد عدّاد
+    // السماع من غير أي مطابقة) كان بيتخطى كلمة كل ٦ أجزاء ويكتب الآيات.
+    final nextHasEvidence = cursor.value + 1 < result.words.length &&
+        result.words[cursor.value + 1].exact > 0;
+    if (nextHasEvidence &&
+        shouldForceSkip(stallChunks: _stallChunks, heardGrew: heardGrew)) {
       _stallChunks = 0;
       _clearError();
       _retryCount = 0;
@@ -837,9 +868,19 @@ class TasmeeController {
       if (w.word > maxAllowedWord) break; // **جديد**: ممنوع الكلمات البعيدة
       if (w.word < _base) continue;
       if (!w.flagged) continue;
-      // تأكيد قبل الأحمر: نفس الكلمة لازم تتعلّم في جزئين ورا بعض، أو
-      // يكون الشوط خلص (سكوت/نهاية) — جزء واحد مش كفاية.
-      if (!_flagGate.confirm(w.word)) {
+      // تأكيد قبل الأحمر:
+      // ١) الكلمة اللي القارئ عدّاها بكلمتين والمطابقة لسه شايفاها «مختلفة»
+      //    (يعني قال حاجة تانية مكانها) — دي غلطة اتأكدت، لأنه كمّل والكلمة
+      //    مش مطابقة. القياس على تسجيل فيه كلمة غلط: الكلمة بتحمر، والقراية
+      //    النضيفة ما بتحمرش ولا كلمة.
+      // ٢) أو نفس الكلمة تتعلّم في جزئين ورا بعض.
+      // «متقالتش» (notRecited) مش بتعلّم بالمسافة: المحرك بيسقط كلمات كتير
+      // في التسجيل الحقيقي، وتحمريرها كان بيحمّر قراية صح.
+      final confirmedByDistance = redByDistance(
+        verdict: w.verdict,
+        passedBy: cursor.value - w.word,
+      );
+      if (!confirmedByDistance && !_flagGate.confirm(w.word)) {
         // ما اتأكدتش: في جزء عادي بنستنى الجزء اللي بعده. في آخر جزء مفيش
         // جزء بعده، فالكلمة ما تحمرش — وبنكمّل باقي الكلمات وفحص الإتمام
         // بدل ما نرجع من غير فحص.
@@ -1146,6 +1187,8 @@ class TasmeeController {
     _active = false;
     listening.value = false;
     _takeOver = true;
+    // المايك بتاعنا بيتقفل فورًا مع الإيقاف، مش مستني الشوط يخلص.
+    unawaited(_mic?.stop());
     final session = _session;
     if (session != null) {
       // اللوب هو اللي بيلغي. لو مالحقش، بنلغي هنا بعد لحظة.
@@ -1198,6 +1241,7 @@ class TasmeeController {
   void dispose() {
     _active = false;
     listening.value = false;
+    unawaited(_mic?.dispose());
     unawaited(stopSurahAudio());
     final session = _session;
     _session = null;
@@ -1261,6 +1305,12 @@ const int maxStallChunks = 6;
 /// (مش سكوت) والمؤشر قعد [maxStallChunks] أجزاء من غير ما يتحرك.
 bool shouldForceSkip({required int stallChunks, required bool heardGrew}) =>
     heardGrew && stallChunks >= maxStallChunks;
+
+/// هل الكلمة تتحمر من المسافة؟ القارئ عدّاها بكلمتين والمطابقة لسه شايفاها
+/// «مختلفة» — يعني قال حاجة تانية مكانها. «متقالتش» ما تحمرش كده: المحرك
+/// بيسقط كلمات كتير في التسجيل الحقيقي، وتحمريرها كان بيحمّر قراية صح.
+bool redByDistance({required WordVerdict verdict, required int passedBy}) =>
+    passedBy >= 2 && verdict == WordVerdict.different;
 
 int cursorLimit({
   required int cursorValue,
