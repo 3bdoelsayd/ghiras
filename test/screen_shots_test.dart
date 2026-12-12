@@ -60,6 +60,8 @@ void main() {
     await initializeDateFormatting('ar', null);
     Hive.init(Directory.systemTemp.createTempSync('shots').path);
     final box = await Hive.openBox('settings');
+    // كارت «الجديد في التحديث» ما يظهرش في اللقطات: بنعلّمه إنه اتشاف.
+    await box.put('whats_new_seen_version', '2.0.0');
     // موقع يدوي محفوظ عشان مواقيت الصلاة تتحسب من غير نت ولا GPS.
     await box.put('useManualLocation', true);
     await box.put('manualLat', 30.0444);
@@ -107,6 +109,9 @@ void main() {
     }
     if (!Get.isRegistered<PrayerService>()) Get.put(PrayerService());
     Get.find<PrayerService>().fixedNow = DateTime(2026, 12, 12, 14, 0);
+    // بعد تثبيت الوقت بنعيد الحساب عشان المواقيت والعداد ما يبقوش على الساعة
+    // الحقيقية وقت أول تهيئة.
+    await tester.runAsync(() => Get.find<PrayerService>().updateSettings());
     // الخدمة بتعمل مؤقت تحديث كل ٢٠ ثانية؛ بنقفلها في آخر الاختبار عشان ما
     // يفضلش تايمر معلّق.
     addTearDown(() {
@@ -146,6 +151,7 @@ void main() {
     }
     if (!Get.isRegistered<PrayerService>()) Get.put(PrayerService());
     Get.find<PrayerService>().fixedNow = DateTime(2026, 12, 12, 14, 0);
+    await tester.runAsync(() => Get.find<PrayerService>().updateSettings());
     addTearDown(() {
       if (Get.isRegistered<PrayerService>()) {
         Get.delete<PrayerService>(force: true);

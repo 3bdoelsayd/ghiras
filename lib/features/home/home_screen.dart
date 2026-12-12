@@ -18,6 +18,7 @@ import '../../core/services/notification_service.dart';
 import '../../shared/widgets/support_dialog.dart';
 import '../../shared/widgets/dua_card.dart';
 import '../../core/utils/launch_dialogs.dart';
+import '../updates/whats_new.dart';
 import 'package:hive/hive.dart';
 import '../ramadan/ramadan_widget.dart';
 import '../smart_dua/smart_dua_widget.dart';
@@ -100,13 +101,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _startTimer();
     _refreshRandomContent();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        if (Get.isRegistered<NotificationService>()) {
-          Get.find<NotificationService>().requestFullPermissions();
-        }
-        _checkSupportDialog();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (Get.isRegistered<NotificationService>()) {
+        Get.find<NotificationService>().requestFullPermissions();
       }
+      // «الجديد في التحديث» بيظهر مرة واحدة بعد كل تحديث، وبياخد مكان
+      // النوافذ التانية في الفتحة دي عشان ما يبقاش فيه كذا نافذة ورا بعض.
+      final shownWhatsNew = await WhatsNew.showIfDue(context);
+      if (shownWhatsNew || !mounted) return;
+      _checkSupportDialog();
     });
   }
 
