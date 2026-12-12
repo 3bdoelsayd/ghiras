@@ -44,6 +44,8 @@ class WhatsNew {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
+      // الخلفية ورا الكارت فاتحة بلون التطبيق بدل الرمادي الغامق الافتراضي.
+      barrierColor: AppColors.background.withOpacity(0.96),
       builder: (_) => const WhatsNewCard(),
     );
     await markSeen();
