@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'location_service.dart';
 import 'notification_service.dart';
+import '../../features/widgets/home_widget_service.dart';
 
 class PrayerService extends GetxController {
   final _settingsBox = Hive.box('settings');
@@ -248,7 +249,85 @@ class PrayerService extends GetxController {
       timeToNextPrayer.value = _formatDuration(diff);
     }
 
+    // تحديث Home Widget بمواقيت الصلاة
+    _updatePrayerWidget();
+    // تحديث Widget العداد التنازلي
+    _updateCountdownWidget();
+
     Future.delayed(const Duration(seconds: 20), _updateNextPrayer); // تقليل المدة لزيادة دقة الفحص
+  }
+
+  // تحديث widget مواقيت الصلاة
+  Future<void> _updatePrayerWidget() async {
+    if (prayerTimes.value == null) return;
+
+    try {
+      final times = prayerTimes.value!;
+      final fajr = _formatTime(times.fajr);
+      final dhuhr = _formatTime(times.dhuhr);
+      final asr = _formatTime(times.asr);
+      final maghrib = _formatTime(times.maghrib);
+      final isha = _formatTime(times.isha);
+
+      // حساب وقت الصلاة القادمة الفعلي
+      final now = DateTime.now();
+      final next = times.nextPrayer();
+      String nextPrayerTimeFormatted = '';
+      
+      if (next != Prayer.none) {
+        final nextTime = times.timeForPrayer(next);
+        if (nextTime != null) {
+          nextPrayerTimeFormatted = _formatTime(nextTime);
+        }
+      }
+
+      await HomeWidgetService.updatePrayerTimesWidget(
+        nextPrayer: nextPrayerName.value,
+        nextPrayerTime: nextPrayerTimeFormatted,
+        allPrayers: {
+          'fajr': fajr,
+          'dhuhr': dhuhr,
+          'asr': asr,
+          'maghrib': maghrib,
+          'isha': isha,
+        },
+      );
+    } catch (e) {
+      debugPrint('Error updating prayer widget: $e');
+    }
+  }
+
+  // تنسيق الوقت بنظام 12 ساعة
+  String _formatTime(DateTime time) {
+    int hour = time.hour;
+    final minute = time.minute.toString().padLeft(2, '0');
+    String period = 'ص';
+    
+    if (hour >= 12) {
+      period = 'م';
+      if (hour > 12) {
+        hour = hour - 12;
+      }
+    }
+    if (hour == 0) {
+      hour = 12;
+    }
+    
+    return '$hour:$minute $period';
+  }
+
+  // تحديث widget العداد التنازلي
+  Future<void> _updateCountdownWidget() async {
+    if (prayerTimes.value == null) return;
+
+    try {
+      await HomeWidgetService.updatePrayerCountdownWidget(
+        nextPrayer: nextPrayerName.value,
+        countdown: timeToNextPrayer.value,
+      );
+    } catch (e) {
+      debugPrint('Error updating countdown widget: $e');
+    }
   }
 
   // دالة تشغيل الأذان الكامل من ملفات الـ assets

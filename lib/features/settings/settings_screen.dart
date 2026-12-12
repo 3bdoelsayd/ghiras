@@ -415,6 +415,17 @@ class SettingsScreen extends StatelessWidget {
             _buildSettingTile(title: "بدء ختمة جديدة", icon: Icons.auto_stories_rounded, iconColor: Colors.teal, onTap: () => context.push(AppRouter.khatmah)),
           ]),
 
+          const SettingSectionHeader(title: "إحصائيات"),
+          _buildCard([
+            _buildSettingTile(
+              title: "إحصائيات القرآن والتسميع",
+              subtitle: "شاهد تقدمك وإنجازاتك",
+              icon: Icons.bar_chart_rounded,
+              iconColor: Colors.purple,
+              onTap: () => context.push('/statistics'),
+            ),
+          ]),
+
           const SettingSectionHeader(title: "عن غِراس"),
           _buildCard([
             _buildSettingTile(

@@ -69,6 +69,54 @@
                 android:resource="@xml/zekr_widget_info" />
         </receiver>
 
+        <!-- Widget آية اليوم -->
+        <receiver
+            android:name=".VerseOfDayWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/verse_of_day_widget_info" />
+        </receiver>
+
+        <!-- Widget مواقيت الصلاة -->
+        <receiver
+            android:name=".PrayerTimesWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/prayer_times_widget_info" />
+        </receiver>
+
+        <!-- Widget الأذكار -->
+        <receiver
+            android:name=".AthkarWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/athkar_widget_info" />
+        </receiver>
+
+        <!-- Widget عداد تنازلي للصلاة -->
+        <receiver
+            android:name=".PrayerCountdownWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/prayer_countdown_widget_info" />
+        </receiver>
+
         <!-- ADD THIS FOR just_audio_background -->
         <service android:name="com.ryanheise.audioservice.AudioService"
             android:foregroundServiceType="mediaPlayback"

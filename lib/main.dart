@@ -30,6 +30,7 @@ import 'core/services/sleep_timer_service.dart';
 
 import 'features/quran/data/quran_database_service.dart';
 import 'features/quran/tasmee/quran_lab_service.dart';
+import 'features/widgets/home_widget_service.dart';
 
 // ✅ تعريف الـ instances لضمان تهيئتها بعد الـ Background Init
 AudioPlayer get audioPlayer => Get.find<AudioPlayer>();
@@ -115,6 +116,11 @@ void main() async {
 
   
   PageSurahMap.getFullMap();
+
+  // تهيئة Home Widgets
+  if (!kIsWeb) {
+    await HomeWidgetService.initializeWidgets();
+  }
 
   // 4. تشغيل التطبيق
   runApp(const GhirasApp());

@@ -20,6 +20,7 @@ class TasmeeJudge {
     required this.passage,
     this.aligner = const TasmeeAligner(),
     this.strictWindow = false,
+    this.strictMode = false,
   });
 
   final ExpectedPassage passage;
@@ -30,6 +31,11 @@ class TasmeeJudge {
   /// ما تتسمع — عشان كده النافذة بتفضل ضيقة (كلمتين قدام بس) في الوضع ده.
   final bool strictWindow;
 
+  /// **نمط صارم**: المؤشر يتحرك كلمة واحدة فقط، لا قفزات على الإطلاق.
+  /// النافذة قدام المؤشر بتكون كلمة واحدة بس — أي كلمة أبعد بتكون
+  /// محاولة قفز، وممنوع تتسمع.
+  final bool strictMode;
+
   AlignmentResult? last;
 
   /// عدد الأجزاء اللي ورا بعض اللي ما اتطابق فيها ولا وحدة.
@@ -39,10 +45,11 @@ class TasmeeJudge {
   /// its unit ids from its start to its stop, the word bar (id 1) between
   /// words, exactly as `assets/tasmee/units` holds them.
   static TasmeeJudge fromAyahs(List<List<int>> ayat,
-      {bool strictWindow = false}) {
+      {bool strictWindow = false, bool strictMode = false}) {
     return TasmeeJudge(
       passage: ExpectedPassage.fromAyahs(ayat),
       strictWindow: strictWindow,
+      strictMode: strictMode,
     );
   }
 
@@ -77,6 +84,43 @@ class TasmeeJudge {
         finalChunk: finalChunk,
         anchorWord: anchorWord,
       );
+
+  /// **نمط صارم**: المطابقة بتحصل في نافذة ضيقة جداً — كلمة واحدة قدام
+  /// المؤشر بس. ده بيمنع القفزات البعيدة (زي align=27 بينما cursor=2).
+  /// النتيجة: أي كلمة أبعد من anchorWord + 1 بتكون ممنوعة من التقدم.
+  AlignmentResult judgeStrict(
+    TajweedDecoded decoded, {
+    bool finalChunk = false,
+    int anchorWord = -1,
+  }) {
+    final heard = heardUnitsOf(decoded);
+    final anchor = anchorWord >= 0 ? anchorWord : (last?.cursorWord ?? -1);
+    if (anchor < 0) return judge(decoded, finalChunk: finalChunk);
+
+    // النافذة: من أول الكلمة (anchor - windowBackWords) لكلمة واحدة قدام
+    final firstWord = anchor - windowBackWords > 0
+        ? anchor - windowBackWords
+        : 0;
+    final lastWord = passage.wordCount - 1;
+    final endWord = anchor + 1 < lastWord ? anchor + 1 : lastWord;
+
+    final startUnit = passage.firstUnitOf(firstWord);
+    final endUnit = endWord >= lastWord
+        ? passage.units.length
+        : passage.firstUnitOf(endWord) + passage.wordUnitCount[endWord];
+
+    // بنستخدم preferExpected عشان المطابقة تفضل قريبة من المؤشر
+    final prefer = passage.firstUnitOf(anchor);
+    final result = aligner.align(
+      passage,
+      heard,
+      startUnit: startUnit,
+      endUnit: endUnit,
+      preferExpected: prefer,
+    );
+    last = result;
+    return result;
+  }
 
   AlignmentResult judgeHeard(
     List<HeardUnit> heard, {

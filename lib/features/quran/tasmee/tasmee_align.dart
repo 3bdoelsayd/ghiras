@@ -70,7 +70,8 @@ class TasmeeConfig {
     this.unknownBelow = 0.5,
     this.wordWrongCost = 0.6,
     this.wordWrongFraction = 0.4,
-    this.vowelMismatchFlags = false,
+    // **نمط صارم**: التشكيل الغلط بيعلّم الكلمة على طول
+    this.vowelMismatchFlags = true, // **تغيير**: من false لـ true
     this.mismatchFloor = 0.4,
     this.mismatchCountFlags = 2,
     this.wordSkippedFraction = 0.8,
@@ -811,37 +812,51 @@ class TasmeeAligner {
     int matched = 0,
     int exact = 0,
   }) {
+    // **نمط صارم**: أي فرق = خطأ فوري. مفيش سماح.
+    //
+    // قبل: لو أغلب وحدات الكلمة اتسمعت صح (60%+)، الكلمة بتبقى ok حتى لو
+    // فيها فروقات. ده كان بيسمح بأخطاء صغيرة (حرف واحد غلط، تشكيل غلط).
+    //
+    // دلوقتي: أي deletedSound أو vowelMismatch أو consonantMismatch أو
+    // diffUnits >= 1 = خطأ فوري. الكلمة لازم تكون 100% صح عشان تعدي.
+
+    // الكلمة اتخطت بالكامل = notRecited
     if (deleted / count >= config.wordSkippedFraction) {
       return WordVerdict.notRecited;
     }
-    // قاعدة المستخدم (١١ ديسمبر، بعد بلاغ «اللؤلؤ» و«الأكبر»): لو أغلب وحدات
-    // الكلمة اتسمعت زي ما هي، الكلمة ما تحمرش مهما كان نوع الفرق — همزة،
-    // شدة، مد، أو حتى حرف. الفرق في الأقل هو اللي بيعلّم.
-    if (matched > 0 && exact * 10 >= count * 6) {
-      return WordVerdict.ok;
+
+    // **صارم**: أي وحدة اتسمعت غلط (تبديل) = خطأ
+    if (substituted > 0 && matched > 0) {
+      return WordVerdict.different;
     }
-    // حرف ناقص من كلمة اتقالت: أي وحدة من وحدات الكلمة ما اتسمعتش وهي في
-    // نص اللي اتقال بتعلّم الكلمة. ده اللي بيمسك «ثم قطعنا» بدل «ثم لقطعنا»:
-    // اللام اتشالت من أول الكلمة.
+
+    // **صارم**: أي وحدة ناقصة من كلمة اتقالت = خطأ
     if (deletedSound > 0 && matched > 0) {
       return WordVerdict.different;
     }
-    // تشكيل غلط في كلمة اتقالت: بتتعلم على طول، مهما كانت الكلمة قصيرة.
+
+    // **صارم**: أي تشكيل غلط = خطأ
     if (config.vowelMismatchFlags && vowelMismatch > 0 && matched > 0) {
       return WordVerdict.different;
     }
-    // حرف متأكد إنه اتقال غلط بدل الحرف الصح، حتى لو باقي الكلمة سليم.
+
+    // **صارم**: أي حرف متأكد إنه اتقال غلط = خطأ
     if (consonantMismatch > 0 && matched > 0) {
       return WordVerdict.different;
     }
-    // فرقين أو أكتر في نفس الكلمة، حتى لو الموديل مش متأكد من كل واحد لوحده.
-    if (diffUnits >= config.mismatchCountFlags && matched > 0) {
+
+    // **صارم**: أي فرقين أو أكتر = خطأ (احتياطي)
+    if (diffUnits >= 1 && matched > 0) {
       return WordVerdict.different;
     }
-    if (normalizedCost >= config.wordWrongCost &&
-        substituted / count >= config.wordWrongFraction) {
+
+    // **صارم**: لو الكلمة مش متطابقة 100% = خطأ
+    // الكلمة لازم تكون كل وحداتها اتسمعت صح من غير أي تبديل
+    if (matched > 0 && exact < count) {
       return WordVerdict.different;
     }
+
+    // الكلمة متطابقة 100% = ok
     return WordVerdict.ok;
   }
 

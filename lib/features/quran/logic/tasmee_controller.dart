@@ -314,9 +314,10 @@ class TasmeeController {
       return;
     }
 
-    // في وضع «اقرأ وصحح» (revealAll) النافذة بتبقى ضيقة: القارئ بيقرا بسرعة
-    // والنص قدامه، فلو اتفتحت قدام كتير المطابقة بتعدّي على كلمات غلط.
-    final judge = TasmeeJudge.fromAyahs(ayat, strictWindow: revealAll);
+    // **نمط صارم**: النافذة ضيقة جداً (كلمة واحدة قدام المؤشر بس)
+    // ده بيمنع القفزات البعيدة زي align=27 بينما cursor=2
+    final judge = TasmeeJudge.fromAyahs(ayat,
+        strictWindow: revealAll, strictMode: true);
     if (judge.passage.wordCount != _recited.length) {
       message.value = 'تعذّر تجهيز الصفحة (كلمات الآية مختلفة)';
       loading.value = false;
@@ -698,7 +699,10 @@ class TasmeeController {
     final judge = _judge;
     if (judge == null) return;
     final decoded = chunk.decoded;
-    final result = judge.judge(decoded,
+    // **نمط صارم**: بنستخدم judgeStrict عشان المطابقة تبقى في نافذة ضيقة
+    // (كلمة واحدة قدام المؤشر بس). ده بيمنع القفزات البعيدة زي align=27
+    // بينما cursor=2 اللي كانت بتحصل في اللوج.
+    final result = judge.judgeStrict(decoded,
         finalChunk: decoded.isFinal, anchorWord: cursor.value);
     _lastResult = result;
 
@@ -732,37 +736,24 @@ class TasmeeController {
 
   void _apply(AlignmentResult result,
       {required bool finalChunk, bool heardGrew = false}) {
-    // رجع يعيد آية فاتت: المؤشر بيرجع معاه والخطأ المفتوح بيتشال، بدل ما التطبيق
-    // يعلّم على الكلام الصح ويشدّه قدام.
+    // **نمط صارم**: الرجوع مش مسموح. لو تطابقت وحدات ورا المؤشر يعني القارئ
+    // رجع، وفي النمط الصارم ده لا مجال للرجوع — المؤشر بيمشي للأمام بس.
+    // لو القارئ رجع فعلاً، هيقول كلمات اتسمعت وراء — هي نفسها بتكون غلط
+    // في السياق الحالي (خطأ أحمر).
     final judge = _judge;
     if (judge != null &&
         judge.lastBackwards &&
         result.cursorWord >= 0 &&
         result.cursorWord < cursor.value) {
-      cursor.value = result.cursorWord;
-      done.value = result.cursorWord;
-      _clearError();
-      _retryCount = 0;
-      message.value = 'رجعت تعيد آية — كمّل قراية عادي';
+      // الرجوع محظور — نعتبره محاولة قديمة، قف المؤشر على حاله
       return;
     }
 
-    // رجع كلمة أو اتنين لورا: المؤشر يرجع معاه، بشرطين — الكلمة اللي
-    // المؤشر واقف عليها دلوقتي مالهاش دليل (هو مش بيقراها)، والكلمة اللي
-    // رجع لها وراها ٣ كلمات ورا بعض فيها دليل. الشرطين بيمنعوا الرجوع
-    // وأنا بيقرا قدام (المؤشر بيسيبق المطابقة بكلمة عادي).
+    // **نمط صارم**: لا رجوع قصير. كل الرجوع محظور.
+    // المؤشر يمشي للأمام بس كلمة كلمة.
     final back = result.cursorWord;
-    if (back >= 0 &&
-        back < cursor.value &&
-        cursor.value - back <= 3 &&
-        _heardRun(result, back, 3) &&
-        !_heardAt(result, cursor.value)) {
-      cursor.value = back;
-      done.value = back;
-      _clearError();
-      _retryCount = 0;
-      _stallChunks = 0;
-      message.value = 'رجعت تعيد — كمّل قراية عادي';
+    if (back >= 0 && back < cursor.value) {
+      // محاولة رجوع — غير مسموح في النمط الصارم
       return;
     }
 
@@ -835,11 +826,15 @@ class TasmeeController {
       return;
     }
 
-    // الكلمة اللي المسار عدّاها من غير ما تتسمع صح. آخر كلمة شغّالة ماتتحسبش
-    // غير لما الجلسة تخلص، عشان مايتعلّمش على كلمة لسه بتتقال.
+    // **نمط صارم**: بنعالج الكلمات المعلّمة **بس** اللي ورا المؤشر أو عنده
+    // مباشرة. أي كلمة أبعد من cursor.value + 1 بتكون قفز — ممنوع نعالجها.
+    // ده بيمنع الكود من تعليم كلمات بعيدة عن المؤشر (زي اللي حصل في اللوج:
+    // align=27 بينما cursor=2).
     final limit = finalChunk ? cursor.value : cursor.value - 1;
+    final maxAllowedWord = cursor.value + 1; // **صارم**: كلمة واحدة بس قدام
     for (final w in result.words) {
       if (w.word > limit) break;
+      if (w.word > maxAllowedWord) break; // **جديد**: ممنوع الكلمات البعيدة
       if (w.word < _base) continue;
       if (!w.flagged) continue;
       // تأكيد قبل الأحمر: نفس الكلمة لازم تتعلّم في جزئين ورا بعض، أو
@@ -1219,20 +1214,17 @@ int furthestReached({
   required int cursorValue,
   required int currentFurthest,
 }) {
-  // بنكشف من آخر كلمة اتكشفت، كلمة ورا كلمة، وبطّف عند أول كلمة من غير
-  // دليل إنها اتسمعت. الكلمة اللي اتخطّاها المؤشر (في قفزة إنقاذ) ما
-  // تتكشفش ولا تتعلّم عليها صح.
+  // **نمط صارم**: الكشف مش ممكن يتجاوز المؤشر + 1 كلمة.
+  // يعني: الكلمة اللي اتسمعت صح هي اللي بتتكشف، ومفيش قفزات.
+  //
+  // بدل ما نسمح بـ maxGapWords كلمات فاضية، هنا بنقف عند أي كلمة
+  // exact == 0 — مفيش استثناءات.
   final limit =
       cursorValue < result.words.length ? cursorValue : result.words.length - 1;
   var reach = currentFurthest;
-  var gap = 0;
   for (var w = reach + 1; w <= limit; w++) {
-    if (result.words[w].exact == 0) {
-      gap++;
-      if (gap > maxGapWords) break;
-      continue;
-    }
-    gap = 0;
+    // **صارم**: أول كلمة من غير دليل بتوقف الكشف فوراً
+    if (result.words[w].exact == 0) break;
     reach = w;
   }
   return reach;
@@ -1276,60 +1268,25 @@ int cursorLimit({
   required List<AlignedWord> aligned,
   int stuckChunks = 0,
 }) {
-  var lastHeard = -1;
-  for (final w in aligned) {
-    if (w.exact > 0 && w.word > lastHeard) lastHeard = w.word;
-  }
-  if (lastHeard < 0) return cursorValue;
-  var target = cursorWord < lastHeard ? cursorWord : lastHeard;
-  if (target <= cursorValue) return cursorValue;
-  if (target >= aligned.length) target = aligned.length - 1;
+  // **نمط صارم**: المؤشر يتحرك كلمة واحدة بالضبط. لا قفزات على الإطلاق.
+  // أي كلمة ما اتسمعتش = خطأ فوري، والمؤشر ما يتحركش.
+  //
+  // بدل ما نحسب أقصى وحدات ونسمح بقفزات، بننظر على الكلمة اللي تالي الحالية
+  // بس: لو اتسمعت صح (exact > 0)، المؤشر يعديها؛ وإلا بيقف هنا والقارئ
+  // يعيد الكلمة اللي الحالية.
+  if (cursorWord <= cursorValue) return cursorValue;
+  if (cursorWord >= aligned.length) return cursorValue;
 
-  ({int units, int exact, int words}) range(int from, int to) {
-    var units = 0;
-    var exact = 0;
-    var words = 0;
-    for (var w = from; w <= to && w < aligned.length; w++) {
-      units += aligned[w].units;
-      if (aligned[w].exact > 0) {
-        exact += aligned[w].exact;
-        words++;
-      }
-    }
-    return (units: units, exact: exact, words: words);
+  // بنتحقق من الكلمة اللي جاي على الكلمة الحالية مباشرة
+  final nextWord = cursorValue + 1;
+  if (nextWord >= aligned.length) return cursorValue;
+
+  // الكلمة الجاية لازم تكون مسموعة (exact > 0)، وإلا مش معناه التقدم
+  if (aligned[nextWord].exact > 0) {
+    return nextWord;
   }
 
-  // سقف الحركة: ما يقفزش في جزء واحد أكتر من اللي الوحدات المسموعة بتحمله.
-  // كل كلمة ≈ 3 وحدات، و4 كلمات سماح لأن أول جزء بيقطع الكلمة اللي بيقولها.
-  // من غير السقف ده، مطابقة بعيدة (كلمة مكرّرة أو صوت مش واضح) تقدر تنطّ
-  // المؤشر لآخر الصفحة في جزء واحد، فتتكتب الصفحة كلها.
-  final wide = range(cursorValue + 1, target);
-  final cap = 4 + wide.exact ~/ 3;
-  if (target - cursorValue > cap) target = cursorValue + cap;
-  final advance = target - cursorValue;
-  if (advance <= 0) return cursorValue;
-
-  // المؤشر ما بيمشيش غير على كلام اتسمع: بنمشي كلمة كلمة على اللي فيها
-  // وحدات مسموعة، وبنقف عند أول كلمة من غير دليل (سقف كلمتين، عشان الكلمة
-  // اللي الموديل سمعها ناقصة ما تجمّدش المؤشر).
-  // قبل كده كان مسموح يقفز على المدى كله لو تلتمين وحداته اتسمعت، فمطابقة
-  // بعيدة (آية مكررة زي «فبأي آلاء ربكما تكذبان») كانت بتعدّي آيات كاملة
-  // هو ما قرأهاش.
-  // المحرك بيسقط كلمات وظيفية كتير (مِن، ما، ثم...)، فلو وقفنا عند أول
-  // كلمة من غير دليل المؤشر بيقف خلاص والقارئ بيقرا ومافيش حاجة بتتكتب.
-  // بنعدي لحد [maxGapWords] كلمات ورا بعض من غير دليل، وأول ما نلاقي دليل
-  // بنكمّل منه. المتخطّي ما بيتعلّمش (مش أحمر ولا صح).
-  const maxGapWords = 5;
-  var reach = cursorValue;
-  var gap = 0;
-  for (var w = cursorValue + 1; w <= target && w < aligned.length; w++) {
-    if (aligned[w].exact == 0) {
-      gap++;
-      if (gap > maxGapWords) break;
-      continue;
-    }
-    gap = 0;
-    reach = w;
-  }
-  return reach;
+  // الكلمة الجاية ما اتسمعتش: بنقف بدل ما نقفز
+  // القارئ إما يعيد الكلمة الحالية، أو بيقول كلمة غلط = خطأ أحمر
+  return cursorValue;
 }

@@ -19,6 +19,8 @@ import '../../shared/widgets/support_dialog.dart';
 import '../../shared/widgets/dua_card.dart';
 import '../../core/utils/launch_dialogs.dart';
 import 'package:hive/hive.dart';
+import '../ramadan/ramadan_widget.dart';
+import '../smart_dua/smart_dua_widget.dart';
 
 
 /// ألوان الصفحة الرئيسية في الوضع الداكن.

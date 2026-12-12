@@ -19,6 +19,7 @@ import '../../features/prayer/location_picker_screen.dart';
 import '../../features/calendar/calendar_screen.dart';
 import '../../features/quran/views/reciters_page.dart';
 import '../../features/radio/views/radio_screen.dart';
+import '../../features/statistics/statistics_screen.dart';
 class AppRouter {
   static const String splash = '/splash';
   static const String onboarding = '/onboarding';
@@ -40,6 +41,7 @@ class AppRouter {
   static const String qibla = '/qibla';
   static const String calendar = '/calendar';
   static const String zakat = '/zakat';
+  static const String statistics = '/statistics';
 
   static final router = GoRouter(
     initialLocation: splash,
