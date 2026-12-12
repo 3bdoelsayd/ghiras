@@ -5,6 +5,7 @@
     android:minWidth="180dp"
     android:minHeight="70dp"
     android:previewLayout="@layout/zekr_widget"
+    android:previewImage="@drawable/preview_zekr"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="2"
     android:targetCellHeight="1"

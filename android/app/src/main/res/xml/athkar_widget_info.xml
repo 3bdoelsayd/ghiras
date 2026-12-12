@@ -5,6 +5,7 @@
     android:updatePeriodMillis="3600000"
     android:initialLayout="@layout/athkar_widget"
     android:previewLayout="@layout/athkar_widget"
+    android:previewImage="@drawable/preview_athkar"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/athkar_widget_description" />

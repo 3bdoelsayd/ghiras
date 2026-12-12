@@ -5,6 +5,7 @@
     android:updatePeriodMillis="86400000"
     android:initialLayout="@layout/verse_of_day_widget"
     android:previewLayout="@layout/verse_of_day_widget"
+    android:previewImage="@drawable/preview_verse_of_day"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/verse_of_day_widget_description" />
