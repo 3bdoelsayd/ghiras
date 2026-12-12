@@ -1,8 +1,11 @@
+import 'dart:math';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 import 'package:ghiras/core/services/prayer_service.dart';
@@ -28,6 +31,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
+    // شاشة القرآن بتفتح قاعدة بيانات sqflite: في الاختبار لازم factory.
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    // الخدمة بتنسخ ملفات assets/db لمجلد قواعد البيانات، فلازم يكون موجود.
+    Directory(await getDatabasesPath()).createSync(recursive: true);
+    // نصوص التواريخ والأوقات العربية.
+    await initializeDateFormatting('ar', null);
     Hive.init(Directory.systemTemp.createTempSync('shots').path);
     final box = await Hive.openBox('settings');
     // موقع يدوي محفوظ عشان مواقيت الصلاة تتحسب من غير نت ولا GPS.
@@ -76,7 +86,9 @@ void main() {
       Get.put<NotificationService>(_SilentNotifications(), permanent: true);
     }
     if (!Get.isRegistered<PrayerService>()) Get.put(PrayerService());
-    await shot(tester, const PrayerScreen(), 'shot_prayer', waitMs: 1500);
+    await shot(tester,
+        PrayerScreen(today: DateTime(2026, 12, 12)), 'shot_prayer',
+        waitMs: 1500);
   });
 
   testWidgets('الأذكار', (tester) async {
@@ -88,6 +100,9 @@ void main() {
   });
 
   testWidgets('القرآن', (tester) async {
+    if (!Get.isRegistered<NotificationService>()) {
+      Get.put<NotificationService>(_SilentNotifications(), permanent: true);
+    }
     if (!Get.isRegistered<MushafController>()) Get.put(MushafController());
     if (!Get.isRegistered<QuranDownloadController>()) Get.put(QuranDownloadController());
     await shot(tester, const QuranHomeScreen(), 'shot_quran');
@@ -102,6 +117,6 @@ void main() {
       Get.put<NotificationService>(_SilentNotifications(), permanent: true);
     }
     if (!Get.isRegistered<PrayerService>()) Get.put(PrayerService());
-    await shot(tester, const HomeScreen(), 'shot_home', waitMs: 1500);
+    await shot(tester, HomeScreen(random: Random(7)), 'shot_home', waitMs: 1500);
   });
 }

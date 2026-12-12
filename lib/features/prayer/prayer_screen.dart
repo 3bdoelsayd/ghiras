@@ -10,7 +10,11 @@ import '../../core/services/prayer_service.dart';
 import '../../core/utils/string_utils.dart';
 
 class PrayerScreen extends StatefulWidget {
-  const PrayerScreen({super.key});
+  const PrayerScreen({super.key, this.today});
+
+  /// تاريخ ثابت للاختبارات (سطر التاريخ الهجري). التطبيق بيسيبها فاضية
+  /// فبتاخد تاريخ اليوم.
+  final DateTime? today;
 
   @override
   State<PrayerScreen> createState() => _PrayerScreenState();
@@ -20,7 +24,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
   final PrayerService _prayerService = Get.find<PrayerService>();
   Timer? _timer;
   String _timeUntilNext = '';
-  final HijriCalendar _hijriDate = HijriCalendar.now();
+  late final HijriCalendar _hijriDate =
+      HijriCalendar.fromDate(widget.today ?? DateTime.now());
 
   @override
   void initState() {

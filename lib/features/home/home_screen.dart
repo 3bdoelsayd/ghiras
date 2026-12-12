@@ -61,7 +61,11 @@ class HomePalette {
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.random});
+
+  /// مصدر العشوائية لآية اليوم. الاختبارات بتديها seed ثابت عشان الشاشة
+  /// تترسم بنفس الآية كل مرة؛ التطبيق بيسيبها فاضية فيبقى عشوائي زي ما هو.
+  final Random? random;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -139,16 +143,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         path.startsWith(AppRouter.quranHome);
   }
 
+  Random get _random => widget.random ?? _fallbackRandom;
+  final Random _fallbackRandom = Random();
+
   void _initRandomContent() {
-    _randomSurah = Random().nextInt(114) + 1;
-    _randomVerse = Random().nextInt(quran.getVerseCount(_randomSurah)) + 1;
+    _randomSurah = _random.nextInt(114) + 1;
+    _randomVerse = _random.nextInt(quran.getVerseCount(_randomSurah)) + 1;
   }
 
   void _refreshRandomContent() {
     if (mounted) {
       setState(() {
-        _randomSurah = Random().nextInt(114) + 1;
-        _randomVerse = Random().nextInt(quran.getVerseCount(_randomSurah)) + 1;
+        _randomSurah = _random.nextInt(114) + 1;
+        _randomVerse = _random.nextInt(quran.getVerseCount(_randomSurah)) + 1;
       });
     }
   }

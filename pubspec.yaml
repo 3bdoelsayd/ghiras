@@ -77,6 +77,9 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.13.1
   flutter_native_splash: ^2.4.1
+  # قاعدة بيانات اختبار الشاشات: sqflite ما بيشتغلش في اختبارات flutter_test
+  # من غير factory، فالاختبار بيسجّل databaseFactoryFfi.
+  sqflite_common_ffi: ^2.4.7
 
 
 flutter_launcher_icons:
