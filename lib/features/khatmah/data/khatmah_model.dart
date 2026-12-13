@@ -7,6 +7,10 @@ class KhatmahModel {
   final int durationDays;
   final int initialPage;
   int lastReadPage;
+
+  /// تاريخ آخر مرة اتسجل فيها ورد (yyyy-MM-dd). بيستخدم عشان الزرار يسجّل
+  /// ورد واحد في اليوم، مش يعدّي لورد اليوم اللي بعده كل ما يتدوس.
+  String? lastPortionDate;
   final List<int> readPages;
 
   KhatmahModel({
@@ -16,6 +20,7 @@ class KhatmahModel {
     this.durationDays = 30,
     this.initialPage = 1,
     this.lastReadPage = 0,
+    this.lastPortionDate,
     this.readPages = const [],
   });
 
@@ -27,6 +32,7 @@ class KhatmahModel {
       'durationDays': durationDays,
       'initialPage': initialPage,
       'lastReadPage': lastReadPage,
+      'lastPortionDate': lastPortionDate,
       'readPages': readPages,
     };
   }
@@ -48,6 +54,10 @@ class KhatmahModel {
       durationDays: asInt(map['durationDays'], 30),
       initialPage: asInt(map['initialPage'], 1),
       lastReadPage: asInt(map['lastReadPage'], 0),
+      lastPortionDate:
+          (map['lastPortionDate'] == null || map['lastPortionDate'].toString().isEmpty)
+              ? null
+              : map['lastPortionDate'].toString(),
       readPages: map['readPages'] != null ? List<int>.from(map['readPages']) : [],
     );
   }
@@ -55,6 +65,20 @@ class KhatmahModel {
   String toJson() => json.encode(toMap());
 
   factory KhatmahModel.fromJson(String source) => KhatmahModel.fromMap(json.decode(source));
+
+  /// مفتاح اليوم اللي بيتخزن مع الورد: yyyy-MM-dd بالتوقيت المحلي.
+  static String todayKey([DateTime? now]) {
+    final d = now ?? DateTime.now();
+    final m = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '${d.year}-$m-$day';
+  }
+
+  /// ورد النهاردة اتسجل خلاص؟
+  bool get wardRecordedToday => lastPortionDate == todayKey();
+
+  /// الختمة خلصت: المصحف ٦٠٤ صفحات، ومفيش صفحة ٦٠٥.
+  bool get isComplete => readPages.length >= 604 || lastReadPage >= 604;
 
   double get progress {
     try {

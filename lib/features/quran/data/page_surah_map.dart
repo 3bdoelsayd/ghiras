@@ -12,11 +12,14 @@ class PageSurahMap {
 
   static Map<String, dynamic> getPageInfo(int page) {
     _cachedMap ??= {};
-    if (_cachedMap!.containsKey(page)) return _cachedMap![page]!;
+    // المصحف ٦٠٤ صفحات: أي رقم بره المدى بيتقص على ٦٠٤ بدل ما مكتبة الصفحات
+    // ترمي «Invalid page number ... got 605» وتوقع الشاشة.
+    final int safePage = page.clamp(1, 604);
+    if (_cachedMap!.containsKey(safePage)) return _cachedMap![safePage]!;
 
-    int surah = quran.getPageData(page)[0]['surah'];
-    int juz = ((page - 2) / 20).floor() + 1;
-    if (page <= 21) juz = 1;
+    int surah = quran.getPageData(safePage)[0]['surah'];
+    int juz = ((safePage - 2) / 20).floor() + 1;
+    if (safePage <= 21) juz = 1;
     if (juz > 30) juz = 30;
     if (juz < 1) juz = 1;
 
@@ -25,7 +28,7 @@ class PageSurahMap {
       'juz': juz,
       'surahNumber': surah,
     };
-    _cachedMap![page] = info;
+    _cachedMap![safePage] = info;
     return info;
   }
 }

@@ -35,7 +35,8 @@ class _MushafReaderState extends State<MushafReader>
   @override
   void initState() {
     super.initState();
-    _currentPage = widget.initialPage;
+    // المصحف ٦٠٤ صفحات: أي رقم بره المدى بيتقص، عشان ما نطلبش صفحة ٦٠٥.
+    _currentPage = widget.initialPage.clamp(1, 604);
     _settingsBox = Hive.box('settings');
 
     // ✅ تحديد صفحة القفل عند فتح المصحف
@@ -133,13 +134,94 @@ class _MushafReaderState extends State<MushafReader>
   /// لما يوصل لآخر الورد — هو اللي يقول إنه قرأ الصفحة دي.
   void _markCurrentPageRead() {
     final khatmah = _khatmahForReading;
-    if (khatmah == null) return;
-    Get.find<KhatmahController>().updateProgress(khatmah.id, _currentPage);
+    if (khatmah == null) {
+      _toast('مفيش ختمة مفتوحة تتسجل فيها الصفحة');
+      return;
+    }
+    final int page = _currentPage.clamp(1, 604);
+    final controller = Get.find<KhatmahController>();
+    final bool changed = controller.updateProgress(khatmah.id, page);
     setState(() {});
+
+    // الختمة خلصت (٦٠٤ صفحات): مفيش صفحة بعد كده، فبنقول له إنه ختم.
+    KhatmahModel? after;
+    for (final k in controller.khatmat) {
+      if (k.id == khatmah.id) {
+        after = k;
+        break;
+      }
+    }
+    if (after != null && after.isComplete) {
+      _showKhatmahDoneDialog(khatmah.id);
+      return;
+    }
+
+    _toast(changed
+        ? 'اتسجلت صفحة $page في الختمة'
+        : 'صفحة $page متسجلة خلاص في الختمة');
+  }
+
+  void _toast(String text) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('اتسجلت صفحة $_currentPage في الختمة'),
+      content: Text(text, style: const TextStyle(fontFamily: 'Cairo')),
       duration: const Duration(seconds: 2),
     ));
+  }
+
+  /// خلص المصحف كله: رسالة إتمام الختمة، وبعدها يرجع لصفحة الختمة اللي
+  /// بقت بتعرض «ابدأ ختمة جديدة».
+  void _showKhatmahDoneDialog(String khatmahId) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        backgroundColor: AppColors.surface,
+        title: Text(
+          'تم بحمد الله',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: 'cairo',
+            fontWeight: FontWeight.bold,
+            color: AppColors.primary,
+            fontSize: 20,
+          ),
+        ),
+        content: Text(
+          'أتممت ختمة القرآن كاملة.\nتقبل الله منك، واجعل القرآن ربيع قلبك.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: 'cairo',
+            fontSize: 15,
+            height: 1.8,
+            color: AppColors.textDark,
+          ),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          ElevatedButton(
+            onPressed: () {
+              // نفس مسار إتمام الختمة اللي في صفحة الختمة: بتتشال من
+              // القائمة وعدّاد «ختمات مكتملة» بيزيد واحد.
+              Get.find<KhatmahController>().completeKhatmah(khatmahId);
+              Navigator.of(dialogContext).pop();
+              Navigator.of(context).maybePop();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryFill,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 12),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
+            ),
+            child: const Text('تقبل الله',
+                style: TextStyle(
+                    fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showFinishedWirdDialog() {
@@ -331,6 +413,29 @@ class _MushafReaderState extends State<MushafReader>
         iconTheme:
         IconThemeData(color: AppColors.textDark, size: 20),
         actions: [
+          // «أتممت القراءة» فوق خالص جمب اسم السورة: قبل كده كانت عايمة
+          // فوق الآيات في آخر الصفحة وبتغطي النص اللي تحتها.
+          if (_khatmahForReading != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 4),
+              child: TextButton.icon(
+                onPressed: _markCurrentPageRead,
+                icon: const Icon(Icons.check_circle_outline, size: 16),
+                label: const Text(
+                  'أتممت القراءة',
+                  style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold),
+                ),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primaryFill,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ),
           IconButton(
             tooltip: readerWanted
                 ? 'إيقاف القراءة مع التصحيح'
@@ -425,31 +530,6 @@ class _MushafReaderState extends State<MushafReader>
             },
             ),
           ),
-          if (_khatmahForReading != null)
-            Positioned(
-              right: 16,
-              bottom: widget.khatmahId != null ? 20 : 16,
-              child: ElevatedButton.icon(
-                onPressed: _markCurrentPageRead,
-                icon: const Icon(Icons.check_circle_outline, size: 18),
-                label: const Text(
-                  'أتممت القراءة',
-                  style: TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryFill,
-                  foregroundColor: Colors.white,
-                  elevation: 3,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20)),
-                ),
-              ),
-            ),
           if (widget.khatmahId != null)
             Positioned(
               bottom: 0,

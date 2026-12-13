@@ -79,6 +79,25 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       // الآيات المعلّم عليها: دي حاجة بيعملها بنفسه، فبتتحسب.
       final list = settings.get('ayah_bookmarks', defaultValue: []);
       if (list is List) bookmarks = list.length;
+
+      // الختمات اللي خلصت بتتشال من `khatmat_list` عند الإتمام، والعدّاد
+      // بيتحفظ في `total_completed_khatmat`. من غير السطر ده الشاشة كانت
+      // بتقول صفر ختمة مكتملة حتى بعد ما يختم.
+      final savedCompleted =
+          settings.get('total_completed_khatmat', defaultValue: 0);
+      if (savedCompleted is int) completed += savedCompleted;
+
+      // الصفحات اللي قراها بره الختمة (المصحف العادي) بتتحفظ يوم بيوم في
+      // `wird_pages_yyyy-MM-dd`، فبتتضاف لنفس المجموع من غير تكرار.
+      for (final key in settings.keys) {
+        if (key is! String || !key.startsWith('wird_pages_')) continue;
+        final val = settings.get(key);
+        if (val is List) {
+          for (final p in val) {
+            if (p is num) pages.add(p.toInt());
+          }
+        }
+      }
     } catch (_) {}
 
     if (!mounted) return;
@@ -142,8 +161,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   ),
                   SizedBox(height: 24.h),
                   Text(
-                    'الأرقام دي بتتحدّث لما تقرا صفحة في المصحف وتعلّمها في ختمة، '
-                    'ولما تعلّم على آية.',
+                    'الأرقام دي بتتحدّث لما تقرا صفحة وتدوس «أتممت القراءة»، '
+                    'ولما تخلّص ختمة، ولما تعلّم على آية.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12.sp, color: Colors.grey[600]),
                   ),

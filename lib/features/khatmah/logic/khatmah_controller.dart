@@ -38,54 +38,72 @@ class KhatmahController extends GetxController {
     _saveToHive();
   }
 
-  void updateProgress(String id, int page) {
+  /// بيسجّل صفحة كـ مقروءة، وبيرجّع true لو حصل تغيير فعلي.
+  ///
+  /// آخر صفحة بتتقدم للأمام بس: القارئ اللي بيرجع يصحح صفحة قديمة ما بيرجّعش
+  /// ورد الختمة لورا. لكن حتى لو الصفحة متسجلة قبل كده، `lastReadPage` لازم
+  /// يوصل لها — قبل كده كان بيتحرك جوه شرط «الصفحة مش متسجلة»، فلو الصفحة
+  /// اتسجلت في وقت تاني (بالسحب أو بالزر) مكان الوقوف كان بيفضل قديم،
+  /// والورد يبان كأنه ما اتسجلش.
+  bool updateProgress(String id, int page) {
     final index = khatmat.indexWhere((element) => element.id == id);
-    if (index != -1) {
-      if (!khatmat[index].readPages.contains(page)) {
-        khatmat[index].readPages.add(page);
-        // آخر صفحة بتتقدم للأمام بس: القارئ اللي بيرجع يصحح صفحة قديمة ما
-        // بيرجّعش ورد الختمة لورا.
-        if (page > khatmat[index].lastReadPage) {
-          khatmat[index].lastReadPage = page;
-        }
-        khatmat.refresh();
-        _saveToHive();
-      }
+    if (index == -1) return false;
+    final khatmah = khatmat[index];
+    final int target = page.clamp(1, 604);
+    var changed = false;
+    if (!khatmah.readPages.contains(target)) {
+      khatmah.readPages.add(target);
+      changed = true;
     }
+    if (target > khatmah.lastReadPage) {
+      khatmah.lastReadPage = target;
+      changed = true;
+    }
+    if (changed) {
+      khatmat.refresh();
+      _saveToHive();
+    }
+    return changed;
   }
 
-  void finishTodayPortion(String id) {
+  /// «أتممت الورد»: بيسجّل ورد النهاردة في الختمة (وبيتحسب في الإحصائيات،
+  /// لأنها بتقرا `readPages` من نفس الصندوق).
+  ///
+  /// بيرجع true لو الورد اتسجل، وfalse لو كان متسجل خلاص النهاردة.
+  ///
+  /// قبل كده كانت بوابة `isEndOfPortion(lastReadPage)` بتمنع أي تسجيل تاني
+  /// بعد أول ورد، لأن `lastReadPage` بيفضل واقف على نهاية ورد، فالزرار كان
+  /// بيشتغل مرة واحدة بس. دلوقتي البوابة بالتاريخ: ورد واحد في اليوم.
+  bool finishTodayPortion(String id) {
     final index = khatmat.indexWhere((element) => element.id == id);
-    if (index != -1) {
-      final khatmah = khatmat[index];
-      
-      // جلب صفحة الهدف بناءً على منطق الحساب الموحد
-      int currentTarget = khatmah.targetPageForToday;
+    if (index == -1) return false;
+    final khatmah = khatmat[index];
 
-      // ✅ إذا كان المستخدم قد أتم بالفعل هذا الورد أو تخطاه، فلا نزيد ورداً إضافياً.
-      // هذا يمنع "قفزة" الورد للجزء التالي عند الضغط على الزرار وهو مخلص
-      if (khatmah.isEndOfPortion(khatmah.lastReadPage)) {
-        return;
-      }
+    final String today = KhatmahModel.todayKey();
+    if (khatmah.lastPortionDate == today) return false;
 
-      int startPage = (khatmah.lastReadPage > 0 ? khatmah.lastReadPage + 1 : khatmah.initialPage);
-      
-      List<int> newlyRead = [];
-      for (int i = startPage; i <= currentTarget; i++) {
-        if (!khatmah.readPages.contains(i)) {
-          khatmah.readPages.add(i);
-          newlyRead.add(i);
-        }
-      }
-      
-      if (newlyRead.isNotEmpty) {
-        _lastAddedPages[id] = newlyRead;
-        _lastPageBeforeFinish[id] = khatmah.lastReadPage;
-        khatmah.lastReadPage = currentTarget;
-        khatmat.refresh();
-        _saveToHive();
+    // جلب صفحة الهدف بناءً على منطق الحساب الموحد
+    final int currentTarget = khatmah.targetPageForToday;
+    final int startPage =
+        (khatmah.lastReadPage > 0 ? khatmah.lastReadPage + 1 : khatmah.initialPage);
+
+    final List<int> newlyRead = [];
+    for (int i = startPage; i <= currentTarget; i++) {
+      if (!khatmah.readPages.contains(i)) {
+        khatmah.readPages.add(i);
+        newlyRead.add(i);
       }
     }
+
+    if (newlyRead.isEmpty) return false;
+
+    _lastAddedPages[id] = newlyRead;
+    _lastPageBeforeFinish[id] = khatmah.lastReadPage;
+    khatmah.lastReadPage = currentTarget;
+    khatmah.lastPortionDate = today;
+    khatmat.refresh();
+    _saveToHive();
+    return true;
   }
 
   final Map<String, List<int>> _lastAddedPages = {};
@@ -99,6 +117,8 @@ class KhatmahController extends GetxController {
         khatmah.readPages.remove(page);
       }
       khatmah.lastReadPage = _lastPageBeforeFinish[id] ?? 0;
+      // التراجع بيرجّع الورد كمان، فالحق يتسجل تاني.
+      khatmah.lastPortionDate = null;
       
       _lastAddedPages.remove(id);
       _lastPageBeforeFinish.remove(id);

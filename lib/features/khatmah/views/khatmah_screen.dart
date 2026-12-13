@@ -79,8 +79,14 @@ class KhatmahScreen extends StatelessWidget {
   }
 
   Widget _buildKhatmahCard(BuildContext context, KhatmahModel khatmah, KhatmahController controller) {
-    int startPage = (khatmah.lastReadPage > 0 ? khatmah.lastReadPage + 1 : 1);
-    int targetPage = khatmah.targetPageForToday;
+    // المصحف ٦٠٤ صفحات: بعد آخر صفحة مفيش «صفحة ٦٠٥»، والأرقام كلها
+    // بتتقص على ٦٠٤.
+    final bool finished = khatmah.isComplete;
+    int startPage = (khatmah.lastReadPage > 0
+            ? khatmah.lastReadPage + 1
+            : khatmah.initialPage)
+        .clamp(1, 604);
+    int targetPage = khatmah.targetPageForToday.clamp(1, 604);
 
     return Container(
       decoration: BoxDecoration(
@@ -157,26 +163,37 @@ class KhatmahScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       Text(
-                        'وردك القادم بإذن الله', 
+                        finished ? 'أتممت الختمة بحمد الله' : 'وردك القادم بإذن الله',
                         style: TextStyle(
-                          fontFamily: 'Cairo', 
-                          fontSize: 13, 
-                          color: AppColors.primary.withOpacity(0.6), 
+                          fontFamily: 'Cairo',
+                          fontSize: 13,
+                          color: AppColors.primary.withOpacity(0.6),
                           fontWeight: FontWeight.bold
                         )
                       ),
                       const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _pageIndicator('من صفحة', startPage.toString()),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 15),
-                            child: Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.primary.withOpacity(0.3)),
-                          ),
-                          _pageIndicator('إلى صفحة', targetPage.toString()),
-                        ],
-                      ),
+                      if (finished)
+                        Text(
+                          'تقبل الله منك، وختمة جديدة تبدأ من أول المصحف',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textDark),
+                        )
+                      else
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            _pageIndicator('من صفحة', startPage.toString()),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 15),
+                              child: Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.primary.withOpacity(0.3)),
+                            ),
+                            _pageIndicator('إلى صفحة', targetPage.toString()),
+                          ],
+                        ),
                     ],
                   ),
                 ),
@@ -219,6 +236,27 @@ class KhatmahScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             child: Row(
               children: [
+                if (finished)
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _showAddKhatmahDialog(context, controller),
+                      icon: const Icon(Icons.add_rounded, size: 20),
+                      label: const Text('ابدأ ختمة جديدة',
+                          style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryFill,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20)),
+                        elevation: 0,
+                      ),
+                    ),
+                  )
+                else ...[
                 Expanded(
                   flex: 3,
                   child: ElevatedButton(
@@ -248,7 +286,21 @@ class KhatmahScreen extends StatelessWidget {
                   flex: 2,
                   child: OutlinedButton(
                     onPressed: () {
-                      controller.finishTodayPortion(khatmah.id);
+                      final recorded = controller.finishTodayPortion(khatmah.id);
+                      if (!recorded) {
+                        // اتسجل النهاردة خلاص: بنقول له بدل ما الزرار يبان
+                        // كأنه مش شغال.
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: const Text(
+                                'ورد النهاردة متسجل خلاص — نكمل بكرة بإذن الله',
+                                style: TextStyle(fontFamily: 'Cairo')),
+                            backgroundColor: AppColors.primaryFill,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                        return;
+                      }
                       if (khatmah.progress >= 1.0) {
                         controller.completeKhatmah(khatmah.id);
                         _showKhatmahDuaDialog(context, isFinal: true);
@@ -265,6 +317,7 @@ class KhatmahScreen extends StatelessWidget {
                     child: const Text('أتممت الورد', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14)),
                   ),
                 ),
+                ],
               ],
             ),
           ),
