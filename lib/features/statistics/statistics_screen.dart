@@ -49,11 +49,19 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           if (raw is! Map) continue;
           final map = Map<String, dynamic>.from(raw);
           final read = <int>{
+            // أرقام الصفحات بتتقص على ١..٦٠٤: بيانات قديمة ممكن يكون فيها
+            // ٦٠٥ من العداد القديم، وما ينفعش تتحسب صفحة زيادة.
             for (final p in (map['readPages'] as List? ?? const []))
-              if (p is num) p.toInt(),
+              if (p is num) p.toInt().clamp(1, 604),
           };
           pages.addAll(read);
-          if (read.length >= 604) {
+          // ختمة قديمة ممكن يكون آخر وقوف فيها ٦٠٤ وبعض الصفحات مش مسجلة
+          // (زي الحالة اللي كانت بتوقع على صفحة ٦٠٥). نفس قاعدة
+          // `KhatmahModel.isComplete`: ٦٠٤ صفحة مسجلة أو وقوف على ٦٠٤.
+          final lastRead = (map['lastReadPage'] is num)
+              ? (map['lastReadPage'] as num).toInt()
+              : 0;
+          if (read.length >= 604 || lastRead >= 604) {
             completed++;
             continue;
           }
@@ -64,7 +72,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           // بنفسه. آخر صفحة وقف عليها بتتحفظ للموضع بس، مش محسوبة كإنجاز.
           final read = <int>{
             for (final p in (active['readPages'] as List? ?? const []))
-              if (p is num) p.toInt(),
+              if (p is num) p.toInt().clamp(1, 604),
           };
           progress = ((read.length / 604) * 100).round().clamp(0, 100);
           title = (active['title'] ?? '').toString();
@@ -94,7 +102,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         final val = settings.get(key);
         if (val is List) {
           for (final p in val) {
-            if (p is num) pages.add(p.toInt());
+            if (p is num) pages.add(p.toInt().clamp(1, 604));
           }
         }
       }
