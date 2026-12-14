@@ -14,8 +14,8 @@ import 'package:ghiras/features/khatmah/logic/khatmah_controller.dart';
 import 'package:ghiras/features/quran/data/quran_database_service.dart';
 import 'package:ghiras/features/quran/mushaf_reader.dart';
 
-/// الورد علامة مش قفل: بعد ما يتسجل، المصحف بيفضل مفتوح لآخره والقراءة
-/// الزيادة بتتسجل.
+/// القفل عند نهاية ورد النهاردة: المصحف بيوقف عند حصة اليوم، وبكرة بيتفتح
+/// ورد جديد لوحده. مفيش ٦٠٥ ومفيش شاشة حمرا.
 class _SilentNotifications extends NotificationService {
   @override
   void onInit() {}
@@ -71,7 +71,7 @@ void main() {
     }
   });
 
-  testWidgets('بعد الورد: المصحف مفتوح لآخره والقراءة الزيادة بتتسجل',
+  testWidgets('المصحف بيوقف عند نهاية ورد النهاردة ومفيش تسجيل بعدها',
       (tester) async {
     tester.view.physicalSize = const Size(412 * 3, 915 * 3);
     tester.view.devicePixelRatio = 3;
@@ -132,11 +132,11 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 1200)));
     await tester.pump(const Duration(milliseconds: 400));
 
-    // المصحف مفتوح لآخره — مفيش قفل عند نهاية الورد.
+    // المصحف مقفول عند نهاية ورد النهاردة (٤١)، مش ٦٠٤ ومش ٦٠٥.
     final pageView = tester.widget<PageView>(find.byType(PageView).first);
-    expect(pageView.childrenDelegate.estimatedChildCount, 604);
+    expect(pageView.childrenDelegate.estimatedChildCount, 41);
 
-    // ويسحب لصفحة ٤٢ بعد نهاية الورد: بتتسجل عادي.
+    // ومحاولة السحب بعد النهاية ما بتوصلش لصفحة ٤٢ وما بتسجلهاش.
     await tester.fling(
         find.byType(PageView).first, const Offset(-400, 0), 1200);
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
@@ -144,8 +144,9 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 600)));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(controller.khatmat.first.readPages.contains(42), isTrue,
-        reason: 'الصفحة اللي بعد نهاية الورد لازم تتسجل');
+    expect(controller.khatmat.first.readPages.contains(42), isFalse,
+        reason: 'بعد نهاية الورد النهاردة مفيش تسجيل');
+    expect(controller.khatmat.first.lastReadPage, 41);
     // وورد النهاردة فضل ثابت.
     expect(controller.khatmat.first.todayWardEnd, 41);
   });

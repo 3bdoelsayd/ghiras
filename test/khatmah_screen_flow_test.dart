@@ -76,19 +76,24 @@ void main() {
     expect(find.text('41'), findsOneWidget);
     expect(find.textContaining('اتسجل'), findsWidgets);
 
-    // قرا ٩ صفحات زيادة: بتتسجل، وورد النهاردة بيفضل ٢٢ → ٤١.
+    // محاولة قراءة بعد نهاية الورد النهاردة: مرفوضة، والوقف ما بيتحركش.
     for (var p = 42; p <= 50; p++) {
-      controller.updateProgress('k1', p);
+      expect(controller.updateProgress('k1', p), isFalse);
     }
     await tester.pump(const Duration(milliseconds: 300));
-    expect(controller.khatmat.first.lastReadPage, 50);
+    expect(controller.khatmat.first.lastReadPage, 41);
     expect(find.text('22'), findsOneWidget);
     expect(find.text('41'), findsOneWidget);
-    expect(find.text('51'), findsNothing);
+    expect(find.text('50'), findsNothing);
 
-    // وضغطة تانية: رسالة صادقة، مفيش «نكمل بكرة» ومفيش رفض.
+    // وضغطة تانية: رسالة صادقة إن كل اللي وصلته متسجل، من غير ما تقفز لورد بكرة.
+    // نقفل رسالة الضغطة الأولى قبل الضغطة التانية.
+    ScaffoldMessenger.of(tester.element(find.byType(KhatmahScreen)))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('أتممت الورد'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('بكرة'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(controller.khatmat.first.lastReadPage, 41);
+    expect(find.textContaining('متسجل'), findsWidgets);
   });
 }

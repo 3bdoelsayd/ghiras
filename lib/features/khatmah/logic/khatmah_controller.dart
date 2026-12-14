@@ -50,6 +50,13 @@ class KhatmahController extends GetxController {
     if (index == -1) return false;
     final khatmah = khatmat[index];
     final int target = page.clamp(1, 604);
+    // بعد ما ورد النهاردة يتسجل، مفيش تسجيل صفحات بعد نهايته: الورد بيوقّفه
+    // النهاردة ويفتح له ورد جديد بكرة.
+    if (khatmah.wardRecordedToday &&
+        khatmah.todayWardEnd != null &&
+        target > khatmah.todayWardEnd!) {
+      return false;
+    }
     var changed = false;
     if (!khatmah.readPages.contains(target)) {
       khatmah.readPages.add(target);

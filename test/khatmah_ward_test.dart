@@ -29,6 +29,8 @@ void main() {
     int lastReadPage = 0,
     List<int>? readPages,
     String? lastPortionDate,
+    int? todayWardStart,
+    int? todayWardEnd,
   }) =>
       {
         'id': 'k1',
@@ -38,6 +40,8 @@ void main() {
         'initialPage': 1,
         'lastReadPage': lastReadPage,
         'lastPortionDate': lastPortionDate,
+        'todayWardStart': todayWardStart,
+        'todayWardEnd': todayWardEnd,
         'readPages': readPages ?? <int>[],
       };
 
@@ -68,29 +72,51 @@ void main() {
     expect(c.finishTodayPortion('k1')?.status, WardStatus.firstToday);
   });
 
-  test('بعد الورد: القراءة الزيادة بتتسجل من غير ما تزحزح ورد النهاردة',
-      () async {
+  test('بعد الورد: مفيش تسجيل صفحات بعد نهاية ورد النهاردة', () async {
     await seed([khatmahMap()]);
     final c = KhatmahController();
     c.onInit();
     await Future<void>.delayed(const Duration(milliseconds: 150));
 
     final ward = c.finishTodayPortion('k1')!;
-    final wardEnd = ward.end;
     expect(ward.status, WardStatus.firstToday);
+    final wardEnd = ward.end;
 
-    // قرا ٥ صفحات زيادة بعد الورد.
-    for (var p = wardEnd + 1; p <= wardEnd + 5; p++) {
-      expect(c.updateProgress('k1', p), isTrue);
-    }
-    expect(c.khatmat.first.lastReadPage, wardEnd + 5);
-    // ورد النهاردة ثابت زي ما هو.
+    // أي صفحة بعد نهاية الورد النهاردة: مرفوضة، وما بتتحركش.
+    expect(c.updateProgress('k1', wardEnd + 1), isFalse);
+    expect(c.khatmat.first.lastReadPage, wardEnd);
+    expect(c.khatmat.first.readPages.contains(wardEnd + 1), isFalse);
+
+    // وحدود ورد النهاردة ثابتة زي ما هي.
     expect(c.khatmat.first.todayWardStart, ward.start);
     expect(c.khatmat.first.todayWardEnd, wardEnd);
     expect(c.khatmat.first.wardEndShown(999), wardEnd);
 
     // وضغطة تانية على «أتممت الورد» بتقول الحقيقة: كل اللي وصلته متسجل.
     expect(c.finishTodayPortion('k1')?.status, WardStatus.nothingNew);
+  });
+
+  test('بكرة: ورد جديد بيفتح لوحده بعد ما اليوم يتغيّر', () async {
+    await seed([
+      khatmahMap(
+        lastReadPage: 41,
+        readPages: [for (var i = 1; i <= 41; i++) i],
+        lastPortionDate: '2026-12-13', // امبارح
+        todayWardStart: 22,
+        todayWardEnd: 41,
+      ),
+    ]);
+    final c = KhatmahController();
+    c.onInit();
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+
+    final k = c.khatmat.first;
+    // ورد امبارح ما بيقفلش النهاردة.
+    expect(k.wardRecordedToday, isFalse);
+    final outcome = c.finishTodayPortion('k1')!;
+    expect(outcome.status, WardStatus.firstToday);
+    expect(outcome.start, 42);
+    expect(outcome.end, 61);
   });
 
   test('تسجيل صفحة متسجلة قبل كده بيقدّم آخر صفحة وقف عندها', () async {

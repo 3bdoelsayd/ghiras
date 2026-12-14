@@ -30,6 +30,7 @@ class _MushafReaderState extends State<MushafReader>
   late PageController _pageController;
   late int _currentPage;
   late Box _settingsBox;
+  bool _toldWardEnd = false;
 
   @override
   void initState() {
@@ -62,6 +63,33 @@ class _MushafReaderState extends State<MushafReader>
     super.dispose();
   }
 
+  KhatmahModel? get _currentKhatmah {
+    if (widget.khatmahId == null) return null;
+    if (!Get.isRegistered<KhatmahController>()) return null;
+    final controller = Get.find<KhatmahController>();
+    final index =
+        controller.khatmat.indexWhere((k) => k.id == widget.khatmahId);
+    return index == -1 ? null : controller.khatmat[index];
+  }
+
+  /// آخر صفحة مسموح بيها النهاردة = نهاية ورد النهاردة.
+  ///
+  /// الورد علامة على حصة اليوم، والقفل ده هو اللي بيوقّفه عند حصته. بكرة
+  /// `targetPageForToday` بيتحرك لوحده فيفتح ورد جديد (٤٢ → ٦١ ...).
+  int? get _wardCapPage {
+    if (widget.khatmahId == null) return null;
+    if (!Get.isRegistered<KhatmahController>()) return null;
+    final controller = Get.find<KhatmahController>();
+    final index =
+        controller.khatmat.indexWhere((k) => k.id == widget.khatmahId);
+    if (index == -1) return null;
+    final khatmah = controller.khatmat[index];
+    final end = khatmah.wardRecordedToday
+        ? (khatmah.todayWardEnd ?? khatmah.targetPageForToday)
+        : khatmah.targetPageForToday;
+    return end.clamp(1, 604);
+  }
+
   /// نهاية ورد النهاردة — بتستخدم لشريط التقدم بس (مش للقفل).
   int? get _todayTargetPage {
     if (widget.khatmahId == null) return null;
@@ -75,6 +103,22 @@ class _MushafReaderState extends State<MushafReader>
   void _onPageChanged(int index) {
     if (!mounted) return;
     int newPage = index + 1;
+    // وصل لآخر صفحة في ورد النهاردة: رسالة واحدة واضحة، مفيش تسجيل بعدها.
+    final cap = _wardCapPage;
+    if (cap != null && newPage >= cap && !_toldWardEnd) {
+      _toldWardEnd = true;
+      final khatmah = _currentKhatmah;
+      if (khatmah != null) {
+        final bool recorded = khatmah.wardRecordedToday;
+        final String range = recorded && khatmah.todayWardStart != null
+            ? '(من ${khatmah.todayWardStart} إلى ${khatmah.todayWardEnd ?? cap})'
+            : '(لحد صفحة $cap)';
+        // رسالة هادية تحت، مش مودال: مفيش صفحة بعد كده النهاردة.
+        _toast(recorded
+            ? 'خلصت ورد النهاردة $range — بكرة من ${cap + 1}'
+            : 'دي آخر صفحة في ورد النهاردة $range — بكرة من ${cap + 1}');
+      }
+    }
     onReaderPageChanged(newPage);
     setState(() => _currentPage = newPage);
     _settingsBox.put('last_quran_page', _currentPage);
@@ -502,8 +546,9 @@ class _MushafReaderState extends State<MushafReader>
                 bottom: readerTasmee != null ? 96 : 0),
             child: PageView.builder(
             controller: _pageController,
-            // المصحف كله متاح دايماً: الورد علامة، مش قفل على القراءة.
-            itemCount: 604,
+            // بيوقف عند نهاية ورد النهاردة (مش ٦٠٥ ومش آخر المصحف)،
+            // وبكرة الورد الجديد بيفتح لوحده.
+            itemCount: _wardCapPage ?? 604,
             reverse: false,
             physics: const CustomPageViewScrollPhysics(),
             onPageChanged: _onPageChanged,
