@@ -135,10 +135,11 @@ class AppRouter {
         builder: (context, state) => const StatisticsScreen(),
       ),
 
-      // ✅ /mushaf بدون رقم — يفتح من الصفحة 1
+      // ✅ /mushaf بدون رقم — يفتح على آخر صفحة وقف عليها
       GoRoute(
         path: mushaf,
-        builder: (context, state) => const MushafReader(initialPage: 1),
+        builder: (context, state) =>
+            const MushafReader(initialPage: 1, resume: true),
       ),
 
       // ✅ /mushaf/50 مع رقم صفحة

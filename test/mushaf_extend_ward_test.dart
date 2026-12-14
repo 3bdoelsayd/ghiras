@@ -140,13 +140,17 @@ void main() {
             .estimatedChildCount,
         41 + perDay);
 
-    // ويقلب للصفحة اللي بعد الحد القديم: بتتسجل عادي.
+    // ويقلب للصفحة اللي بعد الحد القديم: الموقع بيتحفظ، بس الصفحة ما
+    // بتتحسبش مقروءة غير لما يدوس «أتممت الورد».
+    final int readBefore = controller.khatmat.first.readPages.length;
     await tester.fling(
         find.byType(PageView).first, const Offset(-400, 0), 1200);
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 600)));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(controller.khatmat.first.readPages.contains(42), isTrue);
+    expect(controller.khatmat.first.lastSeenPage, 42);
+    expect(controller.khatmat.first.readPages.contains(42), isFalse);
+    expect(controller.khatmat.first.readPages.length, readBefore);
   });
 }

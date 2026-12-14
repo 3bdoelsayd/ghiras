@@ -16,6 +16,10 @@ class KhatmahModel {
   /// طول اليوم مهما قرا زيادة بعد كده. القراءة الزيادة بتتسجل كصفحات عادية.
   int? todayWardStart;
   int? todayWardEnd;
+
+  /// آخر صفحة وقف عليها القارئ (موقع بس، مش محسوبة مقروءة). بتستخدم عشان
+  /// المصحف يفتح على نفس المكان اللي سابه.
+  int? lastSeenPage;
   final List<int> readPages;
 
   KhatmahModel({
@@ -28,6 +32,7 @@ class KhatmahModel {
     this.lastPortionDate,
     this.todayWardStart,
     this.todayWardEnd,
+    this.lastSeenPage,
     this.readPages = const [],
   });
 
@@ -42,6 +47,7 @@ class KhatmahModel {
       'lastPortionDate': lastPortionDate,
       'todayWardStart': todayWardStart,
       'todayWardEnd': todayWardEnd,
+      'lastSeenPage': lastSeenPage,
       'readPages': readPages,
     };
   }
@@ -69,6 +75,9 @@ class KhatmahModel {
               : map['lastPortionDate'].toString(),
       todayWardStart: (map['todayWardStart'] is num)
           ? (map['todayWardStart'] as num).toInt()
+          : null,
+      lastSeenPage: (map['lastSeenPage'] is num)
+          ? (map['lastSeenPage'] as num).toInt()
           : null,
       todayWardEnd: (map['todayWardEnd'] is num)
           ? (map['todayWardEnd'] as num).toInt()
@@ -99,6 +108,28 @@ class KhatmahModel {
 
   int wardEndShown(int fallbackEnd) =>
       wardRecordedToday ? (todayWardEnd ?? fallbackEnd) : fallbackEnd;
+
+  /// حدود ورد النهاردة: [البداية, النهاية] بغض النظر عن تسجيله.
+  (int, int) get todayWardBounds {
+    final int start = wardRecordedToday
+        ? (todayWardStart ?? initialPage)
+        : (lastReadPage > 0 ? lastReadPage + 1 : initialPage);
+    final int end = wardRecordedToday
+        ? (todayWardEnd ?? targetPageForToday)
+        : targetPageForToday;
+    final int lo = (start <= end ? start : end).clamp(1, 604);
+    final int hi = (start <= end ? end : start).clamp(1, 604);
+    return (lo, hi);
+  }
+
+  /// الصفحة اللي المصحف يفتح عليها: آخر صفحة وقف عليها جوه ورد النهاردة.
+  /// مفيش تقديم تلقائي لصفحة بعدها.
+  int get resumePage {
+    final (lo, hi) = todayWardBounds;
+    final int seen = lastSeenPage ?? 0;
+    final int page = seen > 0 ? seen : lo;
+    return page.clamp(lo, hi).clamp(1, 604);
+  }
 
   /// الختمة خلصت: المصحف ٦٠٤ صفحات، ومفيش صفحة ٦٠٥.
   bool get isComplete => readPages.length >= 604 || lastReadPage >= 604;

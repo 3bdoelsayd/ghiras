@@ -74,6 +74,18 @@ class KhatmahController extends GetxController {
   }
 
 
+  /// بيسجّل آخر صفحة وقف عليها القارئ — موقع بس، مش إنجاز. الصفحة ما بتتحسبش
+  /// مقروءة غير لما يدوس «أتممت الورد» أو «أتممت القراءة».
+  void noteReadingPosition(String id, int page) {
+    final index = khatmat.indexWhere((element) => element.id == id);
+    if (index == -1) return;
+    final khatmah = khatmat[index];
+    final int target = page.clamp(1, 604);
+    if (khatmah.lastSeenPage == target) return;
+    khatmah.lastSeenPage = target;
+    _saveToHive();
+  }
+
   /// الختمة الشغالة: أول ختمة لسه ما خلصتش.
   KhatmahModel? get activeKhatmah {
     for (final k in khatmat) {

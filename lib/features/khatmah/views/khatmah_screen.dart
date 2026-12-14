@@ -4,6 +4,7 @@ import '../../../core/constants/app_colors.dart';
 import '../logic/khatmah_controller.dart';
 import '../../quran/mushaf_reader.dart';
 import '../data/khatmah_model.dart';
+import '../data/ward_range.dart';
 
 class KhatmahScreen extends StatelessWidget {
   const KhatmahScreen({super.key});
@@ -189,17 +190,7 @@ class KhatmahScreen extends StatelessWidget {
                               color: AppColors.textDark),
                         )
                       else
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            _pageIndicator('من صفحة', startPage.toString()),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 15),
-                              child: Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.primary.withOpacity(0.3)),
-                            ),
-                            _pageIndicator('إلى صفحة', targetPage.toString()),
-                          ],
-                        ),
+                        _buildWardRange(startPage, targetPage),
                     ],
                   ),
                 ),
@@ -271,7 +262,7 @@ class KhatmahScreen extends StatelessWidget {
                         context,
                         MaterialPageRoute(
                           builder: (context) => MushafReader(
-                            initialPage: startPage,
+                            initialPage: khatmah.resumePage,
                             khatmahId: khatmah.id,
                           ),
                         ),
@@ -330,11 +321,53 @@ class KhatmahScreen extends StatelessWidget {
     );
   }
 
-  Widget _pageIndicator(String label, String value) {
+  /// الورد بالقرآن مش بأرقام: من سورة كذا آية كذا (صفحة كذا)
+  /// إلى سورة كذا آية كذا (صفحة كذا).
+  Widget _buildWardRange(int startPage, int targetPage) {
+    final range = WardRange.of(startPage, targetPage);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: _wardEdge('من', range.startSurahLine, range.startAyahLabel,
+              range.startPageLabel),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Icon(Icons.arrow_forward_rounded,
+              size: 16, color: AppColors.primary.withOpacity(0.3)),
+        ),
+        Expanded(
+          child: _wardEdge('إلى', range.endSurahLine, range.endAyahLabel,
+              range.endPageLabel),
+        ),
+      ],
+    );
+  }
+
+  Widget _wardEdge(String label, String surah, String ayah, String page) {
     return Column(
       children: [
-        Text(label, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppColors.textGrey)),
-        Text(value, style: TextStyle(fontFamily: 'Cairo', fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.textDark)),
+        Text(label,
+            style: TextStyle(
+                fontFamily: 'Cairo', fontSize: 11, color: AppColors.textGrey)),
+        const SizedBox(height: 4),
+        Text(
+          surah,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+              color: AppColors.textDark),
+        ),
+        const SizedBox(height: 2),
+        Text('$ayah · $page',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontFamily: 'Cairo', fontSize: 11, color: AppColors.textGrey)),
       ],
     );
   }

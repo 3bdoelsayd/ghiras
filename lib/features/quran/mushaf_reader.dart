@@ -19,7 +19,15 @@ import '../../shared/widgets/glass_container.dart';
 class MushafReader extends StatefulWidget {
   final int initialPage;
   final String? khatmahId;
-  const MushafReader({super.key, this.initialPage = 1, this.khatmahId});
+
+  /// يفتح على آخر صفحة وقف عليها القارئ جوه ورد النهاردة بدل `initialPage`.
+  final bool resume;
+  const MushafReader({
+    super.key,
+    this.initialPage = 1,
+    this.khatmahId,
+    this.resume = false,
+  });
 
   @override
   State<MushafReader> createState() => _MushafReaderState();
@@ -36,8 +44,9 @@ class _MushafReaderState extends State<MushafReader>
     super.initState();
     // المصحف ٦٠٤ صفحات، والقفل عند نهاية ورد النهاردة: أي مدخل (فهرس السور،
     // آخر قراءة، /mushaf/50) بيتقص على حد الورد برضه.
-    _currentPage = widget.initialPage.clamp(1, _wardCapPage ?? 604);
     _settingsBox = Hive.box('settings');
+    _currentPage = (widget.resume ? _resumePage() : widget.initialPage)
+        .clamp(1, _wardCapPage ?? 604);
 
     _pageController = PageController(initialPage: _currentPage - 1);
 
@@ -106,6 +115,15 @@ class _MushafReaderState extends State<MushafReader>
     return kController.khatmat[idx].targetPageForToday;
   }
 
+  /// آخر صفحة وقف عليها: من ورد الختمة لو فيه ختمة، وإلا من إعدادات المصحف.
+  int _resumePage() {
+    final khatmah = _currentKhatmah;
+    if (khatmah != null) return khatmah.resumePage;
+    final saved = _settingsBox.get('last_quran_page');
+    if (saved is int) return saved.clamp(1, 604);
+    return widget.initialPage.clamp(1, 604);
+  }
+
   void _onPageChanged(int index) {
     if (!mounted) return;
     int newPage = index + 1;
@@ -114,28 +132,15 @@ class _MushafReaderState extends State<MushafReader>
 
     onReaderPageChanged(newPage);
     setState(() => _currentPage = newPage);
+    // الموقع بس: الصفحة اللي واقف عليها ما بتتحسبش مقروءة، والتطبيق ما
+    // بيقدّمش لوحده. التسجيل بس لما يدوس «أتممت الورد» أو «أتممت القراءة».
     _settingsBox.put('last_quran_page', _currentPage);
-    _trackDailyWird(_currentPage);
-
-    // أي صفحة بيوصلها بتتسجل — حتى بعد ما يخلص ورد النهاردة. الورد علامة
-    // على حصته اليومية، مش سقف للقراءة.
     final active = _currentKhatmah;
     if (active != null) {
-      Get.find<KhatmahController>().updateProgress(active.id, newPage);
+      Get.find<KhatmahController>().noteReadingPosition(active.id, newPage);
     }
 
     Get.find<MushafController>().onPageChanged(index);
-  }
-
-  void _trackDailyWird(int page) {
-    final todayKey =
-        'wird_pages_${DateFormat('yyyy-MM-dd').format(DateTime.now())}';
-    List<int> pagesRead =
-    List<int>.from(_settingsBox.get(todayKey, defaultValue: []));
-    if (!pagesRead.contains(page)) {
-      pagesRead.add(page);
-      _settingsBox.put(todayKey, pagesRead);
-    }
   }
 
   /// الختمة اللي بنسجّل فيها: اللي القارئ جاي من شاشتها، أو أول ختمة لسه

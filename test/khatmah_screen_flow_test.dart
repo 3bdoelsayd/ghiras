@@ -62,9 +62,10 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 300));
 
-    // قبل الضغط: وردك القادم من ٢٢ إلى ٤١.
-    expect(find.text('22'), findsOneWidget);
-    expect(find.text('41'), findsOneWidget);
+    // قبل الضغط: وردك القادم من صفحة ٢٢ إلى صفحة ٤١، ومعروض بالقرآن كمان.
+    expect(find.textContaining('صفحة 22'), findsOneWidget);
+    expect(find.textContaining('صفحة 41'), findsOneWidget);
+    expect(find.textContaining('سورة'), findsWidgets);
     expect(find.text('وردك القادم بإذن الله'), findsOneWidget);
 
     await tester.tap(find.text('أتممت الورد'));
@@ -74,8 +75,8 @@ void main() {
     final int perDay = controller.khatmat.first.pagesPerDay;
     expect(controller.khatmat.first.lastReadPage, 41);
     expect(controller.khatmat.first.todayWardEnd, 41 + perDay);
-    expect(find.text('42'), findsOneWidget);
-    expect(find.text((41 + perDay).toString()), findsOneWidget);
+    expect(find.textContaining('صفحة 42'), findsOneWidget);
+    expect(find.textContaining('صفحة ${41 + perDay}'), findsOneWidget);
     expect(find.textContaining('تم تسجيل'), findsWidgets);
 
     // القراءة جوه الورد الجديد مسموحة وبتتسجل.
