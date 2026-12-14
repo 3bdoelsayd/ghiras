@@ -35,8 +35,9 @@ class _MushafReaderState extends State<MushafReader>
   @override
   void initState() {
     super.initState();
-    // المصحف ٦٠٤ صفحات: أي رقم بره المدى بيتقص، عشان ما نطلبش صفحة ٦٠٥.
-    _currentPage = widget.initialPage.clamp(1, 604);
+    // المصحف ٦٠٤ صفحات، والقفل عند نهاية ورد النهاردة: أي مدخل (فهرس السور،
+    // آخر قراءة، /mushaf/50) بيتقص على حد الورد برضه.
+    _currentPage = widget.initialPage.clamp(1, _wardCapPage ?? 604);
     _settingsBox = Hive.box('settings');
 
     _pageController = PageController(initialPage: _currentPage - 1);
@@ -63,13 +64,17 @@ class _MushafReaderState extends State<MushafReader>
     super.dispose();
   }
 
+  /// الختمة اللي بنشتغل عليها: اللي جاي من كارتها، أو الختمة الشغالة لو
+  /// المصحف اتفتح من أي مدخل تاني (فهرس السور، آخر قراءة، /mushaf).
   KhatmahModel? get _currentKhatmah {
-    if (widget.khatmahId == null) return null;
     if (!Get.isRegistered<KhatmahController>()) return null;
     final controller = Get.find<KhatmahController>();
-    final index =
-        controller.khatmat.indexWhere((k) => k.id == widget.khatmahId);
-    return index == -1 ? null : controller.khatmat[index];
+    if (widget.khatmahId != null) {
+      final index =
+          controller.khatmat.indexWhere((k) => k.id == widget.khatmahId);
+      return index == -1 ? null : controller.khatmat[index];
+    }
+    return controller.activeKhatmah;
   }
 
   /// آخر صفحة مسموح بيها النهاردة = نهاية ورد النهاردة.
@@ -77,17 +82,19 @@ class _MushafReaderState extends State<MushafReader>
   /// الورد علامة على حصة اليوم، والقفل ده هو اللي بيوقّفه عند حصته. بكرة
   /// `targetPageForToday` بيتحرك لوحده فيفتح ورد جديد (٤٢ → ٦١ ...).
   int? get _wardCapPage {
-    if (widget.khatmahId == null) return null;
-    if (!Get.isRegistered<KhatmahController>()) return null;
-    final controller = Get.find<KhatmahController>();
-    final index =
-        controller.khatmat.indexWhere((k) => k.id == widget.khatmahId);
-    if (index == -1) return null;
-    final khatmah = controller.khatmat[index];
+    final khatmah = _currentKhatmah;
+    if (khatmah == null) return null;
     final end = khatmah.wardRecordedToday
         ? (khatmah.todayWardEnd ?? khatmah.targetPageForToday)
         : khatmah.targetPageForToday;
     return end.clamp(1, 604);
+  }
+
+  /// عدد الصفحات المتاحة للقلب: حد الورد، ومش أقل من الصفحة الحالية عشان
+  /// الـPageView ما يقعش لو دخل على صفحة بعد الحد.
+  int get _pageCount {
+    final cap = _wardCapPage ?? 604;
+    return cap < _currentPage ? _currentPage : cap;
   }
 
   /// نهاية ورد النهاردة — بتستخدم لشريط التقدم بس (مش للقفل).
@@ -126,8 +133,9 @@ class _MushafReaderState extends State<MushafReader>
 
     // أي صفحة بيوصلها بتتسجل — حتى بعد ما يخلص ورد النهاردة. الورد علامة
     // على حصته اليومية، مش سقف للقراءة.
-    if (widget.khatmahId != null && Get.isRegistered<KhatmahController>()) {
-      Get.find<KhatmahController>().updateProgress(widget.khatmahId!, newPage);
+    final active = _currentKhatmah;
+    if (active != null) {
+      Get.find<KhatmahController>().updateProgress(active.id, newPage);
     }
 
     Get.find<MushafController>().onPageChanged(index);
@@ -146,23 +154,9 @@ class _MushafReaderState extends State<MushafReader>
 
   /// الختمة اللي بنسجّل فيها: اللي القارئ جاي من شاشتها، أو أول ختمة لسه
   /// ما خلصتش.
-  KhatmahModel? get _khatmahForReading {
-    if (!Get.isRegistered<KhatmahController>()) return null;
-    final controller = Get.find<KhatmahController>();
-    if (widget.khatmahId != null) {
-      for (final k in controller.khatmat) {
-        if (k.id == widget.khatmahId) return k;
-      }
-      return null;
-    }
-    for (final k in controller.khatmat) {
-      if (k.readPages.length < 604) return k;
-    }
-    return null;
-  }
+  /// الختمة اللي بنسجّل فيها — نفس الختمة اللي القفل شغال عليها.
+  KhatmahModel? get _khatmahForReading => _currentKhatmah;
 
-  /// «أتممت القراءة»: التسجيل يدوي بقرار القارئ. مفيش أي احتساب أوتوماتيك
-  /// لما يوصل لآخر الورد — هو اللي يقول إنه قرأ الصفحة دي.
   void _markCurrentPageRead() {
     final khatmah = _khatmahForReading;
     if (khatmah == null) {
@@ -548,7 +542,7 @@ class _MushafReaderState extends State<MushafReader>
             controller: _pageController,
             // بيوقف عند نهاية ورد النهاردة (مش ٦٠٥ ومش آخر المصحف)،
             // وبكرة الورد الجديد بيفتح لوحده.
-            itemCount: _wardCapPage ?? 604,
+            itemCount: _pageCount,
             reverse: false,
             physics: const CustomPageViewScrollPhysics(),
             onPageChanged: _onPageChanged,

@@ -81,6 +81,14 @@ class KhatmahController extends GetxController {
   /// - أي ضغطة بعد كده: بتسجل أي صفحات جديدة وصلها وبس، من غير ما تفتح ورد
   ///   يوم تاني ومن غير ما ترفض («نكمل بكرة» اتشالت).
   ///
+  /// الختمة الشغالة: أول ختمة لسه ما خلصتش.
+  KhatmahModel? get activeKhatmah {
+    for (final k in khatmat) {
+      if (!k.isComplete) return k;
+    }
+    return null;
+  }
+
   /// بيرجع [WardOutcome]، أو null لو الختمة مش موجودة.
   WardOutcome? finishTodayPortion(String id) {
     final index = khatmat.indexWhere((element) => element.id == id);
