@@ -138,10 +138,12 @@ class KhatmahModel {
     return page.clamp(lo, hi).clamp(1, 604);
   }
 
-  /// الختمة خلصت: وصل لآخر المصحف، أو سجّل كل صفحات الختمة.
-  /// (الختمة اللي بتبدأ من جزء ٤ عندها ٥٤٣ صفحة، مش ٦٠٤.)
+  /// الختمة خلصت: سجّل كل صفحاتها، أو وصل لآخر المصحف ومسجل ٩٠٪ منها على
+  /// الأقل (حالة البيانات القديمة اللي وصلت ٦٠٤ وبعض الصفحات مش مسجلة).
   bool get isComplete =>
-      lastReadPage >= 604 || readPages.length >= _totalPages;
+      pagesRecorded >= _totalPages ||
+      (lastReadPage >= 604 &&
+          pagesRecorded >= (_totalPages * completionCoverage).floor());
 
   double get progress {
     try {
@@ -168,10 +170,18 @@ class KhatmahModel {
 
   static const List<int> juzStartPages = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 221, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582, 605];
 
-  int get _totalPages {
+  /// عدد صفحات الختمة (الختمة اللي بتبدأ من جزء ٤ عندها ٥٤٣).
+  int get totalPages {
     final int total = 605 - initialPage;
     return total <= 0 ? 604 : total;
   }
+
+  int get _totalPages => totalPages;
+
+  /// أقل تغطية مقبولة عشان الوقوف على آخر المصحف يتحسب ختمة: ٩٠٪ من
+  /// الصفحات مسجلة. من غير الشرط ده، صفحة واحدة على ٦٠٤ كانت بتتحسب ختمة
+  /// كاملة وتضخّم عدّاد «ختمات مكتملة».
+  static const double completionCoverage = 0.9;
 
   int get _days => durationDays > 0 ? durationDays : 30;
 

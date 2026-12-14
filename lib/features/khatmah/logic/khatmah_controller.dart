@@ -38,8 +38,12 @@ class KhatmahController extends GetxController {
   void _ensureCountersBaseline() {
     final box = _settingsBox;
     if (box.get(pagesTotalKey) == null) {
-      final int pages =
-          khatmat.fold<int>(0, (sum, k) => sum + k.pagesRecorded);
+      // الختمات اللي خلصت قبل التحديث صفحاتها مش موجودة في أي مكان، وكل
+      // واحدة منها كانت قراءة مصحف كامل، فبنحسبها ٦٠٤ صفحة.
+      final int completedBefore =
+          box.get('total_completed_khatmat', defaultValue: 0) as int? ?? 0;
+      final int pages = khatmat.fold<int>(0, (sum, k) => sum + k.pagesRecorded) +
+          604 * completedBefore;
       box.put(pagesTotalKey, pages);
     }
     if (box.get(wardsTotalKey) == null) {

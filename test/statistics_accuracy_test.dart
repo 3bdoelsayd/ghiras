@@ -129,4 +129,41 @@ void main() {
     expect(find.text('1'), findsOneWidget); // أوراد مكتملة
     expect(find.text('3%'), findsOneWidget); // ٢١ من ٦٠٤
   });
+
+  test('ختمة قديمة مكتملة بتتحسب ٦٠٤ صفحة في الأساس', () async {
+    await Hive.box('settings').put('total_completed_khatmat', 2);
+    await Hive.box('khatmah_box').put('khatmat_list', [
+      {
+        'id': 'live',
+        'title': 'ختمة جارية',
+        'startDate': DateTime.now().toIso8601String(),
+        'durationDays': 30,
+        'initialPage': 1,
+        'lastReadPage': 41,
+        'wardUnit': 'juz',
+        'readPages': [for (var p = 1; p <= 41; p++) p],
+      },
+    ]);
+    await boot();
+    expect(pagesTotal(), 604 * 2 + 41);
+  });
+
+  test('الوقوف على ٦٠٤ بصفحة واحدة مش ختمة مكتملة', () async {
+    await boot();
+    controller.addKhatmah('ختمة جديدة', 30, wardUnit: 'juz');
+    final id = controller.khatmat.first.id;
+    controller.updateProgress(id, 604); // قفزة لآخر المصحف
+    expect(controller.khatmat.first.isComplete, isFalse);
+    expect(controller.khatmat.first.pagesRecorded, 1);
+  });
+
+  test('الختمة اللي خلصت فعلاً بتتحسب مكتملة', () async {
+    await boot();
+    controller.addKhatmah('ختمة جديدة', 30, wardUnit: 'juz');
+    final id = controller.khatmat.first.id;
+    for (var p = 1; p <= 604; p++) {
+      controller.updateProgress(id, p);
+    }
+    expect(controller.khatmat.first.isComplete, isTrue);
+  });
 }
