@@ -74,9 +74,9 @@ void main() {
     // بعد الضغط: الورد اللي فات اتسجل، واللي بعده اتفتح على طول.
     final int perDay = controller.khatmat.first.pagesPerDay;
     expect(controller.khatmat.first.lastReadPage, 41);
-    expect(controller.khatmat.first.todayWardEnd, 41 + perDay);
+    expect(controller.khatmat.first.todayWardEnd, 61);
     expect(find.textContaining('صفحة 42'), findsOneWidget);
-    expect(find.textContaining('صفحة ${41 + perDay}'), findsOneWidget);
+    expect(find.textContaining('صفحة 61'), findsOneWidget);
     expect(find.textContaining('تم تسجيل'), findsWidgets);
 
     // القراءة جوه الورد الجديد مسموحة وبتتسجل.
@@ -86,7 +86,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(controller.khatmat.first.lastReadPage, 50);
     // وبعد نهاية الورد الجديد ممنوعة.
-    expect(controller.updateProgress('k1', 41 + perDay + 1), isFalse);
+    expect(controller.updateProgress('k1', 62), isFalse);
 
     // وضغطة تانية في نفس اليوم: تسجل الورد الجديد وتفتح اللي بعده.
     ScaffoldMessenger.of(tester.element(find.byType(KhatmahScreen)))
@@ -94,8 +94,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('أتممت الورد'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(controller.khatmat.first.lastReadPage, 41 + perDay);
-    expect(controller.khatmat.first.todayWardEnd, 41 + perDay * 2);
+    expect(controller.khatmat.first.lastReadPage, 61);
+    expect(controller.khatmat.first.todayWardEnd, 81);
     expect(find.textContaining('اتسجل ورد كمان'), findsWidgets);
   });
 }

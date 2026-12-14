@@ -151,7 +151,7 @@ class KhatmahScreen extends StatelessWidget {
                   children: [
                     Expanded(child: _buildDetailedInfo(Icons.calendar_today_rounded, 'المتبقي', '${khatmah.remainingDays} يوم')),
                     Container(width: 1, height: 25, color: AppColors.divider),
-                    Expanded(child: _buildDetailedInfo(Icons.menu_book_rounded, 'الورد اليومي', '${khatmah.pagesPerDay} ص/يوم')),
+                    Expanded(child: _buildDetailedInfo(Icons.menu_book_rounded, 'الورد اليومي', khatmah.dailyWardLabel)),
                   ],
                 ),
                 const SizedBox(height: 25),
@@ -195,8 +195,29 @@ class KhatmahScreen extends StatelessWidget {
                   ),
                 ),
                 
+                const SizedBox(height: 14),
+
+                // عدّاد الأوراد: زي تطبيق «ختمة».
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('الأوراد السابقة: ${khatmah.wardsDone}',
+                        style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 12,
+                            color: AppColors.textGrey,
+                            fontWeight: FontWeight.w600)),
+                    Text('الأوراد القادمة: ${khatmah.wardsRemaining}',
+                        style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 12,
+                            color: AppColors.textGrey,
+                            fontWeight: FontWeight.w600)),
+                  ],
+                ),
+
                 const SizedBox(height: 25),
-                
+
                 // Progress Section
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -384,6 +405,21 @@ class KhatmahScreen extends StatelessWidget {
   }
 
   Widget _buildLaggingStatus(KhatmahModel khatmah) {
+    if (khatmah.isAhead) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.thumb_up_rounded, size: 12, color: Colors.green),
+          const SizedBox(width: 4),
+          Text('سابق لختمتك بـ ${khatmah.daysAhead} أيام',
+              style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 11,
+                  color: Colors.green.withOpacity(0.8),
+                  fontWeight: FontWeight.bold)),
+        ],
+      );
+    }
     if (!khatmah.isLagging) {
       return Row(
         mainAxisSize: MainAxisSize.min,
@@ -496,6 +532,8 @@ class KhatmahScreen extends StatelessWidget {
   void _showAddKhatmahDialog(BuildContext context, KhatmahController controller) {
     final daysController = TextEditingController(text: '30');
     int selectedJuz = 1;
+    // وحدة الورد: الافتراضي جزء زي تطبيق «ختمة».
+    String selectedUnit = 'juz';
 
     showModalBottomSheet(
       context: context,
@@ -538,6 +576,25 @@ class KhatmahScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 25),
+                 Text('كمية الورد:', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textDark)),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                  decoration: BoxDecoration(color: AppColors.surfaceAlt, borderRadius: BorderRadius.circular(18)),
+                  child: DropdownButton<String>(
+                    value: selectedUnit,
+                    isExpanded: true,
+                    underline: const SizedBox(),
+                    icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.primary),
+                    items: const [
+                      DropdownMenuItem(value: 'juz', child: Text('جزء في اليوم', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'hizb', child: Text('حزب في اليوم', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'page', child: Text('ورد صفحات (حسب المدة)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                    ],
+                    onChanged: (val) => setModalState(() => selectedUnit = val ?? 'juz'),
+                  ),
+                ),
+                const SizedBox(height: 25),
                  Text('ابدأ من الجزء:', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textDark)),
                 const SizedBox(height: 10),
                 Container(
@@ -559,7 +616,9 @@ class KhatmahScreen extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: () {
                       final List<int> juzPages = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 221, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
-                      controller.addKhatmah("ختمة جديدة", int.tryParse(daysController.text) ?? 30, startPage: juzPages[selectedJuz - 1]);
+                      controller.addKhatmah("ختمة جديدة", int.tryParse(daysController.text) ?? 30,
+                          startPage: juzPages[selectedJuz - 1],
+                          wardUnit: selectedUnit);
                       Navigator.pop(context);
                     },
                     style: ElevatedButton.styleFrom(

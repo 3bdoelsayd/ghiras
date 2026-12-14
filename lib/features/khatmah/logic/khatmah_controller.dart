@@ -24,7 +24,8 @@ class KhatmahController extends GetxController {
     }
   }
 
-  void addKhatmah(String title, int days, {int startPage = 1}) {
+  void addKhatmah(String title, int days,
+      {int startPage = 1, String wardUnit = 'juz'}) {
     final newKhatmah = KhatmahModel(
       id: const Uuid().v4(),
       title: title,
@@ -32,6 +33,7 @@ class KhatmahController extends GetxController {
       durationDays: days,
       initialPage: startPage,
       lastReadPage: startPage > 1 ? startPage - 1 : 0,
+      wardUnit: wardUnit,
       readPages: [],
     );
     khatmat.add(newKhatmah);
@@ -110,18 +112,26 @@ class KhatmahController extends GetxController {
 
     final String today = KhatmahModel.todayKey();
     final bool firstToday = khatmah.lastPortionDate != today;
-    final int perDay = khatmah.pagesPerDay;
+    final List<(int, int)> ranges = khatmah.wardRanges;
+    // رقم الورد اللي بيتسجل دلوقتي: لو النهاردة فيه ورد مفتوح متسجل، هو
+    // اللي بيتسجل؛ وإلا يبقى الورد الحالي.
+    int wardIndex = khatmah.currentWardIndex;
+    if (!firstToday && khatmah.todayWardStart != null) {
+      final int found =
+          ranges.indexWhere((r) => r.$1 == khatmah.todayWardStart);
+      if (found != -1) wardIndex = found;
+    }
+    final (int wardStartRange, int wardEndRange) = ranges.isEmpty
+        ? khatmah.currentWard
+        : ranges[wardIndex.clamp(0, ranges.length - 1)];
 
     // الورد المفتوح دلوقتي.
     final int wardStart = firstToday
-        ? (khatmah.lastReadPage > 0
-                ? khatmah.lastReadPage + 1
-                : khatmah.initialPage)
-            .clamp(1, 604)
-        : (khatmah.todayWardStart ?? khatmah.targetPageForToday).clamp(1, 604);
+        ? wardStartRange.clamp(1, 604)
+        : (khatmah.todayWardStart ?? wardStartRange).clamp(1, 604);
     final int wardEnd = firstToday
-        ? khatmah.targetPageForToday.clamp(1, 604)
-        : (khatmah.todayWardEnd ?? khatmah.targetPageForToday).clamp(1, 604);
+        ? wardEndRange.clamp(1, 604)
+        : (khatmah.todayWardEnd ?? wardEndRange).clamp(1, 604);
 
     // ١) تسجيل الورد الحالي كامل.
     final List<int> newlyRead = [];
@@ -140,9 +150,14 @@ class KhatmahController extends GetxController {
     ];
     if (wardEnd > khatmah.lastReadPage) khatmah.lastReadPage = wardEnd;
 
-    // ٢) فتح الورد اللي بعده على طول (نفس اليوم).
-    final int nextStart = (wardEnd + 1).clamp(1, 604);
-    final int nextEnd = (wardEnd + perDay).clamp(1, 604);
+    // ٢) فتح الورد اللي بعده على طول (نفس اليوم) — حدود الورد الجاي من
+    // نفس خطة الأوراد (جزء/حزب/صفحات).
+    final int nextStart =
+        (wardIndex + 1 < ranges.length ? ranges[wardIndex + 1].$1 : 604)
+            .clamp(1, 604);
+    final int nextEnd =
+        (wardIndex + 1 < ranges.length ? ranges[wardIndex + 1].$2 : 604)
+            .clamp(1, 604);
     khatmah.todayWardStart = nextStart;
     khatmah.todayWardEnd = nextEnd;
     khatmah.lastPortionDate = today;

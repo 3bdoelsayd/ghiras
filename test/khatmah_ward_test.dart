@@ -56,25 +56,29 @@ void main() {
     expect(first.status, WardStatus.firstToday);
     expect(first.start, 1);
     expect(first.end, perDay);
+    // الورد اللي بعده بحدود الجدول نفسه: ٢٢ → ٤١ (يوم ٢ من ٣٠).
     expect(first.nextStart, perDay + 1);
-    expect(first.nextEnd, perDay * 2);
+    expect(first.nextEnd, 41);
     expect(c.khatmat.first.lastReadPage, perDay);
     expect(c.khatmat.first.lastPortionDate, KhatmahModel.todayKey());
-    expect(c.khatmat.first.todayWardEnd, perDay * 2);
+    expect(c.khatmat.first.todayWardEnd, 41);
 
     final second = c.finishTodayPortion('k1')!;
     expect(second.status, WardStatus.extraPages);
-    expect(second.start, perDay + 1);
-    expect(second.end, perDay * 2);
-    expect(second.nextEnd, perDay * 3);
-    expect(c.khatmat.first.lastReadPage, perDay * 2);
-    expect(c.khatmat.first.todayWardEnd, perDay * 3);
+    expect(second.start, 22);
+    expect(second.end, 41);
+    expect(second.nextStart, 42);
+    expect(second.nextEnd, 61);
+    expect(c.khatmat.first.lastReadPage, 41);
+    expect(c.khatmat.first.todayWardEnd, 61);
 
     final third = c.finishTodayPortion('k1')!;
-    expect(third.start, perDay * 2 + 1);
-    expect(third.end, perDay * 3);
-    expect(c.khatmat.first.lastReadPage, perDay * 3);
-    expect(c.khatmat.first.readPages.contains(perDay * 3), isTrue);
+    expect(third.start, 42);
+    expect(third.end, 61);
+    expect(third.nextStart, 62);
+    expect(third.nextEnd, 81);
+    expect(c.khatmat.first.lastReadPage, 61);
+    expect(c.khatmat.first.readPages.contains(61), isTrue);
   });
 
   test('بعد «أتممت الورد»: القراءة مسموحة لحد نهاية الورد الجديد وبس',

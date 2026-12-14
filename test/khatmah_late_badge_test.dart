@@ -23,7 +23,7 @@ void main() {
   test('ختمة جديدة اتعملت النهاردة: مش متأخرة', () {
     final m = make(startedDaysAgo: 0, read: 1);
     expect(m.pagesPerDay, 21);
-    expect(m.pagesBehind, 0);
+    expect(m.wardsDone, 0);
     expect(m.daysBehind, 0);
     expect(m.isLagging, isFalse);
   });
@@ -40,15 +40,23 @@ void main() {
     expect(m.isLagging, isTrue);
   });
 
-  test('١٣ يوم فاتوا و٤١ صفحة متسجلة: متأخر ١٢ يوم مش ١٣', () {
+  test('١٣ يوم فاتوا ووردين متسجلين: متأخر ١١ يوم', () {
     final m = make(startedDaysAgo: 13, read: 41);
-    expect(m.daysBehind, 12);
+    expect(m.wardsDone, 2);
+    expect(m.daysBehind, 11);
+  });
+
+  test('سابق لختمته: ورد زيادة عن الجدول', () {
+    final m = make(startedDaysAgo: 3, read: 105);
+    expect(m.isAhead, isTrue);
+    expect(m.daysAhead, greaterThan(0));
   });
 
   test('ماشي في المعاد: مفيش تأخير', () {
     final m = make(startedDaysAgo: 13, read: 273);
-    expect(m.pagesBehind, 0);
+    expect(m.daysBehind, 0);
     expect(m.isLagging, isFalse);
+    expect(m.isAhead, isFalse);
   });
 
   group('ختمة جديدة من المسار الحقيقي', () {

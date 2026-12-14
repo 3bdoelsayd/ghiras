@@ -129,16 +129,16 @@ void main() {
         41);
 
     // ضغطة: الحد يتوسّع بعدد صفحات الورد (٢١ صفحة في ختمة ٣٠ يوم).
-    final int perDay = controller.khatmat.first.pagesPerDay;
     await tester.tap(find.text('أتممت الورد'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(controller.khatmat.first.todayWardEnd, 41 + perDay);
+    // الورد الجاي بحدود الجدول: ٤٢ → ٦١.
+    expect(controller.khatmat.first.todayWardEnd, 61);
     expect(
         tester
             .widget<PageView>(find.byType(PageView).first)
             .childrenDelegate
             .estimatedChildCount,
-        41 + perDay);
+        61);
 
     // ويقلب للصفحة اللي بعد الحد القديم: الموقع بيتحفظ، بس الصفحة ما
     // بتتحسبش مقروءة غير لما يدوس «أتممت الورد».

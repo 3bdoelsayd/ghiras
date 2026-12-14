@@ -20,6 +20,10 @@ class KhatmahModel {
   /// آخر صفحة وقف عليها القارئ (موقع بس، مش محسوبة مقروءة). بتستخدم عشان
   /// المصحف يفتح على نفس المكان اللي سابه.
   int? lastSeenPage;
+
+  /// وحدة الورد: 'page' صفحات، 'juz' جزء، 'hizb' حزب. الختمات القديمة
+  /// اللي ما فيهاش الحقل بتتعامل صفحات عشان ما تتغيّرش.
+  final String wardUnit;
   final List<int> readPages;
 
   KhatmahModel({
@@ -33,6 +37,7 @@ class KhatmahModel {
     this.todayWardStart,
     this.todayWardEnd,
     this.lastSeenPage,
+    this.wardUnit = 'page',
     this.readPages = const [],
   });
 
@@ -48,6 +53,7 @@ class KhatmahModel {
       'todayWardStart': todayWardStart,
       'todayWardEnd': todayWardEnd,
       'lastSeenPage': lastSeenPage,
+      'wardUnit': wardUnit,
       'readPages': readPages,
     };
   }
@@ -76,6 +82,7 @@ class KhatmahModel {
       todayWardStart: (map['todayWardStart'] is num)
           ? (map['todayWardStart'] as num).toInt()
           : null,
+      wardUnit: (map['wardUnit'] ?? 'page').toString(),
       lastSeenPage: (map['lastSeenPage'] is num)
           ? (map['lastSeenPage'] as num).toInt()
           : null,
@@ -144,6 +151,7 @@ class KhatmahModel {
     }
   }
   
+  /// عدد الصفحات في ورد اليوم الواحد لو وحدة الورد صفحات.
   int get pagesPerDay {
     try {
       int days = durationDays > 0 ? durationDays : 30;
@@ -158,58 +166,124 @@ class KhatmahModel {
 
   static const List<int> juzStartPages = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 221, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582, 605];
 
-  int get targetPageForToday {
-    try {
-      int totalPages = 605 - initialPage;
-      int days = durationDays > 0 ? durationDays : 30;
-      
-      // البحث عن أول يوم (d) تكون نهايته بعد آخر صفحة تمت قراءتها
-      for (int d = 1; d <= days; d++) {
-        int target = (initialPage + (d * totalPages / days).ceil() - 1).clamp(1, 604);
-        if (target > lastReadPage) {
-          return target;
+  int get _totalPages {
+    final int total = 605 - initialPage;
+    return total <= 0 ? 604 : total;
+  }
+
+  int get _days => durationDays > 0 ? durationDays : 30;
+
+  /// حدود كل الأوراد بالترتيب حسب وحدة الورد:
+  /// جزء = ٣٠ ورد على حدود الأجزاء، حزب = ٦٠ ورد (نص كل جزء)،
+  /// صفحات = ورد كل يوم بحجم ثابت على مدى أيام الختمة.
+  List<(int, int)> get wardRanges {
+    final List<(int, int)> ranges = [];
+    if (wardUnit == 'juz' || wardUnit == 'hizb') {
+      for (var i = 0; i < 30; i++) {
+        final int start = juzStartPages[i];
+        final int end = juzStartPages[i + 1] - 1;
+        if (end < initialPage) continue;
+        final int s = start < initialPage ? initialPage : start;
+        if (wardUnit == 'hizb') {
+          final int mid = s + ((end - s + 1) / 2).ceil();
+          ranges.add((s, mid - 1));
+          ranges.add((mid, end));
+        } else {
+          ranges.add((s, end));
         }
       }
-      return 604;
-    } catch (_) {
-      return (lastReadPage + 20).clamp(1, 604);
+      return ranges;
     }
+    int prevEnd = initialPage - 1;
+    for (var d = 1; d <= _days; d++) {
+      final int target =
+          (initialPage + (d * _totalPages / _days).ceil() - 1).clamp(1, 604);
+      if (target <= prevEnd) continue;
+      ranges.add((prevEnd + 1, target));
+      prevEnd = target;
+    }
+    if (prevEnd < 604) ranges.add((prevEnd + 1, 604));
+    return ranges;
   }
 
-  bool isEndOfPortion(int page) {
-    try {
-      int totalPages = 605 - initialPage;
-      int days = durationDays > 0 ? durationDays : 30;
+  int get totalWards => wardRanges.length;
 
-      // تحقق مما إذا كانت هذه الصفحة تمثل نهاية ورد لأي يوم من الأيام
-      for (int d = 1; d <= days; d++) {
-        int target = (initialPage + (d * totalPages / days).ceil() - 1).clamp(1, 604);
-        if (page == target) return true;
-      }
-      return false;
-    } catch (_) {
-      return false;
-    }
+  /// كام ورد في اليوم عشان الختمة تخلص في مدتها.
+  int get wardsPerDay {
+    final int total = totalWards;
+    if (total <= 0) return 1;
+    final int per = (total / _days).ceil();
+    return per > 0 ? per : 1;
   }
+
+  /// رقم الورد اللي هو فيه دلوقتي: أول ورد آخرُه لسه ما اتسجلش.
+  int get currentWardIndex {
+    final ranges = wardRanges;
+    if (ranges.isEmpty) return 0;
+    for (var i = 0; i < ranges.length; i++) {
+      if (ranges[i].$2 > lastReadPage) return i;
+    }
+    return ranges.length - 1;
+  }
+
+  /// الأوراد اللي خلصت.
+  int get wardsDone => currentWardIndex;
+
+  /// الأوراد اللي فاضلة بعد الورد الحالي.
+  int get wardsRemaining =>
+      (totalWards - currentWardIndex - 1).clamp(0, totalWards);
+
+  (int, int) get currentWard {
+    final ranges = wardRanges;
+    if (ranges.isEmpty) return (initialPage.clamp(1, 604), 604);
+    return ranges[currentWardIndex.clamp(0, ranges.length - 1)];
+  }
+
+  /// وصف وحدة الورد: «صفحة» / «جزء» / «حزب».
+  String get wardUnitLabel =>
+      wardUnit == 'juz' ? 'جزء' : (wardUnit == 'hizb' ? 'حزب' : 'صفحة');
+
+  /// نص «الورد اليومي» في الكارت.
+  String get dailyWardLabel {
+    if (wardUnit == 'juz') return '$wardsPerDay جزء/يوم';
+    if (wardUnit == 'hizb') return '$wardsPerDay حزب/يوم';
+    return '$pagesPerDay ص/يوم';
+  }
+
+  /// آخر صفحة مسموح بيها النهاردة: نهاية الورد الحالي.
+  int get targetPageForToday {
+    if (wardRecordedToday && todayWardEnd != null) {
+      return todayWardEnd!.clamp(1, 604);
+    }
+    return currentWard.$2.clamp(1, 604);
+  }
+
+  bool isEndOfPortion(int page) => wardRanges.any((r) => r.$2 == page);
 
   int get remainingDays {
-    try {
-      int ppd = pagesPerDay;
-      int pagesLeft = 604 - lastReadPage;
-      if (pagesLeft <= 0) return 0;
-      return (pagesLeft / (ppd > 0 ? ppd : 1)).ceil();
-    } catch (_) {
-      return 30;
-    }
+    final int remaining = wardsRemaining + (wardRecordedToday ? 0 : 1);
+    if (remaining <= 0) return 0;
+    return (remaining / wardsPerDay).ceil();
   }
 
   int get daysSinceStart => DateTime.now().difference(startDate).inDays + 1;
 
-  /// الصفحات اللي كان المفروض تخلص لحد آخر يوم كامل. يوم النهاردة ما بيتحسبش
-  /// فايت: ختمة جديدة اتعملت النهاردة مش «متأخرة».
-  int get expectedPagesRead =>
-      ((daysSinceStart - 1) * pagesPerDay).clamp(0, 604);
-  int get pagesBehind => (expectedPagesRead - readPages.length).clamp(0, 604);
-  int get daysBehind => (pagesBehind / (pagesPerDay > 0 ? pagesPerDay : 1)).ceil();
-  bool get isLagging => pagesBehind > 0;
+  /// فرق الجدول بالأيام: موجب = سابق لختمته، سالب = متأخر.
+  /// يوم النهاردة ما بيتحسبش فايت، عشان ختمة جديدة ما تطلعش متأخرة.
+  int get scheduleDays {
+    // المطلوب لحد آخر يوم كامل، ولو ورد النهاردة اتسجل تبقى حصة النهاردة
+    // متحققة كمان — فمفيش «متأخر» لمجرد إن اليوم لسه ما خلصش.
+    final int expected = (daysSinceStart - 1) * wardsPerDay +
+        (wardRecordedToday ? wardsPerDay : 0);
+    final int diff = wardsDone - expected;
+    if (diff == 0) return 0;
+    return diff > 0
+        ? (diff / wardsPerDay).floor()
+        : -((-diff) / wardsPerDay).ceil();
+  }
+
+  int get daysBehind => scheduleDays < 0 ? -scheduleDays : 0;
+  int get daysAhead => scheduleDays > 0 ? scheduleDays : 0;
+  bool get isLagging => scheduleDays < 0;
+  bool get isAhead => scheduleDays > 0;
 }
