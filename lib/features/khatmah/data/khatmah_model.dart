@@ -173,7 +173,11 @@ class KhatmahModel {
   }
 
   int get daysSinceStart => DateTime.now().difference(startDate).inDays + 1;
-  int get expectedPagesRead => (daysSinceStart * pagesPerDay).clamp(0, 604);
+
+  /// الصفحات اللي كان المفروض تخلص لحد آخر يوم كامل. يوم النهاردة ما بيتحسبش
+  /// فايت: ختمة جديدة اتعملت النهاردة مش «متأخرة».
+  int get expectedPagesRead =>
+      ((daysSinceStart - 1) * pagesPerDay).clamp(0, 604);
   int get pagesBehind => (expectedPagesRead - readPages.length).clamp(0, 604);
   int get daysBehind => (pagesBehind / (pagesPerDay > 0 ? pagesPerDay : 1)).ceil();
   bool get isLagging => pagesBehind > 0;
