@@ -66,44 +66,70 @@ class KhatmahController extends GetxController {
     return changed;
   }
 
-  /// «أتممت الورد»: بيسجّل ورد النهاردة في الختمة (وبيتحسب في الإحصائيات،
-  /// لأنها بتقرا `readPages` من نفس الصندوق).
+
+  /// «أتممت الورد»: الورد علامة على إنه خلّص حصته النهاردة — مش بوابة.
   ///
-  /// بيرجع true لو الورد اتسجل، وfalse لو كان متسجل خلاص النهاردة.
+  /// - أول ضغطة في اليوم: بتسجل الصفحات لحد هدف اليوم، وبتجمّد حدود الورد
+  ///   (`todayWardStart`/`todayWardEnd`) عشان تفضل «٢٢ → ٤١» طول اليوم.
+  /// - أي ضغطة بعد كده: بتسجل أي صفحات جديدة وصلها وبس، من غير ما تفتح ورد
+  ///   يوم تاني ومن غير ما ترفض («نكمل بكرة» اتشالت).
   ///
-  /// قبل كده كانت بوابة `isEndOfPortion(lastReadPage)` بتمنع أي تسجيل تاني
-  /// بعد أول ورد، لأن `lastReadPage` بيفضل واقف على نهاية ورد، فالزرار كان
-  /// بيشتغل مرة واحدة بس. دلوقتي البوابة بالتاريخ: ورد واحد في اليوم.
-  bool finishTodayPortion(String id) {
+  /// بيرجع [WardOutcome]، أو null لو الختمة مش موجودة.
+  WardOutcome? finishTodayPortion(String id) {
     final index = khatmat.indexWhere((element) => element.id == id);
-    if (index == -1) return false;
+    if (index == -1) return null;
     final khatmah = khatmat[index];
 
     final String today = KhatmahModel.todayKey();
-    if (khatmah.lastPortionDate == today) return false;
+    final bool firstToday = khatmah.lastPortionDate != today;
 
-    // جلب صفحة الهدف بناءً على منطق الحساب الموحد
-    final int currentTarget = khatmah.targetPageForToday;
-    final int startPage =
-        (khatmah.lastReadPage > 0 ? khatmah.lastReadPage + 1 : khatmah.initialPage);
+    // هدف اليوم = أول نهاية ورد بعد آخر صفحة وقف عندها.
+    final int currentTarget = khatmah.targetPageForToday.clamp(1, 604);
+    final int startPage = (khatmah.lastReadPage > 0
+            ? khatmah.lastReadPage + 1
+            : khatmah.initialPage)
+        .clamp(1, 604);
+
+    // بعد ما ورد النهاردة يتسجل، الضغط تاني بيسدّ أي صفحات ناقصة لحد نهاية
+    // ورد النهاردة وبس — مش بيقفز لورد بكرة.
+    final int end = firstToday
+        ? currentTarget
+        : (khatmah.todayWardEnd ?? khatmah.lastReadPage).clamp(1, 604);
 
     final List<int> newlyRead = [];
-    for (int i = startPage; i <= currentTarget; i++) {
+    for (int i = startPage; i <= end; i++) {
       if (!khatmah.readPages.contains(i)) {
         khatmah.readPages.add(i);
         newlyRead.add(i);
       }
     }
 
-    if (newlyRead.isEmpty) return false;
+    if (firstToday) {
+      // حدود النهاردة بتتجمّد من أول ضغطة، حتى لو ما كانش فيه صفحات جديدة.
+      khatmah.todayWardStart = startPage;
+      khatmah.todayWardEnd = currentTarget;
+      khatmah.lastPortionDate = today;
+    }
 
-    _lastAddedPages[id] = newlyRead;
-    _lastPageBeforeFinish[id] = khatmah.lastReadPage;
-    khatmah.lastReadPage = currentTarget;
-    khatmah.lastPortionDate = today;
+    if (newlyRead.isNotEmpty) {
+      _lastAddedPages[id] = newlyRead;
+      _lastPageBeforeFinish[id] = khatmah.lastReadPage;
+      if (end > khatmah.lastReadPage) {
+        khatmah.lastReadPage = end;
+      }
+    }
+
     khatmat.refresh();
     _saveToHive();
-    return true;
+
+    return WardOutcome(
+      status: newlyRead.isEmpty
+          ? WardStatus.nothingNew
+          : (firstToday ? WardStatus.firstToday : WardStatus.extraPages),
+      pages: newlyRead.length,
+      start: startPage,
+      end: end,
+    );
   }
 
   final Map<String, List<int>> _lastAddedPages = {};
@@ -119,6 +145,8 @@ class KhatmahController extends GetxController {
       khatmah.lastReadPage = _lastPageBeforeFinish[id] ?? 0;
       // التراجع بيرجّع الورد كمان، فالحق يتسجل تاني.
       khatmah.lastPortionDate = null;
+      khatmah.todayWardStart = null;
+      khatmah.todayWardEnd = null;
       
       _lastAddedPages.remove(id);
       _lastPageBeforeFinish.remove(id);
@@ -153,4 +181,34 @@ class KhatmahController extends GetxController {
       box.put('total_completed_khatmat', totalCompleted + 1);
     }
   }
+}
+
+/// إيه اللي حصل لما اتضغط «أتممت الورد».
+enum WardStatus {
+  /// أول ورد النهاردة: اتسجلت حصة اليوم وحدودها اتجمّدت.
+  firstToday,
+
+  /// الورد متسجل خلاص: اللي اتسجل دلوقتي صفحات زيادة وصلها بعد حصته.
+  extraPages,
+
+  /// مفيش حاجة جديدة: كل اللي وصلها متسجل.
+  nothingNew,
+}
+
+class WardOutcome {
+  final WardStatus status;
+
+  /// عدد الصفحات اللي اتسجلت في الضغطة دي.
+  final int pages;
+
+  /// حدود ورد النهاردة (من/إلى) بعد الضغطة.
+  final int start;
+  final int end;
+
+  const WardOutcome({
+    required this.status,
+    required this.pages,
+    required this.start,
+    required this.end,
+  });
 }

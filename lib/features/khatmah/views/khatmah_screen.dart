@@ -82,11 +82,15 @@ class KhatmahScreen extends StatelessWidget {
     // المصحف ٦٠٤ صفحات: بعد آخر صفحة مفيش «صفحة ٦٠٥»، والأرقام كلها
     // بتتقص على ٦٠٤.
     final bool finished = khatmah.isComplete;
-    int startPage = (khatmah.lastReadPage > 0
+    final int liveStart = (khatmah.lastReadPage > 0
             ? khatmah.lastReadPage + 1
             : khatmah.initialPage)
         .clamp(1, 604);
-    int targetPage = khatmah.targetPageForToday.clamp(1, 604);
+    final int liveEnd = khatmah.targetPageForToday.clamp(1, 604);
+    // ورد النهاردة بيفضل ثابت بعد ما يتسجل (٢٢ → ٤١) مهما قرا زيادة؛
+    // الصفحات الزيادة بتتسجل لوحدها من غير ما تزحزح الورد.
+    final int startPage = khatmah.wardStartShown(liveStart);
+    final int targetPage = khatmah.wardEndShown(liveEnd);
 
     return Container(
       decoration: BoxDecoration(
@@ -163,7 +167,11 @@ class KhatmahScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       Text(
-                        finished ? 'أتممت الختمة بحمد الله' : 'وردك القادم بإذن الله',
+                        finished
+                            ? 'أتممت الختمة بحمد الله'
+                            : (khatmah.wardRecordedToday
+                                ? 'ورد النهاردة (اتسجل) — الزيادة بتتسجل لوحدها'
+                                : 'وردك القادم بإذن الله'),
                         style: TextStyle(
                           fontFamily: 'Cairo',
                           fontSize: 13,
@@ -286,26 +294,40 @@ class KhatmahScreen extends StatelessWidget {
                   flex: 2,
                   child: OutlinedButton(
                     onPressed: () {
-                      final recorded = controller.finishTodayPortion(khatmah.id);
-                      if (!recorded) {
-                        // اتسجل النهاردة خلاص: بنقول له بدل ما الزرار يبان
-                        // كأنه مش شغال.
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: const Text(
-                                'ورد النهاردة متسجل خلاص — نكمل بكرة بإذن الله',
-                                style: TextStyle(fontFamily: 'Cairo')),
-                            backgroundColor: AppColors.primaryFill,
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                        return;
-                      }
+                      final outcome = controller.finishTodayPortion(khatmah.id);
+                      if (outcome == null) return;
                       if (khatmah.progress >= 1.0) {
                         controller.completeKhatmah(khatmah.id);
                         _showKhatmahDuaDialog(context, isFinal: true);
-                      } else {
-                        _showFinishSnackBar(context, controller, khatmah);
+                        return;
+                      }
+                      // رسالة واحدة مطابقة لللي حصل فعلاً — مفيش «نكمل بكرة».
+                      switch (outcome.status) {
+                        case WardStatus.firstToday:
+                          _showWardSnackBar(
+                            context,
+                            'تم تسجيل ورد النهاردة (من ${outcome.start} إلى ${outcome.end})',
+                            controller,
+                            khatmah,
+                          );
+                          break;
+                        case WardStatus.extraPages:
+                          _showWardSnackBar(
+                            context,
+                            'الورد متسجل — واتسجلت كمان ${outcome.pages} صفحات',
+                            controller,
+                            khatmah,
+                          );
+                          break;
+                        case WardStatus.nothingNew:
+                          _showWardSnackBar(
+                            context,
+                            'الورد متسجل، وكل اللي وصلته متسجل',
+                            controller,
+                            khatmah,
+                            canUndo: false,
+                          );
+                          break;
                       }
                     },
                     style: OutlinedButton.styleFrom(
@@ -364,13 +386,24 @@ class KhatmahScreen extends StatelessWidget {
     );
   }
 
-  void _showFinishSnackBar(BuildContext context, KhatmahController controller, KhatmahModel khatmah) {
+  void _showWardSnackBar(
+    BuildContext context,
+    String message,
+    KhatmahController controller,
+    KhatmahModel khatmah, {
+    bool canUndo = true,
+  }) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('تم تسجيل الورد اليومي بنجاح', style: TextStyle(fontFamily: 'Cairo')),
+        content: Text(message, style: const TextStyle(fontFamily: 'Cairo')),
         backgroundColor: AppColors.primaryFill,
         behavior: SnackBarBehavior.floating,
-        action: SnackBarAction(label: 'تراجع', textColor: Colors.amber, onPressed: () => controller.undoLastPortion(khatmah.id)),
+        action: canUndo
+            ? SnackBarAction(
+                label: 'تراجع',
+                textColor: Colors.amber,
+                onPressed: () => controller.undoLastPortion(khatmah.id))
+            : null,
       ),
     );
   }

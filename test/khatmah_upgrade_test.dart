@@ -59,7 +59,7 @@ void main() {
     expect(c.khatmat.first.lastReadPage, 50);
 
     // و«أتممت الورد» بيشتغل على نفس الحالة القديمة.
-    expect(c.finishTodayPortion('old'), isTrue);
+    expect(c.finishTodayPortion('old')?.status, WardStatus.firstToday);
     expect(c.khatmat.first.lastPortionDate, KhatmahModel.todayKey());
   });
 

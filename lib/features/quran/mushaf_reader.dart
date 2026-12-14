@@ -30,7 +30,6 @@ class _MushafReaderState extends State<MushafReader>
   late PageController _pageController;
   late int _currentPage;
   late Box _settingsBox;
-  int? _lockPage;
 
   @override
   void initState() {
@@ -38,9 +37,6 @@ class _MushafReaderState extends State<MushafReader>
     // المصحف ٦٠٤ صفحات: أي رقم بره المدى بيتقص، عشان ما نطلبش صفحة ٦٠٥.
     _currentPage = widget.initialPage.clamp(1, 604);
     _settingsBox = Hive.box('settings');
-
-    // ✅ تحديد صفحة القفل عند فتح المصحف
-    _lockPage = _todayTargetPage;
 
     _pageController = PageController(initialPage: _currentPage - 1);
 
@@ -66,6 +62,7 @@ class _MushafReaderState extends State<MushafReader>
     super.dispose();
   }
 
+  /// نهاية ورد النهاردة — بتستخدم لشريط التقدم بس (مش للقفل).
   int? get _todayTargetPage {
     if (widget.khatmahId == null) return null;
     if (!Get.isRegistered<KhatmahController>()) return null;
@@ -83,20 +80,10 @@ class _MushafReaderState extends State<MushafReader>
     _settingsBox.put('last_quran_page', _currentPage);
     _trackDailyWird(_currentPage);
 
+    // أي صفحة بيوصلها بتتسجل — حتى بعد ما يخلص ورد النهاردة. الورد علامة
+    // على حصته اليومية، مش سقف للقراءة.
     if (widget.khatmahId != null && Get.isRegistered<KhatmahController>()) {
-      final kController = Get.find<KhatmahController>();
-      final idx = kController.khatmat.indexWhere((k) => k.id == widget.khatmahId);
-      
-      if (idx != -1) {
-        final khatmah = kController.khatmat[idx];
-        
-        // ✅ منع تسجيل الصفحة الجديدة كـ "مقروءة" إذا كانت هي بداية الورد القادم
-        bool isStartOfNextWird = khatmah.isEndOfPortion(newPage - 1);
-        
-        if (!isStartOfNextWird) {
-          kController.updateProgress(widget.khatmahId!, newPage);
-        }
-      }
+      Get.find<KhatmahController>().updateProgress(widget.khatmahId!, newPage);
     }
 
     Get.find<MushafController>().onPageChanged(index);
@@ -515,7 +502,8 @@ class _MushafReaderState extends State<MushafReader>
                 bottom: readerTasmee != null ? 96 : 0),
             child: PageView.builder(
             controller: _pageController,
-            itemCount: _lockPage ?? 604, // ✅ القفل هنا
+            // المصحف كله متاح دايماً: الورد علامة، مش قفل على القراءة.
+            itemCount: 604,
             reverse: false,
             physics: const CustomPageViewScrollPhysics(),
             onPageChanged: _onPageChanged,

@@ -11,6 +11,11 @@ class KhatmahModel {
   /// تاريخ آخر مرة اتسجل فيها ورد (yyyy-MM-dd). بيستخدم عشان الزرار يسجّل
   /// ورد واحد في اليوم، مش يعدّي لورد اليوم اللي بعده كل ما يتدوس.
   String? lastPortionDate;
+
+  /// حدود ورد النهاردة وقت ما اتسجل: بيتجمّدوا عشان الورد يفضل «٢٢ → ٤١»
+  /// طول اليوم مهما قرا زيادة بعد كده. القراءة الزيادة بتتسجل كصفحات عادية.
+  int? todayWardStart;
+  int? todayWardEnd;
   final List<int> readPages;
 
   KhatmahModel({
@@ -21,6 +26,8 @@ class KhatmahModel {
     this.initialPage = 1,
     this.lastReadPage = 0,
     this.lastPortionDate,
+    this.todayWardStart,
+    this.todayWardEnd,
     this.readPages = const [],
   });
 
@@ -33,6 +40,8 @@ class KhatmahModel {
       'initialPage': initialPage,
       'lastReadPage': lastReadPage,
       'lastPortionDate': lastPortionDate,
+      'todayWardStart': todayWardStart,
+      'todayWardEnd': todayWardEnd,
       'readPages': readPages,
     };
   }
@@ -58,6 +67,12 @@ class KhatmahModel {
           (map['lastPortionDate'] == null || map['lastPortionDate'].toString().isEmpty)
               ? null
               : map['lastPortionDate'].toString(),
+      todayWardStart: (map['todayWardStart'] is num)
+          ? (map['todayWardStart'] as num).toInt()
+          : null,
+      todayWardEnd: (map['todayWardEnd'] is num)
+          ? (map['todayWardEnd'] as num).toInt()
+          : null,
       readPages: map['readPages'] != null ? List<int>.from(map['readPages']) : [],
     );
   }
@@ -76,6 +91,14 @@ class KhatmahModel {
 
   /// ورد النهاردة اتسجل خلاص؟
   bool get wardRecordedToday => lastPortionDate == todayKey();
+
+  /// بداية ونهاية ورد النهاردة للعرض: لو الورد اتسجل النهاردة بنعرض الحدود
+  /// المتجمّدة، ولو لسه بنعرض الورد الجاي من آخر صفحة وقف عندها.
+  int wardStartShown(int fallbackStart) =>
+      wardRecordedToday ? (todayWardStart ?? fallbackStart) : fallbackStart;
+
+  int wardEndShown(int fallbackEnd) =>
+      wardRecordedToday ? (todayWardEnd ?? fallbackEnd) : fallbackEnd;
 
   /// الختمة خلصت: المصحف ٦٠٤ صفحات، ومفيش صفحة ٦٠٥.
   bool get isComplete => readPages.length >= 604 || lastReadPage >= 604;

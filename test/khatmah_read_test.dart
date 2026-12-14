@@ -9,6 +9,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:ghiras/core/services/notification_service.dart';
+import 'package:ghiras/features/khatmah/data/khatmah_model.dart';
 import 'package:ghiras/features/khatmah/logic/khatmah_controller.dart';
 import 'package:ghiras/features/quran/data/quran_database_service.dart';
 import 'package:ghiras/features/quran/mushaf_reader.dart';
@@ -95,7 +96,26 @@ void main() {
     if (!Get.isRegistered<AudioPlayer>()) {
       Get.put<AudioPlayer>(AudioPlayer(), permanent: true);
     }
-    Get.put<KhatmahController>(KhatmahController(), permanent: true);
+    final controller = Get.put<KhatmahController>(KhatmahController(),
+        permanent: true);
+
+    // الاختبار اللي قبله بيغيّر محتوى الصندوق، فبنعيد تهيئة ختمة k1 هنا.
+    await tester.runAsync(() async {
+      final k1 = {
+        'id': khatmahId,
+        'title': 'ختمة جديدة',
+        'startDate': DateTime(2026, 12, 1).toIso8601String(),
+        'durationDays': 30,
+        'initialPage': 1,
+        'lastReadPage': 49,
+        'lastPortionDate': null,
+        'readPages': <int>[for (var i = 1; i <= 49; i++) i],
+      };
+      await Hive.box('khatmah_box').put('khatmat_list', [k1]);
+      controller.khatmat
+        ..clear()
+        ..add(KhatmahModel.fromMap(k1));
+    });
 
     await tester.runAsync(() async {
       await QuranDatabaseService.init();
@@ -113,7 +133,6 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 1500)));
     await tester.pump(const Duration(milliseconds: 400));
 
-    final controller = Get.find<KhatmahController>();
     // ignore: avoid_print
     print('DEBUG khatmat=${controller.khatmat.length} '
         'readPages=${controller.khatmat.isEmpty ? -1 : controller.khatmat.first.readPages.length} '

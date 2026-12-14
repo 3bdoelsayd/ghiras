@@ -62,17 +62,33 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 300));
 
-    // قبل الضغط: من ٢٢ إلى ٤١.
+    // قبل الضغط: وردك القادم من ٢٢ إلى ٤١.
     expect(find.text('22'), findsOneWidget);
     expect(find.text('41'), findsOneWidget);
+    expect(find.text('وردك القادم بإذن الله'), findsOneWidget);
 
     await tester.tap(find.text('أتممت الورد'));
     await tester.pump(const Duration(milliseconds: 300));
 
-    // بعد الضغط: الورد اتسجل، فالكارت لازم يعرض من ٤٢ إلى ٦١.
+    // بعد الضغط: الورد اتسجل، وحدوده اتجمّدت (٢٢ → ٤١) زي ما هي.
     expect(controller.khatmat.first.lastReadPage, 41);
-    expect(find.text('42'), findsOneWidget);
-    expect(find.text('61'), findsOneWidget);
-    expect(find.text('22'), findsNothing);
+    expect(find.text('22'), findsOneWidget);
+    expect(find.text('41'), findsOneWidget);
+    expect(find.textContaining('اتسجل'), findsWidgets);
+
+    // قرا ٩ صفحات زيادة: بتتسجل، وورد النهاردة بيفضل ٢٢ → ٤١.
+    for (var p = 42; p <= 50; p++) {
+      controller.updateProgress('k1', p);
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(controller.khatmat.first.lastReadPage, 50);
+    expect(find.text('22'), findsOneWidget);
+    expect(find.text('41'), findsOneWidget);
+    expect(find.text('51'), findsNothing);
+
+    // وضغطة تانية: رسالة صادقة، مفيش «نكمل بكرة» ومفيش رفض.
+    await tester.tap(find.text('أتممت الورد'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('بكرة'), findsNothing);
   });
 }

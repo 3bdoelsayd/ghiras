@@ -48,18 +48,49 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 150));
     final target = c.khatmat.first.targetPageForToday;
 
-    expect(c.finishTodayPortion('k1'), isTrue);
+    final first = c.finishTodayPortion('k1');
+    expect(first?.status, WardStatus.firstToday);
     expect(c.khatmat.first.lastReadPage, target);
     expect(c.khatmat.first.lastPortionDate, KhatmahModel.todayKey());
+    // حدود النهاردة اتجمّدت.
+    expect(c.khatmat.first.todayWardStart, 1);
+    expect(c.khatmat.first.todayWardEnd, target);
 
-    // نفس اليوم تاني: مفيش تسجيل جديد (وما يعدّيش لورد بكرة).
-    expect(c.finishTodayPortion('k1'), isFalse);
+    // نفس اليوم تاني: مفيش رفض، بس مفيش حاجة جديدة (وما يعدّيش لورد بكرة).
+    final again = c.finishTodayPortion('k1');
+    expect(again?.status, WardStatus.nothingNew);
     expect(c.khatmat.first.lastReadPage, target);
 
     // بعد التراجع، يقدر يسجّل تاني.
     c.undoLastPortion('k1');
     expect(c.khatmat.first.lastPortionDate, isNull);
-    expect(c.finishTodayPortion('k1'), isTrue);
+    expect(c.khatmat.first.todayWardEnd, isNull);
+    expect(c.finishTodayPortion('k1')?.status, WardStatus.firstToday);
+  });
+
+  test('بعد الورد: القراءة الزيادة بتتسجل من غير ما تزحزح ورد النهاردة',
+      () async {
+    await seed([khatmahMap()]);
+    final c = KhatmahController();
+    c.onInit();
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+
+    final ward = c.finishTodayPortion('k1')!;
+    final wardEnd = ward.end;
+    expect(ward.status, WardStatus.firstToday);
+
+    // قرا ٥ صفحات زيادة بعد الورد.
+    for (var p = wardEnd + 1; p <= wardEnd + 5; p++) {
+      expect(c.updateProgress('k1', p), isTrue);
+    }
+    expect(c.khatmat.first.lastReadPage, wardEnd + 5);
+    // ورد النهاردة ثابت زي ما هو.
+    expect(c.khatmat.first.todayWardStart, ward.start);
+    expect(c.khatmat.first.todayWardEnd, wardEnd);
+    expect(c.khatmat.first.wardEndShown(999), wardEnd);
+
+    // وضغطة تانية على «أتممت الورد» بتقول الحقيقة: كل اللي وصلته متسجل.
+    expect(c.finishTodayPortion('k1')?.status, WardStatus.nothingNew);
   });
 
   test('تسجيل صفحة متسجلة قبل كده بيقدّم آخر صفحة وقف عندها', () async {
