@@ -44,7 +44,7 @@ void main() {
     Hive.init(Directory.systemTemp.createTempSync('khatmahread').path);
 
     final settings = await Hive.openBox('settings');
-    await settings.put('whats_new_seen_version', '2.0.0');
+    await settings.put('whats_new_seen_version', '2.0.1');
     await settings.put('useManualLocation', true);
     await settings.put('manualLat', 30.0444);
     await settings.put('manualLng', 31.2357);

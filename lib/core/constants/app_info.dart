@@ -7,10 +7,10 @@ class AppInfo {
   const AppInfo._();
 
   /// اسم النسخة زي ما هو في pubspec (الجزء اللي قبل +).
-  static const String version = '2.0.0';
+  static const String version = '2.0.1';
 
   /// رقم البيلد زي ما هو في pubspec (الجزء اللي بعد +).
-  static const String build = '21';
+  static const String build = '22';
 
   /// اللي بيتعرض تحت في الإعدادات.
   static String get display => '$version+$build';

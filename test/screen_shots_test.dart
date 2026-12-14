@@ -61,7 +61,7 @@ void main() {
     Hive.init(Directory.systemTemp.createTempSync('shots').path);
     final box = await Hive.openBox('settings');
     // كارت «الجديد في التحديث» ما يظهرش في اللقطات: بنعلّمه إنه اتشاف.
-    await box.put('whats_new_seen_version', '2.0.0');
+    await box.put('whats_new_seen_version', '2.0.1');
     // موقع يدوي محفوظ عشان مواقيت الصلاة تتحسب من غير نت ولا GPS.
     await box.put('useManualLocation', true);
     await box.put('manualLat', 30.0444);
