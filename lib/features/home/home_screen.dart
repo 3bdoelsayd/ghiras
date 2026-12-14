@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:adhan/adhan.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart' as intl;
 import 'package:quran/quran.dart' as quran;
 import 'package:share_plus/share_plus.dart';
 import '../../core/constants/app_colors.dart';
@@ -455,12 +454,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           ? prayerTimes.fajr
           : prayerTimes.timeForPrayer(nextPrayer) ?? prayerTimes.fajr;
       
-      String timeString = "";
-      try {
-        timeString = intl.DateFormat.jm('ar').format(prayerTime);
-      } catch (e) {
-        timeString = "${prayerTime.hour}:${prayerTime.minute.toString().padLeft(2, '0')}";
-      }
+      // أرقام لاتينية: «٥» العربية-الهندية بتتشابه مع «٠» على أحجام الخط
+      // الصغيرة، ووقت الصلاة غلطه مش مقبول. كمان ده نفس شكل الويدجت.
+      final String timeString = _formatTimeLatin(prayerTime);
 
       final prayers = [
         {'name': 'الفجر', 'time': prayerTimes.fajr},
@@ -632,11 +628,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                             ),
                           ),
                           const SizedBox(height: 2),
+                          // الرقم لازم يكون كبير كفاية: «٥» العربية-الهندية
+                          // بتتشابه مع «٠» على الأحجام الصغيرة.
                           Text(
                             timeString,
                             style: const TextStyle(
                               color: Color(0xFFC9A84C),
-                              fontSize: 17, // ✅ كان 20
+                              fontSize: 22,
                               fontWeight: FontWeight.w800,
                               fontFamily: 'Cairo',
                             ),
@@ -662,7 +660,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         final index = entry.key;
                         final prayer = entry.value;
                         final isActive = index == activePrayerIndex;
-                        final time = intl.DateFormat('hh:mm a', 'ar').format(prayer['time'] as DateTime);
+                        final time = _formatTimeLatin(prayer['time'] as DateTime);
 
                         return Column(
                           children: [
@@ -699,7 +697,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               time,
                               style: TextStyle(
                                 color: isActive ? const Color(0xFFC9A84C) : Colors.white.withOpacity(0.4),
-                                fontSize: 9, // ✅ كان 10
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 fontFamily: 'Cairo',
                               ),
@@ -955,6 +953,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           }),
         ),
       );
+  }
+
+  /// وقت الصلاة بأرقام لاتينية مع ص/م — أوضح من الأرقام العربية-الهندية
+  /// على الأحجام الصغيرة، ونفس تنسيق الويدجت بالظبط.
+  static String _formatTimeLatin(DateTime time) {
+    int hour = time.hour % 12;
+    if (hour == 0) hour = 12;
+    final String minute = time.minute.toString().padLeft(2, '0');
+    final String period = time.hour >= 12 ? 'م' : 'ص';
+    return '$hour:$minute $period';
   }
 
   /// أرقام عربية-هندية لأرقام الآيات زي ما هي في المصحف.
