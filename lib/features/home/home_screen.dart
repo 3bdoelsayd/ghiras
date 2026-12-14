@@ -793,12 +793,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
             String firstVerseOfPage = "";
             String surahName = "";
+            int vNum = 0;
 
             try {
               final pageData = quran.getPageData(startPage);
               if (pageData.isNotEmpty) {
                 final sNum = pageData.first['surah'] ?? 1;
-                final vNum = pageData.first['start'] ?? 1;
+                vNum = (pageData.first['start'] ?? 1) as int;
                 surahName = quran.getSurahNameArabic(sNum);
                 firstVerseOfPage = quran.getVerse(sNum, vNum);
               }
@@ -895,17 +896,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               ),
                               child: Column(
                                 children: [
+                                  // الآية برقمها بين الأقواس زي المصحف، ومن غير
+                                  // أي قص: الكارت بيطول على قد الآية.
                                   Text(
-                                    firstVerseOfPage,
+                                    vNum > 0
+                                        ? '﴿${_arabicDigits(vNum)}﴾ $firstVerseOfPage'
+                                        : firstVerseOfPage,
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 14,
                                       fontFamily: 'UthmanicHafs13',
-                                      height: 1.4,
+                                      height: 1.5,
                                     ),
                                     textAlign: TextAlign.center,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
@@ -952,6 +955,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           }),
         ),
       );
+  }
+
+  /// أرقام عربية-هندية لأرقام الآيات زي ما هي في المصحف.
+  static String _arabicDigits(int n) {
+    const String latin = '0123456789';
+    const String arabic = '٠١٢٣٤٥٦٧٨٩';
+    final String s = n.toString();
+    final StringBuffer out = StringBuffer();
+    for (final ch in s.split('')) {
+      final int i = latin.indexOf(ch);
+      out.write(i == -1 ? ch : arabic[i]);
+    }
+    return out.toString();
   }
 
   Widget _buildSectionTitle(String title, String action) {
