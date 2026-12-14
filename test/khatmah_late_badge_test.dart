@@ -1,5 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:hive/hive.dart';
 import 'package:ghiras/features/khatmah/data/khatmah_model.dart';
+import 'package:ghiras/features/khatmah/logic/khatmah_controller.dart';
 
 /// شارة «متأخر X يوم»: ختمة جديدة اتعملت النهاردة ما تتعلّمش متأخرة، والتأخير
 /// بيتحسب على الأيام الكاملة اللي فاتت بس.
@@ -44,5 +49,40 @@ void main() {
     final m = make(startedDaysAgo: 13, read: 273);
     expect(m.pagesBehind, 0);
     expect(m.isLagging, isFalse);
+  });
+
+  group('ختمة جديدة من المسار الحقيقي', () {
+    setUpAll(() async {
+      Hive.init(Directory.systemTemp.createTempSync('freshward').path);
+      await Hive.openBox('khatmah_box');
+    });
+
+    test('أول ورد بيبدأ من صفحة ١ مش ٢', () async {
+      Get.reset();
+      final c = Get.put<KhatmahController>(KhatmahController(), permanent: true);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      c.addKhatmah('ختمة جديدة', 30);
+      final m = c.khatmat.last;
+      expect(m.initialPage, 1);
+      expect(m.lastReadPage, 0);
+      expect(m.readPages, isEmpty);
+      // الشاشة بتحسب البداية: آخر صفحة + ١، ولو مفيش قراءة تبدأ من صفحة البداية.
+      final int liveStart = m.lastReadPage > 0 ? m.lastReadPage + 1 : m.initialPage;
+      expect(m.wardStartShown(liveStart), 1);
+      expect(m.targetPageForToday, 21);
+      expect(m.isLagging, isFalse);
+      Get.reset();
+    });
+
+    test('ولو بدأ من الجزء التاني: الورد يبدأ من صفحة الجزء', () async {
+      Get.reset();
+      final c = Get.put<KhatmahController>(KhatmahController(), permanent: true);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      c.addKhatmah('ختمة جديدة', 30, startPage: 42);
+      final m = c.khatmat.last;
+      expect(m.lastReadPage, 41);
+      expect(m.wardStartShown(m.lastReadPage + 1), 42);
+      Get.reset();
+    });
   });
 }
