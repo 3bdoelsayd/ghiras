@@ -51,9 +51,10 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pumpAndSettle();
 
-    // اتحاد صفحات الختمتين = ٦٠٤ (الختمة اللي خلصت بتغطي ١..٦٠٤).
-    expect(find.text('604'), findsOneWidget);
+    // مجموع الصفحات = ١٠ (الختمة الجارية) + ٦٠٤ (الختمة اللي خلصت).
+    expect(find.text('614'), findsOneWidget);
     expect(find.text('1'), findsOneWidget); // ختمة مكتملة
+    expect(find.text('30'), findsOneWidget); // ٣٠ ورد في الختمة اللي خلصت
     expect(find.text('2'), findsOneWidget); // آيتين معلّم عليهم
     // ١٠ من ٦٠٤ = ٢٪
     expect(find.text('2%'), findsOneWidget);

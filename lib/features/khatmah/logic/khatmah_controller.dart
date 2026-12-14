@@ -6,11 +6,20 @@ import 'package:uuid/uuid.dart';
 class KhatmahController extends GetxController {
   var khatmat = <KhatmahModel>[].obs;
   late Box _khatmahBox;
+  late Box _settingsBox;
+
+  /// عدّادين تراكميين ما بينقصوش لما ختمة تتشال أو تخلص — عشان شاشة
+  /// الإحصائيات ما تقلّش أرقامها فجأة.
+  static const String pagesTotalKey = 'total_pages_read';
+  static const String wardsTotalKey = 'total_wards_completed';
 
   @override
   void onInit() async {
     super.onInit();
     _khatmahBox = await Hive.openBox('khatmah_box');
+    // العدّادات التراكمية بتتحفظ في settings؛ بنفتحه هنا عشان ما نعتمدش على
+    // ترتيب التهيئة في main.
+    _settingsBox = await Hive.openBox('settings');
     _loadKhatmat();
   }
 
@@ -21,6 +30,34 @@ class KhatmahController extends GetxController {
         return KhatmahModel.fromMap(Map<String, dynamic>.from(e as Map));
       }).toList();
       khatmat.assignAll(list);
+    }
+    _ensureCountersBaseline();
+  }
+
+  /// أول مرة: العدّادات بتبدأ من اللي متسجل فعلاً في الختمات الموجودة.
+  void _ensureCountersBaseline() {
+    final box = _settingsBox;
+    if (box.get(pagesTotalKey) == null) {
+      final int pages =
+          khatmat.fold<int>(0, (sum, k) => sum + k.pagesRecorded);
+      box.put(pagesTotalKey, pages);
+    }
+    if (box.get(wardsTotalKey) == null) {
+      final int wards =
+          khatmat.fold<int>(0, (sum, k) => sum + k.wardsCompleted);
+      box.put(wardsTotalKey, wards);
+    }
+  }
+
+  void _bumpCounters({int pages = 0, int wards = 0}) {
+    final box = _settingsBox;
+    if (pages != 0) {
+      final int current = (box.get(pagesTotalKey, defaultValue: 0) as int);
+      box.put(pagesTotalKey, (current + pages).clamp(0, 1 << 30));
+    }
+    if (wards != 0) {
+      final int current = (box.get(wardsTotalKey, defaultValue: 0) as int);
+      box.put(wardsTotalKey, (current + wards).clamp(0, 1 << 30));
     }
   }
 
@@ -62,6 +99,7 @@ class KhatmahController extends GetxController {
     var changed = false;
     if (!khatmah.readPages.contains(target)) {
       khatmah.readPages.add(target);
+      _bumpCounters(pages: 1);
       changed = true;
     }
     if (target > khatmah.lastReadPage) {
@@ -142,6 +180,7 @@ class KhatmahController extends GetxController {
       }
     }
     _lastAddedPages[id] = newlyRead;
+    _bumpCounters(pages: newlyRead.length, wards: 1);
     _lastPageBeforeFinish[id] = khatmah.lastReadPage;
     _lastWindow[id] = <int>[
       khatmah.todayWardStart ?? 0,
@@ -187,6 +226,9 @@ class KhatmahController extends GetxController {
       for (var page in _lastAddedPages[id]!) {
         khatmah.readPages.remove(page);
       }
+      // التراجع بيرجّع العدّادات كمان، عشان ما تفضلش محسوبة مرتين.
+      _bumpCounters(pages: -_lastAddedPages[id]!.length, wards: -1);
+      _lastAddedPages.remove(id);
       khatmah.lastReadPage = _lastPageBeforeFinish[id] ?? 0;
       // التراجع بيرجّع الورد كمان، فالحق يتسجل تاني.
       final prev = _lastWindow[id];

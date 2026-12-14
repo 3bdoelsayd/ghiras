@@ -138,8 +138,10 @@ class KhatmahModel {
     return page.clamp(lo, hi).clamp(1, 604);
   }
 
-  /// الختمة خلصت: المصحف ٦٠٤ صفحات، ومفيش صفحة ٦٠٥.
-  bool get isComplete => readPages.length >= 604 || lastReadPage >= 604;
+  /// الختمة خلصت: وصل لآخر المصحف، أو سجّل كل صفحات الختمة.
+  /// (الختمة اللي بتبدأ من جزء ٤ عندها ٥٤٣ صفحة، مش ٦٠٤.)
+  bool get isComplete =>
+      lastReadPage >= 604 || readPages.length >= _totalPages;
 
   double get progress {
     try {
@@ -228,6 +230,13 @@ class KhatmahModel {
 
   /// الأوراد اللي خلصت.
   int get wardsDone => currentWardIndex;
+
+  /// الأوراد اللي خلصت في الختمة كلها (الختمة المكتملة = كل أورادها).
+  int get wardsCompleted => isComplete ? totalWards : currentWardIndex;
+
+  /// الصفحات المسجلة فعلًا: أرقام صحيحة جوه ١..٦٠٤ ومن غير تكرار.
+  int get pagesRecorded =>
+      readPages.where((p) => p >= 1 && p <= 604).toSet().length;
 
   /// الأوراد اللي فاضلة بعد الورد الحالي.
   int get wardsRemaining =>
