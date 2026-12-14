@@ -30,7 +30,6 @@ class _MushafReaderState extends State<MushafReader>
   late PageController _pageController;
   late int _currentPage;
   late Box _settingsBox;
-  bool _toldWardEnd = false;
 
   @override
   void initState() {
@@ -110,22 +109,9 @@ class _MushafReaderState extends State<MushafReader>
   void _onPageChanged(int index) {
     if (!mounted) return;
     int newPage = index + 1;
-    // وصل لآخر صفحة في ورد النهاردة: رسالة واحدة واضحة، مفيش تسجيل بعدها.
-    final cap = _wardCapPage;
-    if (cap != null && newPage >= cap && !_toldWardEnd) {
-      _toldWardEnd = true;
-      final khatmah = _currentKhatmah;
-      if (khatmah != null) {
-        final bool recorded = khatmah.wardRecordedToday;
-        final String range = recorded && khatmah.todayWardStart != null
-            ? '(من ${khatmah.todayWardStart} إلى ${khatmah.todayWardEnd ?? cap})'
-            : '(لحد صفحة $cap)';
-        // رسالة هادية تحت، مش مودال: مفيش صفحة بعد كده النهاردة.
-        _toast(recorded
-            ? 'خلصت ورد النهاردة $range — بكرة من ${cap + 1}'
-            : 'دي آخر صفحة في ورد النهاردة $range — بكرة من ${cap + 1}');
-      }
-    }
+    // وصل لآخر صفحة في ورد النهاردة: الشريط اللي تحت بيقول كده وبيسمح
+    // يكمل ورد كمان لو حابب (مفيش تقليب من غير اختيار).
+
     onReaderPageChanged(newPage);
     setState(() => _currentPage = newPage);
     _settingsBox.put('last_quran_page', _currentPage);
@@ -184,6 +170,72 @@ class _MushafReaderState extends State<MushafReader>
     _toast(changed
         ? 'اتسجلت صفحة $page في الختمة'
         : 'صفحة $page متسجلة خلاص في الختمة');
+  }
+
+  /// شريط نهاية ورد النهاردة: بيقول إن الورد خلص، وفيه زرار «كمّل ورد كمان»
+  /// بيوسّع الحد بورد إضافي كل ضغطة (٢٠ صفحة) لحد آخر المصحف.
+  Widget _buildWardEndBar() {
+    final khatmah = _currentKhatmah;
+    final int cap = _wardCapPage ?? 604;
+    final String range = khatmah != null &&
+            khatmah.wardRecordedToday &&
+            khatmah.todayWardStart != null
+        ? ' (من ${khatmah.todayWardStart} إلى $cap)'
+        : ' (لحد صفحة $cap)';
+    return Material(
+      elevation: 3,
+      borderRadius: BorderRadius.circular(18),
+      color: AppColors.surface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                'خلص ورد النهاردة$range',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 12,
+                  color: AppColors.textDark,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: _finishWardHere,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primaryFill,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: const Size(0, 34),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text(
+                'أتممت الورد',
+                style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// «أتممت الورد» من جوه المصحف: بيسجّل الورد الحالي ويفتح اللي بعده في
+  /// نفس اليوم — نفس اللي بيحصل من كارت الختمة.
+  void _finishWardHere() {
+    final khatmah = _currentKhatmah;
+    if (khatmah == null) return;
+    final outcome =
+        Get.find<KhatmahController>().finishTodayPortion(khatmah.id);
+    if (!mounted) return;
+    setState(() {});
+    if (outcome != null) {
+      _toast('اتفتح الورد الجاي من ${outcome.nextStart} إلى ${outcome.nextEnd}');
+    }
   }
 
   void _toast(String text) {
@@ -557,6 +609,18 @@ class _MushafReaderState extends State<MushafReader>
             },
             ),
           ),
+          if (_wardCapPage != null && _currentPage >= (_wardCapPage ?? 604))
+            Positioned(
+              bottom: 6,
+              left: 12,
+              right: 12,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: _buildWardEndBar(),
+                ),
+              ),
+            ),
           if (widget.khatmahId != null)
             Positioned(
               bottom: 0,

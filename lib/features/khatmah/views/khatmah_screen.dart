@@ -169,9 +169,7 @@ class KhatmahScreen extends StatelessWidget {
                       Text(
                         finished
                             ? 'أتممت الختمة بحمد الله'
-                            : (khatmah.wardRecordedToday
-                                ? 'ورد النهاردة (اتسجل) — الزيادة بتتسجل لوحدها'
-                                : 'وردك القادم بإذن الله'),
+                            : 'وردك القادم بإذن الله',
                         style: TextStyle(
                           fontFamily: 'Cairo',
                           fontSize: 13,
@@ -301,34 +299,18 @@ class KhatmahScreen extends StatelessWidget {
                         _showKhatmahDuaDialog(context, isFinal: true);
                         return;
                       }
-                      // رسالة واحدة مطابقة لللي حصل فعلاً — مفيش «نكمل بكرة».
-                      switch (outcome.status) {
-                        case WardStatus.firstToday:
-                          _showWardSnackBar(
-                            context,
-                            'تم تسجيل ورد النهاردة (من ${outcome.start} إلى ${outcome.end})',
-                            controller,
-                            khatmah,
-                          );
-                          break;
-                        case WardStatus.extraPages:
-                          _showWardSnackBar(
-                            context,
-                            'الورد متسجل — واتسجلت كمان ${outcome.pages} صفحات',
-                            controller,
-                            khatmah,
-                          );
-                          break;
-                        case WardStatus.nothingNew:
-                          _showWardSnackBar(
-                            context,
-                            'الورد متسجل، وكل اللي وصلته متسجل',
-                            controller,
-                            khatmah,
-                            canUndo: false,
-                          );
-                          break;
-                      }
+                      // رسالة واحدة مطابقة لللي حصل: الورد اللي فات اتسجل،
+                      // والورد اللي بعده اتفتح على طول في نفس اليوم.
+                      final String next =
+                          'الورد الجاي من ${outcome.nextStart} إلى ${outcome.nextEnd}';
+                      _showWardSnackBar(
+                        context,
+                        outcome.status == WardStatus.firstToday
+                            ? 'تم تسجيل ورد النهاردة (من ${outcome.start} إلى ${outcome.end}) — $next'
+                            : 'اتسجل ورد كمان (من ${outcome.start} إلى ${outcome.end}) — $next',
+                        controller,
+                        khatmah,
+                      );
                     },
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(color: AppColors.primary.withOpacity(0.3), width: 1.5),

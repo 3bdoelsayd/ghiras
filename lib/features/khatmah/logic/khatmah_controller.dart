@@ -74,13 +74,6 @@ class KhatmahController extends GetxController {
   }
 
 
-  /// «أتممت الورد»: الورد علامة على إنه خلّص حصته النهاردة — مش بوابة.
-  ///
-  /// - أول ضغطة في اليوم: بتسجل الصفحات لحد هدف اليوم، وبتجمّد حدود الورد
-  ///   (`todayWardStart`/`todayWardEnd`) عشان تفضل «٢٢ → ٤١» طول اليوم.
-  /// - أي ضغطة بعد كده: بتسجل أي صفحات جديدة وصلها وبس، من غير ما تفتح ورد
-  ///   يوم تاني ومن غير ما ترفض («نكمل بكرة» اتشالت).
-  ///
   /// الختمة الشغالة: أول ختمة لسه ما خلصتش.
   KhatmahModel? get activeKhatmah {
     for (final k in khatmat) {
@@ -89,66 +82,76 @@ class KhatmahController extends GetxController {
     return null;
   }
 
-  /// بيرجع [WardOutcome]، أو null لو الختمة مش موجودة.
+  /// «أتممت الورد»: بيعمل الشغلتين مع بعض.
+  ///
+  /// ١) بيسجّل الورد المفتوح دلوقتي بالكامل (من `todayWardStart` لـ
+  ///    `todayWardEnd`، أو هدف اليوم لو دي أول ضغطة النهاردة).
+  /// ٢) بيفتح الورد اللي بعده على طول في نفس اليوم — بنفس عدد صفحات الورد —
+  ///    فالمصحف يكمل لحد نهايته، ويتكرر عادي (وردين وتلاتة في يوم).
+  ///
+  /// بيرجع [WardOutcome]، أو null لو الختمة مش موجودة أو خلصت.
   WardOutcome? finishTodayPortion(String id) {
     final index = khatmat.indexWhere((element) => element.id == id);
     if (index == -1) return null;
     final khatmah = khatmat[index];
+    if (khatmah.isComplete) return null;
 
     final String today = KhatmahModel.todayKey();
     final bool firstToday = khatmah.lastPortionDate != today;
+    final int perDay = khatmah.pagesPerDay;
 
-    // هدف اليوم = أول نهاية ورد بعد آخر صفحة وقف عندها.
-    final int currentTarget = khatmah.targetPageForToday.clamp(1, 604);
-    final int startPage = (khatmah.lastReadPage > 0
-            ? khatmah.lastReadPage + 1
-            : khatmah.initialPage)
-        .clamp(1, 604);
+    // الورد المفتوح دلوقتي.
+    final int wardStart = firstToday
+        ? (khatmah.lastReadPage > 0
+                ? khatmah.lastReadPage + 1
+                : khatmah.initialPage)
+            .clamp(1, 604)
+        : (khatmah.todayWardStart ?? khatmah.targetPageForToday).clamp(1, 604);
+    final int wardEnd = firstToday
+        ? khatmah.targetPageForToday.clamp(1, 604)
+        : (khatmah.todayWardEnd ?? khatmah.targetPageForToday).clamp(1, 604);
 
-    // بعد ما ورد النهاردة يتسجل، الضغط تاني بيسدّ أي صفحات ناقصة لحد نهاية
-    // ورد النهاردة وبس — مش بيقفز لورد بكرة.
-    final int end = firstToday
-        ? currentTarget
-        : (khatmah.todayWardEnd ?? khatmah.lastReadPage).clamp(1, 604);
-
+    // ١) تسجيل الورد الحالي كامل.
     final List<int> newlyRead = [];
-    for (int i = startPage; i <= end; i++) {
+    for (int i = wardStart; i <= wardEnd; i++) {
       if (!khatmah.readPages.contains(i)) {
         khatmah.readPages.add(i);
         newlyRead.add(i);
       }
     }
+    _lastAddedPages[id] = newlyRead;
+    _lastPageBeforeFinish[id] = khatmah.lastReadPage;
+    _lastWindow[id] = <int>[
+      khatmah.todayWardStart ?? 0,
+      khatmah.todayWardEnd ?? 0,
+      khatmah.lastPortionDate == null ? 0 : 1,
+    ];
+    if (wardEnd > khatmah.lastReadPage) khatmah.lastReadPage = wardEnd;
 
-    if (firstToday) {
-      // حدود النهاردة بتتجمّد من أول ضغطة، حتى لو ما كانش فيه صفحات جديدة.
-      khatmah.todayWardStart = startPage;
-      khatmah.todayWardEnd = currentTarget;
-      khatmah.lastPortionDate = today;
-    }
-
-    if (newlyRead.isNotEmpty) {
-      _lastAddedPages[id] = newlyRead;
-      _lastPageBeforeFinish[id] = khatmah.lastReadPage;
-      if (end > khatmah.lastReadPage) {
-        khatmah.lastReadPage = end;
-      }
-    }
+    // ٢) فتح الورد اللي بعده على طول (نفس اليوم).
+    final int nextStart = (wardEnd + 1).clamp(1, 604);
+    final int nextEnd = (wardEnd + perDay).clamp(1, 604);
+    khatmah.todayWardStart = nextStart;
+    khatmah.todayWardEnd = nextEnd;
+    khatmah.lastPortionDate = today;
 
     khatmat.refresh();
     _saveToHive();
 
     return WardOutcome(
-      status: newlyRead.isEmpty
-          ? WardStatus.nothingNew
-          : (firstToday ? WardStatus.firstToday : WardStatus.extraPages),
+      status: firstToday ? WardStatus.firstToday : WardStatus.extraPages,
       pages: newlyRead.length,
-      start: startPage,
-      end: end,
+      start: wardStart,
+      end: wardEnd,
+      nextStart: nextStart,
+      nextEnd: nextEnd,
     );
   }
 
   final Map<String, List<int>> _lastAddedPages = {};
   final Map<String, int> _lastPageBeforeFinish = {};
+  /// حدود الورد وعلامة اليوم قبل آخر ضغطة، عشان «تراجع» يرجّعها.
+  final Map<String, List<int>> _lastWindow = {};
 
   void undoLastPortion(String id) {
     final index = khatmat.indexWhere((element) => element.id == id);
@@ -159,9 +162,18 @@ class KhatmahController extends GetxController {
       }
       khatmah.lastReadPage = _lastPageBeforeFinish[id] ?? 0;
       // التراجع بيرجّع الورد كمان، فالحق يتسجل تاني.
-      khatmah.lastPortionDate = null;
-      khatmah.todayWardStart = null;
-      khatmah.todayWardEnd = null;
+      final prev = _lastWindow[id];
+      if (prev != null && prev[2] == 1) {
+        // كان فيه ورد متسجل النهاردة قبل الضغطة: نرجّعه زي ما كان.
+        khatmah.lastPortionDate = KhatmahModel.todayKey();
+        khatmah.todayWardStart = prev[0] == 0 ? null : prev[0];
+        khatmah.todayWardEnd = prev[1] == 0 ? null : prev[1];
+      } else {
+        khatmah.lastPortionDate = null;
+        khatmah.todayWardStart = null;
+        khatmah.todayWardEnd = null;
+      }
+      _lastWindow.remove(id);
       
       _lastAddedPages.remove(id);
       _lastPageBeforeFinish.remove(id);
@@ -216,14 +228,20 @@ class WardOutcome {
   /// عدد الصفحات اللي اتسجلت في الضغطة دي.
   final int pages;
 
-  /// حدود ورد النهاردة (من/إلى) بعد الضغطة.
+  /// الورد اللي اتسجل في الضغطة دي (من/إلى).
   final int start;
   final int end;
+
+  /// الورد الجديد اللي اتفتح بعدها.
+  final int nextStart;
+  final int nextEnd;
 
   const WardOutcome({
     required this.status,
     required this.pages,
     required this.start,
     required this.end,
+    required this.nextStart,
+    required this.nextEnd,
   });
 }

@@ -70,30 +70,31 @@ void main() {
     await tester.tap(find.text('أتممت الورد'));
     await tester.pump(const Duration(milliseconds: 300));
 
-    // بعد الضغط: الورد اتسجل، وحدوده اتجمّدت (٢٢ → ٤١) زي ما هي.
+    // بعد الضغط: الورد اللي فات اتسجل، واللي بعده اتفتح على طول.
+    final int perDay = controller.khatmat.first.pagesPerDay;
     expect(controller.khatmat.first.lastReadPage, 41);
-    expect(find.text('22'), findsOneWidget);
-    expect(find.text('41'), findsOneWidget);
-    expect(find.textContaining('اتسجل'), findsWidgets);
+    expect(controller.khatmat.first.todayWardEnd, 41 + perDay);
+    expect(find.text('42'), findsOneWidget);
+    expect(find.text((41 + perDay).toString()), findsOneWidget);
+    expect(find.textContaining('تم تسجيل'), findsWidgets);
 
-    // محاولة قراءة بعد نهاية الورد النهاردة: مرفوضة، والوقف ما بيتحركش.
+    // القراءة جوه الورد الجديد مسموحة وبتتسجل.
     for (var p = 42; p <= 50; p++) {
-      expect(controller.updateProgress('k1', p), isFalse);
+      expect(controller.updateProgress('k1', p), isTrue);
     }
     await tester.pump(const Duration(milliseconds: 300));
-    expect(controller.khatmat.first.lastReadPage, 41);
-    expect(find.text('22'), findsOneWidget);
-    expect(find.text('41'), findsOneWidget);
-    expect(find.text('50'), findsNothing);
+    expect(controller.khatmat.first.lastReadPage, 50);
+    // وبعد نهاية الورد الجديد ممنوعة.
+    expect(controller.updateProgress('k1', 41 + perDay + 1), isFalse);
 
-    // وضغطة تانية: رسالة صادقة إن كل اللي وصلته متسجل، من غير ما تقفز لورد بكرة.
-    // نقفل رسالة الضغطة الأولى قبل الضغطة التانية.
+    // وضغطة تانية في نفس اليوم: تسجل الورد الجديد وتفتح اللي بعده.
     ScaffoldMessenger.of(tester.element(find.byType(KhatmahScreen)))
         .clearSnackBars();
     await tester.pumpAndSettle();
     await tester.tap(find.text('أتممت الورد'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(controller.khatmat.first.lastReadPage, 41);
-    expect(find.textContaining('متسجل'), findsWidgets);
+    expect(controller.khatmat.first.lastReadPage, 41 + perDay);
+    expect(controller.khatmat.first.todayWardEnd, 41 + perDay * 2);
+    expect(find.textContaining('اتسجل ورد كمان'), findsWidgets);
   });
 }

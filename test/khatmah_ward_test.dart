@@ -45,55 +45,56 @@ void main() {
         'readPages': readPages ?? <int>[],
       };
 
-  test('«أتممت الورد» بيسجّل ورد واحد في اليوم', () async {
+  test('«أتممت الورد» بيسجّل الورد ويفتح اللي بعده في نفس اليوم', () async {
     await seed([khatmahMap()]);
     final c = KhatmahController();
     c.onInit();
     await Future<void>.delayed(const Duration(milliseconds: 150));
-    final target = c.khatmat.first.targetPageForToday;
+    final perDay = c.khatmat.first.pagesPerDay;
 
-    final first = c.finishTodayPortion('k1');
-    expect(first?.status, WardStatus.firstToday);
-    expect(c.khatmat.first.lastReadPage, target);
+    final first = c.finishTodayPortion('k1')!;
+    expect(first.status, WardStatus.firstToday);
+    expect(first.start, 1);
+    expect(first.end, perDay);
+    expect(first.nextStart, perDay + 1);
+    expect(first.nextEnd, perDay * 2);
+    expect(c.khatmat.first.lastReadPage, perDay);
     expect(c.khatmat.first.lastPortionDate, KhatmahModel.todayKey());
-    // حدود النهاردة اتجمّدت.
-    expect(c.khatmat.first.todayWardStart, 1);
-    expect(c.khatmat.first.todayWardEnd, target);
+    expect(c.khatmat.first.todayWardEnd, perDay * 2);
 
-    // نفس اليوم تاني: مفيش رفض، بس مفيش حاجة جديدة (وما يعدّيش لورد بكرة).
-    final again = c.finishTodayPortion('k1');
-    expect(again?.status, WardStatus.nothingNew);
-    expect(c.khatmat.first.lastReadPage, target);
+    final second = c.finishTodayPortion('k1')!;
+    expect(second.status, WardStatus.extraPages);
+    expect(second.start, perDay + 1);
+    expect(second.end, perDay * 2);
+    expect(second.nextEnd, perDay * 3);
+    expect(c.khatmat.first.lastReadPage, perDay * 2);
+    expect(c.khatmat.first.todayWardEnd, perDay * 3);
 
-    // بعد التراجع، يقدر يسجّل تاني.
-    c.undoLastPortion('k1');
-    expect(c.khatmat.first.lastPortionDate, isNull);
-    expect(c.khatmat.first.todayWardEnd, isNull);
-    expect(c.finishTodayPortion('k1')?.status, WardStatus.firstToday);
+    final third = c.finishTodayPortion('k1')!;
+    expect(third.start, perDay * 2 + 1);
+    expect(third.end, perDay * 3);
+    expect(c.khatmat.first.lastReadPage, perDay * 3);
+    expect(c.khatmat.first.readPages.contains(perDay * 3), isTrue);
   });
 
-  test('بعد الورد: مفيش تسجيل صفحات بعد نهاية ورد النهاردة', () async {
+  test('بعد «أتممت الورد»: القراءة مسموحة لحد نهاية الورد الجديد وبس',
+      () async {
     await seed([khatmahMap()]);
     final c = KhatmahController();
     c.onInit();
     await Future<void>.delayed(const Duration(milliseconds: 150));
 
     final ward = c.finishTodayPortion('k1')!;
-    expect(ward.status, WardStatus.firstToday);
-    final wardEnd = ward.end;
+    final int newCap = c.khatmat.first.todayWardEnd!;
+    expect(newCap, ward.nextEnd);
 
-    // أي صفحة بعد نهاية الورد النهاردة: مرفوضة، وما بتتحركش.
-    expect(c.updateProgress('k1', wardEnd + 1), isFalse);
-    expect(c.khatmat.first.lastReadPage, wardEnd);
-    expect(c.khatmat.first.readPages.contains(wardEnd + 1), isFalse);
-
-    // وحدود ورد النهاردة ثابتة زي ما هي.
-    expect(c.khatmat.first.todayWardStart, ward.start);
-    expect(c.khatmat.first.todayWardEnd, wardEnd);
-    expect(c.khatmat.first.wardEndShown(999), wardEnd);
-
-    // وضغطة تانية على «أتممت الورد» بتقول الحقيقة: كل اللي وصلته متسجل.
-    expect(c.finishTodayPortion('k1')?.status, WardStatus.nothingNew);
+    // جوه الورد الجديد: بتتسجل.
+    expect(c.updateProgress('k1', ward.end + 1), isTrue);
+    expect(c.updateProgress('k1', newCap), isTrue);
+    // وبعد نهايته: مرفوضة، والوقف ما بيتحركش.
+    expect(c.updateProgress('k1', newCap + 1), isFalse);
+    expect(c.khatmat.first.lastReadPage, newCap);
+    expect(c.khatmat.first.readPages.contains(newCap + 1), isFalse);
   });
 
   test('بكرة: ورد جديد بيفتح لوحده بعد ما اليوم يتغيّر', () async {
