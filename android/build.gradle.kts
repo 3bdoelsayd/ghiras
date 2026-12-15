@@ -37,6 +37,15 @@ subprojects {
             if (android.namespace == null) {
                 android.namespace = "com.ghiras.${project.name.replace("-", "_").replace(":", "_")}"
             }
+
+            // بلجنات قديمة (زي perfect_volume_control) بتـcompile على SDK قديم،
+            // وده بيوقف verifyReleaseResources بـ
+            // "resource android:attr/lStar not found". بنرفع الـcompileSdk
+            // بتاعها لـ36 بدل ما نعدّل الباكدج نفسه.
+            val pluginSdk = android.compileSdkVersion?.removePrefix("android-")?.toIntOrNull() ?: 0
+            if (pluginSdk in 1..35) {
+                android.compileSdkVersion(36)
+            }
         }
     }
 }
