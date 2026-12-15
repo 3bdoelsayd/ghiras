@@ -115,6 +115,17 @@ void main() async {
   }
   if (!Get.isRegistered<AudioPlayer>()) {
     Get.put(AudioPlayer(), permanent: true);
+    // التلاوة لما تخلص: بنوقف التشغيل فورًا. مع androidStopForegroundOnPause
+    // = false الخدمة بتفضل foreground ماسكة partial wake lock لحد ما حد
+    // يوقف بنفسه، فمن غير السطر ده موبايل سايبه سورة خلصت يفضل ماسك wake lock
+    // طول الليل. الإيقاف بيرجّع الخدمة والإشعار والـwake lock.
+    audioPlayer.processingStateStream.listen((state) {
+      if (state == ProcessingState.completed) {
+        audioPlayer.stop().catchError((Object e) {
+          debugPrint('stop after completion failed: $e');
+        });
+      }
+    });
   }
 
   if (!Get.isRegistered<MushafController>()) {

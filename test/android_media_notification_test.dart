@@ -70,6 +70,11 @@ void main() {
     });
   });
 
+  test('التشغيل بيتوقف لما التلاوة تخلص (تفكيك الـwake lock)', () {
+    expect(mainDart.contains('ProcessingState.completed'), isTrue);
+    expect(mainDart.contains('audioPlayer.stop()'), isTrue);
+  });
+
   test('الخدمة تفضل foreground وقت الـpause', () {
     expect(mainDart.contains('androidStopForegroundOnPause: false'), isTrue);
     expect(mainDart.contains('androidNotificationOngoing: true'), isTrue);
