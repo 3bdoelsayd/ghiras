@@ -109,7 +109,9 @@ class NotificationService extends GetxService {
       await androidImplementation?.createNotificationChannel(prayerChannel);
 
       const AndroidInitializationSettings initializationSettingsAndroid =
-          AndroidInitializationSettings('@mipmap/launcher_icon');
+          // أيقونة شريط الحالة لازم أحادية اللون: أيقونة التطبيق الملوّنة
+          // بتطلع مربع أبيض في الشريط، والافتراضي في فلاتر كان شعار فلاتر.
+          AndroidInitializationSettings('@drawable/ic_stat_ghiras');
 
       const DarwinInitializationSettings initializationSettingsDarwin =
           DarwinInitializationSettings(

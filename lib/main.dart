@@ -47,7 +47,20 @@ void main() async {
     await JustAudioBackground.init(
       androidNotificationChannelId: 'com.ryanheise.bg_audio.channel.audio',
       androidNotificationChannelName: 'تلاوة القرآن الكريم',
+      androidNotificationChannelDescription:
+          'التحكم في تشغيل القرآن من الستارة وشاشة القفل',
       androidNotificationOngoing: true,
+      // أيقونة شريط الحالة لازم تكون أحادية اللون؛ الافتراضي في البلجن
+      // mipmap/ic_launcher وكانت لسه أيقونة فلاتر الافتراضية.
+      androidNotificationIcon: 'drawable/ic_stat_ghiras',
+      notificationColor: Color(0xFF1B4332),
+      // السبب الحقيقي لتوقف الصوت بعد قفل الشاشة: من أندرويد 12 ممنوع على
+      // التطبيق يرجّع خدمته للـforeground وهو في الخلفية. بالقيمة الافتراضية
+      // (true) الخدمة بتخرج من الـforeground عند أول pause — ومقاطعة الصوت
+      // وقت القفل بتعمل pause — وبعدها مش بتقدر ترجع، فالنظام بيقتل العملية
+      // والصوت بيقف. false يعني الخدمة تفضل foreground والـwake lock متماسك
+      // طول ما فيه تشغيل، والتشغيل يكمّل لحد ما المستخدم يوقفه بنفسه.
+      androidStopForegroundOnPause: false,
     );
 
     final session = await AudioSession.instance;
