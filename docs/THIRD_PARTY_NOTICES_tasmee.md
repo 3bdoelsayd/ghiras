@@ -51,18 +51,13 @@ Files in `assets/quran_lab/`:
   the models and data artifacts, and the NPL text itself covers "data artifacts, token
   lexicon, generated labels".
 
-## 3. Surah-name banner SVGs — MIT
+## 3. Surah-name banner — drawn in code, no asset
 
-Files: `assets/images/surahSvgBanner.svg`, `assets/images/surahSvgBannerDark.svg`
-(48 KB each).
-
-- Source: `quran_library 5.3.1`, `assets/svg/`, same repository and tag as §1.
-- Licence: **MIT**, as package artwork. The package's own NOTICE carves out only the
-  QCF fonts and tafsir/translation files obtained from QUL/KFGQPC; these banners are
-  neither, and they carry no separate licence header.
-- Caveat recorded honestly: the SVG depicts mushaf banner artwork and the package
-  states no separate provenance for it. If a later release ships it under different
-  terms, it is a one-file swap.
+The first attempt used two SVGs from `quran_library 5.3.1` (`assets/svg/`). They were
+removed: their colours could not be brought into the reference palette without
+flattening the artwork. The frame is now drawn by
+`lib/features/quran/widgets/ornate_surah_frame.dart` with no third-party asset at all,
+so nothing from upstream is shipped for it.
 
 ## 4. ASR model — NPL, not bundled
 
