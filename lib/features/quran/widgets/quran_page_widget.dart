@@ -10,6 +10,7 @@ import '../../../core/utils/font_service.dart';
 import '../../../core/constants/app_colors.dart';
 import '../logic/tasmee_controller.dart';
 import 'ayah_options_sheet.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class QuranPageWidget extends StatefulWidget {
   final int pageNumber;
@@ -170,13 +171,11 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
               color: AppColors.primary,
             ),
           ),
-          Text(
-            surahName,
-            style: TextStyle(
-              fontSize: 12,
-              fontFamily: 'cairo',
-              color: AppColors.primary,
-            ),
+          _ornateFrame(
+            name: surahName,
+            isDark: isDark,
+            height: 24,
+            fontSize: 11,
           ),
         ],
       ),
@@ -341,25 +340,58 @@ class _QuranPageWidgetState extends State<QuranPageWidget> {
   // ─── Surah Banner ─────────────────────────────────────────────────────────
 
   Widget _buildSurahBanner(String name, bool isDark) {
-    return Container(
-      width: double.infinity,
+    return _ornateFrame(
+      name: name,
+      isDark: isDark,
       height: 48,
-      margin: const EdgeInsets.symmetric(vertical: 2),
-      decoration: const BoxDecoration(
-        image: DecorationImage(
-          image: AssetImage('assets/images/888-02.png'),
-          fit: BoxFit.fill,
-        ),
-      ),
-      child: Center(
-        child: Text(
-          'سُورَةُ $name',
-          style: TextStyle(
-            fontFamily: 'cairo',
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : AppColors.gold,
-          ),
+      fontSize: 18,
+      label: 'سُورَةُ ',
+    );
+  }
+
+  /// إطار اسم السورة بشكل مصحف المدينة: SVG خفيف (~48KB) في الأصول،
+  /// بيتكبّر بنسبة أبعاده الأصلية (373x39) فما بيتشوّهش زي الصورة
+  /// الممدودة اللي كانت قبل كده، وما بيضيفش أي خط جديد.
+  Widget _ornateFrame({
+    required String name,
+    required bool isDark,
+    required double height,
+    required double fontSize,
+    String label = '',
+  }) {
+    return SizedBox(
+      height: height,
+      child: AspectRatio(
+        aspectRatio: 373 / 39,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            SvgPicture.asset(
+              isDark
+                  ? 'assets/images/surahSvgBannerDark.svg'
+                  : 'assets/images/surahSvgBanner.svg',
+              fit: BoxFit.fill,
+              excludeFromSemantics: true,
+            ),
+            Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: height * 0.55),
+                child: Text(
+                  '$label$name',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'cairo',
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.bold,
+                    height: 1.0,
+                    color: isDark ? Colors.white : AppColors.gold,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
