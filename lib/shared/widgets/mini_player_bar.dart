@@ -3,12 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:audio_video_progress_bar/audio_video_progress_bar.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../../core/constants/app_colors.dart';
 import '../../features/quran/logic/player_bloc/player_bloc_bloc.dart';
 import '../../features/quran/logic/player_bar_bloc/player_bar_bloc.dart';
 import '../../core/helpers/hive_helper.dart';
 import '../../core/services/sleep_timer_service.dart';
+import 'reciter_photo.dart';
 import 'sleep_timer_dialog.dart';
 import 'package:ghiras/main.dart';
 import 'package:get/get.dart';
@@ -61,22 +61,20 @@ class MiniPlayerBar extends StatelessWidget {
                       child: Row(
                         children: [
                           // صورة القارئ
-                          Container(
-                            width: thumbSize,
-                            height: thumbSize,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(10.r),
-                              image: photoUrl != null 
-                                ? DecorationImage(
-                                    image: CachedNetworkImageProvider(photoUrl),
-                                    fit: BoxFit.cover,
-                                  )
-                                : null,
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10.r),
+                            child: SizedBox.square(
+                              dimension: thumbSize,
+                              child: ColoredBox(
+                                color: AppColors.primary.withOpacity(0.1),
+                                child: ReciterPhoto(
+                                  cachedUrl: photoUrl,
+                                  placeholder: ReciterPhotoPlaceholder(
+                                      color: AppColors.primary,
+                                      size: isTablet ? 20.0 : 20.sp),
+                                ),
+                              ),
                             ),
-                            child: photoUrl == null 
-                              ? Icon(Icons.person_rounded, color: AppColors.primary, size: isTablet ? 20.0 : 20.sp)
-                              : null,
                           ),
                           SizedBox(width: isTablet ? 12 : 10.w),
                           
