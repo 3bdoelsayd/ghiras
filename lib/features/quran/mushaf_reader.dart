@@ -142,6 +142,10 @@ class _MushafReaderState extends State<MushafReader>
     final active = _currentKhatmah;
     if (active != null) {
       Get.find<KhatmahController>().noteReadingPosition(active.id, newPage);
+    } else if (Get.isRegistered<KhatmahController>()) {
+      // قراءة حرة (فهرس السور، الأجزاء، آخر قراءة): الصفحة بتتسجل في عدّاد
+      // «صفحات مقروءة» بس، والختمة ما بتتلمسش خالص.
+      Get.find<KhatmahController>().noteFreeReadingPage(newPage);
     }
 
     Get.find<MushafController>().onPageChanged(index);
