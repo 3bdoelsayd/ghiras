@@ -49,13 +49,30 @@ class PrayerService extends GetxController with WidgetsBindingObserver {
 
   DateTime? _lastTravelAttempt;
 
+  /// إحداثيات افتراضية (القاهرة) لما ما فيش أي موقع محفوظ: المواقيت تتعرض
+  /// فورًا بدل ما الشاشة تستنى GPS.
+  static const double _defaultLat = 30.0444;
+  static const double _defaultLng = 31.2357;
+  static const String _defaultCityLabel = 'القاهرة (موقع افتراضي)';
+
   @override
   void onInit() {
     super.onInit();
     WidgetsBinding.instance.addObserver(this);
-    updateSettings();
-    // أول ما يفتح التطبيق: نشوف لو المكان اتغير (بحد أدنى بين المحاولات).
-    followTravel();
+    // أول frame ما بيستناش GPS ولا إشعارات: كل شغل الموقع والإشعارات بيتحرك
+    // بعد ما الشاشة تترسم، عشان الإقلاع ما يتعلّقش لو GPS بطيء أو مرفوض.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(startup());
+    });
+  }
+
+  /// شغل الإقلاع: المواقيت تتعرض فورًا من آخر موقع محفوظ (أو القاهرة لو
+  /// مفيش)، وبعدين قراءة موقع جديدة وتتبّع السفر وجدول إشعارات النهاردة —
+  /// كل ده برّه مسار أول frame.
+  Future<void> startup() async {
+    await updateSettings();
+    await followTravel();
+    await _ensureTodaySchedule();
   }
 
   @override
@@ -75,10 +92,12 @@ class PrayerService extends GetxController with WidgetsBindingObserver {
     try {
       isLoading.value = true;
 
-      bool useManual = _settingsBox.get('useManualLocation', defaultValue: false);
+      final bool useManual =
+          _settingsBox.get('useManualLocation', defaultValue: false);
       double? lat;
       double? lng;
       String? cityName;
+      bool needsFix = false;
 
       if (useManual) {
         lat = _settingsBox.get('manualLat');
@@ -88,57 +107,97 @@ class PrayerService extends GetxController with WidgetsBindingObserver {
         // معروف وبنقول للمستخدم يختار مكانه على الخريطة.
         manualNeedsPick.value = lat == null || lng == null;
         if (manualNeedsPick.value) {
-          lat = _settingsBox.get('lastLat') ?? 30.0444;
-          lng = _settingsBox.get('lastLng') ?? 31.2357;
-          cityName = _settingsBox.get('lastCity') ?? 'القاهرة (موقع افتراضي)';
+          lat = _settingsBox.get('lastLat') ?? _defaultLat;
+          lng = _settingsBox.get('lastLng') ?? _defaultLng;
+          cityName = _settingsBox.get('lastCity') ?? _defaultCityLabel;
         }
       } else {
         manualNeedsPick.value = false;
-      }
-
-      if (!useManual) {
         lat = _settingsBox.get('lastLat');
         lng = _settingsBox.get('lastLng');
         cityName = _settingsBox.get('lastCity');
 
         final DateTime? fixedAt = DateTime.tryParse(
             (_settingsBox.get('lastFixedAt', defaultValue: '') as String?) ?? '');
-        // الموقع المحفوظ ليه صلاحية: بعدها بنحاول نقراه من جديد بدل ما
-        // المواقيت تفضل على إحداثيات قديمة.
-        if (lat == null || lng == null || LocationService.isStale(fixedAt)) {
-          final fix = await _gateway.fix();
-          if (fix != null) {
-            final name = await _gateway.nameFor(fix.lat, fix.lng);
-            lat = fix.lat;
-            lng = fix.lng;
-            if (name != null && name.label.isNotEmpty) cityName = name.label;
-            _settingsBox.put('lastLat', lat);
-            _settingsBox.put('lastLng', lng);
-            _settingsBox.put('lastFixedAt', _now.toIso8601String());
-            if (name != null && name.label.isNotEmpty) {
-              _settingsBox.put('lastCity', name.label);
-            }
-            if (name != null && name.country.isNotEmpty) {
-              _settingsBox.put('lastCountry', name.country);
-            }
-            placeStale.value = false;
-          } else if (lat == null || lng == null) {
-            // مفيش إذن ومفيش إحداثيات محفوظة: بنفضل على القاهرة، بس
-            // الاسم بيقول إنها مش موقع المستخدم الحقيقي.
-            lat = 30.0444;
-            lng = 31.2357;
-            cityName = 'القاهرة (موقع افتراضي)';
-          }
+        // الموقع المحفوظ ليه صلاحية: لو قديم أو مش موجود، بنعرض المواقيت
+        // بيه برضه فورًا (أو بالقاهرة لو مفيش)، والقراءة الجديدة بتيجي بعد
+        // أول frame — الإقلاع ما بيستناش GPS أبدًا.
+        needsFix =
+            lat == null || lng == null || LocationService.isStale(fixedAt);
+        if (lat == null || lng == null) {
+          lat = _defaultLat;
+          lng = _defaultLng;
+          cityName = cityName ?? _defaultCityLabel;
+          placeStale.value = true;
         }
       }
 
-      currentCity.value = cityName ?? 'القاهرة (موقع افتراضي)';
-      await _calculatePrayerTimes(lat!, lng!);
+      currentCity.value = cityName ?? _defaultCityLabel;
+      // فورًا: من غير GPS ومن غير إعادة جدولة إشعارات.
+      final double resolvedLat = lat ?? _defaultLat;
+      final double resolvedLng = lng ?? _defaultLng;
+      await _calculatePrayerTimes(resolvedLat, resolvedLng, reschedule: false);
       _updateNextPrayer();
+      isLoading.value = false;
+
+      if (needsFix) {
+        await _refreshFix();
+      }
     } catch (e) {
       debugPrint("Prayer Update Error: $e");
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  /// قراءة موقع جديدة: بتتنادى بعد أول frame (أو لما المستخدم يطلب تحديث)،
+  /// مش على مسار الإقلاع. بتحدّث المكان والاسم والمواقيت، وبعدها بس بتتأكد
+  /// من جدول إشعارات النهاردة.
+  Future<bool> _refreshFix() async {
+    if (_settingsBox.get('useManualLocation', defaultValue: false) == true) {
+      return false;
+    }
+    final now = _now;
+    // عشان followTravel ما يقراش الموقع تاني في نفس الإقلاع.
+    _lastTravelAttempt = now;
+
+    final fix = await _gateway.fix();
+    if (fix == null) {
+      // مفيش صلاحية أو القراءة فشلت: بنفضل على آخر مكان معروف مع تنبيه.
+      placeStale.value = true;
+      return false;
+    }
+    if (fix.accuracyM > maxUsefulAccuracyMeters) return false;
+
+    final name = await _gateway.nameFor(fix.lat, fix.lng);
+    _settingsBox.put('lastLat', fix.lat);
+    _settingsBox.put('lastLng', fix.lng);
+    _settingsBox.put('lastFixedAt', now.toIso8601String());
+    if (name != null && name.label.isNotEmpty) {
+      _settingsBox.put('lastCity', name.label);
+      currentCity.value = name.label;
+    }
+    if (name != null && name.country.isNotEmpty) {
+      _settingsBox.put('lastCountry', name.country);
+    }
+    placeStale.value = false;
+
+    await _calculatePrayerTimes(fix.lat, fix.lng, reschedule: false);
+    _updateNextPrayer();
+    await _ensureTodaySchedule();
+    return true;
+  }
+
+  /// جدول إشعارات النهاردة: بيتأكد بعد أول frame وبس لو ناقص فعلاً — مش كل
+  /// إقلاع، عشان الإقلاع ما يستناش عشرات رحلات platform channel.
+  Future<void> _ensureTodaySchedule() async {
+    if (!Get.isRegistered<NotificationService>()) return;
+    try {
+      final service = Get.find<NotificationService>();
+      if (await service.hasScheduleForToday()) return;
+      await _rescheduleAllNotifications();
+    } catch (e) {
+      debugPrint('Today schedule check failed: $e');
     }
   }
 
@@ -232,7 +291,8 @@ class PrayerService extends GetxController with WidgetsBindingObserver {
     await updateSettings();
   }
 
-  Future<void> _calculatePrayerTimes(double lat, double lng) async {
+  Future<void> _calculatePrayerTimes(double lat, double lng,
+      {bool reschedule = true}) async {
     final coordinates = Coordinates(lat, lng);
     
     String methodKey = _settingsBox.get('calculationMethod', defaultValue: "muslim_world_league");
@@ -252,8 +312,11 @@ class PrayerService extends GetxController with WidgetsBindingObserver {
     final date = DateComponents.from(_now);
     prayerTimes.value = PrayerTimes(coordinates, date, params);
 
-    // إلغاء كافة الإشعارات القديمة وإعادة جدولتها بشكل متسلسل مع انتظار التنفيذ
-    await _rescheduleAllNotifications();
+    // إعادة الجدولة بتتنادى بس لما تكون مطلوبة (تغيير إعدادات/سفر)، مش على
+    // مسار أول frame.
+    if (reschedule) {
+      await _rescheduleAllNotifications();
+    }
   }
 
   Future<void> _rescheduleAllNotifications() async {
