@@ -49,7 +49,7 @@ void main() async {
       androidNotificationChannelName: 'تلاوة القرآن الكريم',
       androidNotificationChannelDescription:
           'التحكم في تشغيل القرآن من الستارة وشاشة القفل',
-      androidNotificationOngoing: true,
+      androidNotificationOngoing: false,
       // أيقونة شريط الحالة لازم تكون أحادية اللون؛ الافتراضي في البلجن
       // mipmap/ic_launcher وكانت لسه أيقونة فلاتر الافتراضية.
       androidNotificationIcon: 'drawable/ic_stat_ghiras',
