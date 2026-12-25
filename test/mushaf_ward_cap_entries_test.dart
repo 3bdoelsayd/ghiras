@@ -14,11 +14,12 @@ import 'package:ghiras/features/khatmah/logic/khatmah_controller.dart';
 import 'package:ghiras/features/quran/data/quran_database_service.dart';
 import 'package:ghiras/features/quran/mushaf_reader.dart';
 
-/// حد ورد النهاردة لازم يطبّق على **كل** مداخل المصحف، مش على اللي جاي من
-/// كارت الختمة بس:
-///   • كارت الختمة (بـ khatmahId)     → test/khatmah_reader_wardcap_test.dart
-///   • /mushaf و /mushaf/50 (فهرس السور) → هنا
-///   • «متابعة آخر قراءة» من الإعدادات → هنا
+/// مداخل المصحف اللي **مش** جلسة ختمة (فهرس السور، الأجزاء، آخر قراءة،
+/// /mushaf) قراءة حرة: بتفتح الصفحة اللي اتطلبت بالظبط، من غير قفل عند نهاية
+/// ورد النهاردة، ومن غير ما تلمس الختمة.
+///
+///   • قفل ورد النهاردة جوه جلسة الختمة (بـ khatmahId) → test/khatmah_reader_wardcap_test.dart
+///   • المداخل الحرة (الفهرس / آخر قراءة) → هنا
 class _SilentNotifications extends NotificationService {
   @override
   void onInit() {}
@@ -116,7 +117,7 @@ void main() {
       };
 
   Future<void> pumpReader(WidgetTester tester, int initialPage,
-      {String? khatmahId}) async {
+      {String? khatmahId, bool resume = false}) async {
     tester.view.physicalSize = const Size(412 * 3, 915 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -124,7 +125,8 @@ void main() {
     await tester.pumpWidget(GetMaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData(fontFamily: 'Cairo', useMaterial3: true),
-      home: MushafReader(initialPage: initialPage, khatmahId: khatmahId),
+      home: MushafReader(
+          initialPage: initialPage, khatmahId: khatmahId, resume: resume),
     ));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.runAsync(
@@ -148,45 +150,74 @@ void main() {
     });
   }
 
-  testWidgets('فهرس السور (/mushaf/50): بيتقص على نهاية ورد النهاردة',
+  testWidgets('فهرس السور (/mushaf/50): بيفتح السورة نفسها مش صفحة الختمة',
       (tester) async {
     await seed(tester, wardToday());
     // فهرس السور بيروح للصفحة اللي فيها السورة — هنا ٥٠، بعد نهاية الورد.
     await pumpReader(tester, 50);
 
     final pageView = tester.widget<PageView>(find.byType(PageView).first);
-    expect(pageView.childrenDelegate.estimatedChildCount, wardEnd,
-        reason: 'حد الورد لازم يطبّق من فهرس السور كمان');
-    // وفتح على ٤١ مش ٥٠.
-    expect(find.textContaining('صفحة 41'), findsOneWidget);
-    expect(find.textContaining('صفحة 50'), findsNothing);
+    expect(pageView.childrenDelegate.estimatedChildCount, 604,
+        reason: 'الفهرس قراءة حرة: مفيش قفل عند نهاية ورد النهاردة');
+    expect(find.textContaining('صفحة 50'), findsOneWidget);
+    expect(find.textContaining('صفحة 41'), findsNothing);
   });
 
-  testWidgets('/mushaf من غير رقم: بيقفل عند حد الورد', (tester) async {
+  testWidgets('قراءة سورة من الفهرس ما بتلمسش الختمة', (tester) async {
     await seed(tester, wardToday());
-    await pumpReader(tester, 1);
+    final int readBefore = controller.khatmat.first.readPages.length;
+
+    await pumpReader(tester, 50);
+    // نقلب لصفحة ٥١ كمان، وبعدها نرجع.
+    await tester.fling(
+        find.byType(PageView).first, const Offset(-400, 0), 1200);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 600)));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(controller.khatmat.first.lastSeenPage, isNull,
+        reason: 'موقع الختمة ما بيتحركش من قراءة سورة برّه الختمة');
+    expect(controller.khatmat.first.lastReadPage, wardEnd);
+    expect(controller.khatmat.first.readPages.contains(50), isFalse);
+    expect(controller.khatmat.first.readPages.contains(51), isFalse);
+    expect(controller.khatmat.first.readPages.length, readBefore);
+    expect(controller.khatmat.first.todayWardEnd, wardEnd);
+  });
+
+  testWidgets('/mushaf من غير رقم: بيفتح آخر صفحة وقف عليها من غير قفل',
+      (tester) async {
+    await seed(tester, wardToday());
+    await tester.runAsync(() async {
+      await Hive.box('settings').put('last_quran_page', 60);
+    });
+
+    await pumpReader(tester, 1, resume: true);
 
     final pageView = tester.widget<PageView>(find.byType(PageView).first);
-    expect(pageView.childrenDelegate.estimatedChildCount, wardEnd);
+    expect(pageView.childrenDelegate.estimatedChildCount, 604);
+    expect(find.textContaining('صفحة 60'), findsOneWidget);
   });
 
-  testWidgets('«متابعة آخر قراءة» (صفحة ٦٠): بتقف عند حد الورد',
+  testWidgets('«متابعة آخر قراءة» (صفحة ٦٠): بتفتح ٦٠ مش حد الورد',
       (tester) async {
     await seed(tester, wardToday());
     await pumpReader(tester, 60);
 
     final pageView = tester.widget<PageView>(find.byType(PageView).first);
-    expect(pageView.childrenDelegate.estimatedChildCount, wardEnd);
-    expect(find.textContaining('صفحة 41'), findsOneWidget);
+    expect(pageView.childrenDelegate.estimatedChildCount, 604);
+    expect(find.textContaining('صفحة 60'), findsOneWidget);
+    expect(find.textContaining('صفحة 41'), findsNothing);
   });
 
-  testWidgets('ورد النهاردة لسه ما اتسجلش: الحد هو هدف اليوم (٤١)',
+  testWidgets('ورد النهاردة لسه ما اتسجلش: الفهرس برضه مفتوح لآخر المصحف',
       (tester) async {
     await seed(tester, wardNotRecorded());
-    await pumpReader(tester, 1);
+    await pumpReader(tester, 50);
 
     final pageView = tester.widget<PageView>(find.byType(PageView).first);
-    expect(pageView.childrenDelegate.estimatedChildCount, 41);
+    expect(pageView.childrenDelegate.estimatedChildCount, 604);
+    expect(find.textContaining('صفحة 50'), findsOneWidget);
   });
 
   testWidgets('مفيش ختمة شغالة: المصحف مفتوح لآخره (٦٠٤)', (tester) async {
