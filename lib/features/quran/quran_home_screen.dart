@@ -35,11 +35,19 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _settingsBox = Hive.box('settings');
-    _lastPage = _settingsBox.get('last_quran_page');
+    _lastPage = _readLastPage();
 
     if (!Get.isRegistered<MushafController>()) {
       Get.put(MushafController(), permanent: true);
     }
+  }
+
+  /// آخر صفحة محفوظة: بتتقص على ١..٦٠٤، لأن أي رقم بره المدى بيرمي في
+  /// مكتبة القرآن ويوقّع الشاشة.
+  int? _readLastPage() {
+    final raw = _settingsBox.get('last_quran_page');
+    if (raw is! int) return null;
+    return raw.clamp(1, 604);
   }
 
   void _navigateToPage(int page) {
@@ -132,7 +140,7 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
                     juzPages: _juzStartPages,
                     onRefresh: () {
                       setState(() {
-                        _lastPage = _settingsBox.get('last_quran_page');
+                        _lastPage = _readLastPage();
                       });
                     },
                   ),
