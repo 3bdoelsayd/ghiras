@@ -421,7 +421,9 @@ class SettingsScreen extends StatelessWidget {
                 icon: Icons.bookmarks_rounded,
                 iconColor: Colors.blue,
                 onTap: () {
-                  final lastPage = controller.box.get('last_quran_page', defaultValue: 1);
+                  final rawPage = controller.box.get('last_quran_page', defaultValue: 1);
+                  final int lastPage =
+                      (rawPage is int ? rawPage : 1).clamp(1, 604);
                   context.push('${AppRouter.mushaf}/$lastPage');
                 }
             ),
