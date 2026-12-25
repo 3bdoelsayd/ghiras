@@ -53,6 +53,45 @@ class KhatmahController extends GetxController {
     }
   }
 
+  /// مفتاح الصفحات اللي اتقرأت برّه الختمة في اليوم الحالي.
+  static const String freeReadingDayKey = 'free_read_pages_day';
+
+  /// صفحة اتقرأت برّه الختمة (فهرس السور، الأجزاء، آخر قراءة): بتتسجل في
+  /// عدّاد «صفحات مقروءة» التراكمي، وكل صفحة بتتحسب مرة واحدة في اليوم —
+  /// فالتقليب ورا وقدّام ما بيضخّمش الرقم، وقراءة نفس السورة يوم تاني بتتحسب.
+  ///
+  /// الختمة نفسها ما بتتلمسش: لا `readPages` ولا `lastReadPage` ولا ورد
+  /// النهاردة.
+  bool noteFreeReadingPage(int page) {
+    if (!Hive.isBoxOpen('settings')) return false;
+    final box = Hive.box('settings');
+    final int target = page.clamp(1, 604);
+    final String today = KhatmahModel.todayKey();
+
+    String day = '';
+    final List<int> pages = <int>[];
+    final raw = box.get(freeReadingDayKey);
+    if (raw is Map) {
+      day = (raw['day'] ?? '').toString();
+      final saved = raw['pages'];
+      if (saved is List) {
+        for (final p in saved) {
+          if (p is num) pages.add(p.toInt());
+        }
+      }
+    }
+
+    final bool sameDay = day == today;
+    if (sameDay && pages.contains(target)) return false;
+    final List<int> updated = sameDay ? pages : <int>[];
+    updated.add(target);
+    box.put(freeReadingDayKey, {'day': today, 'pages': updated});
+
+    final int current = box.get(pagesTotalKey, defaultValue: 0) as int;
+    box.put(pagesTotalKey, (current + 1).clamp(0, 1 << 30));
+    return true;
+  }
+
   void _bumpCounters({int pages = 0, int wards = 0}) {
     final box = _settingsBox;
     if (pages != 0) {
