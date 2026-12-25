@@ -62,7 +62,8 @@ void main() {
     final s = PrayerService(gateway: gateway)
       ..fixedNow = DateTime(2026, 12, 12, 14, 0);
     s.onInit();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    // الشغل بقى بعد أول frame، فبنشغّله بنفسه في الاختبار.
+    await s.startup();
     return s;
   }
 
