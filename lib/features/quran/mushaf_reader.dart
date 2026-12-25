@@ -42,8 +42,9 @@ class _MushafReaderState extends State<MushafReader>
   @override
   void initState() {
     super.initState();
-    // المصحف ٦٠٤ صفحات، والقفل عند نهاية ورد النهاردة: أي مدخل (فهرس السور،
-    // آخر قراءة، /mushaf/50) بيتقص على حد الورد برضه.
+    // المصحف ٦٠٤ صفحات، والقفل عند نهاية ورد النهاردة بيخص جلسة الختمة بس
+    // (اللي بتيجي بـ khatmahId من شاشة الختمة). أي مدخل تاني — فهرس السور،
+    // الأجزاء، آخر قراءة، /mushaf/50 — بيفتح الصفحة اللي اتطلبت بالظبط.
     _settingsBox = Hive.box('settings');
     _currentPage = (widget.resume ? _resumePage() : widget.initialPage)
         .clamp(1, _wardCapPage ?? 604);
@@ -72,23 +73,26 @@ class _MushafReaderState extends State<MushafReader>
     super.dispose();
   }
 
-  /// الختمة اللي بنشتغل عليها: اللي جاي من كارتها، أو الختمة الشغالة لو
-  /// المصحف اتفتح من أي مدخل تاني (فهرس السور، آخر قراءة، /mushaf).
+  /// الختمة اللي بنشتغل عليها: بس الختمة اللي جاية من كارتها/شاشتها.
+  ///
+  /// المصحف اللي بيتفتح من غير `khatmahId` (فهرس السور، الأجزاء، آخر قراءة،
+  /// /mushaf) قراءة حرة: بيفتح السورة اللي اختارها من أولها، ومفيش قفل عند
+  /// نهاية ورد النهاردة، ومفيش تسجيل لموقع الختمة — عشان قراءة سورة تانية
+  /// ما تسحبوش لصفحة الختمة ولا تأثر فيها.
   KhatmahModel? get _currentKhatmah {
+    if (widget.khatmahId == null) return null;
     if (!Get.isRegistered<KhatmahController>()) return null;
     final controller = Get.find<KhatmahController>();
-    if (widget.khatmahId != null) {
-      final index =
-          controller.khatmat.indexWhere((k) => k.id == widget.khatmahId);
-      return index == -1 ? null : controller.khatmat[index];
-    }
-    return controller.activeKhatmah;
+    final index =
+        controller.khatmat.indexWhere((k) => k.id == widget.khatmahId);
+    return index == -1 ? null : controller.khatmat[index];
   }
 
-  /// آخر صفحة مسموح بيها النهاردة = نهاية ورد النهاردة.
+  /// آخر صفحة مسموح بيها النهاردة = نهاية ورد النهاردة — جوه جلسة الختمة بس.
   ///
   /// الورد علامة على حصة اليوم، والقفل ده هو اللي بيوقّفه عند حصته. بكرة
   /// `targetPageForToday` بيتحرك لوحده فيفتح ورد جديد (٤٢ → ٦١ ...).
+  /// برّه جلسة الختمة بيرجع null، فالمصحف بيبقى مفتوح لآخره (٦٠٤).
   int? get _wardCapPage {
     final khatmah = _currentKhatmah;
     if (khatmah == null) return null;
