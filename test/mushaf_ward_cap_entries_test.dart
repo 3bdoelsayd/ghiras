@@ -134,8 +134,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  Future<void> seed(WidgetTester tester, Map<String, dynamic> map) async {
+  Future<void> seed(WidgetTester tester, Map<String, dynamic> map,
+      {int? lastQuranPage}) async {
     await tester.runAsync(() async {
+      if (lastQuranPage != null) {
+        await Hive.box('settings').put('last_quran_page', lastQuranPage);
+      }
       await Hive.box('khatmah_box').put('khatmat_list', [map]);
       if (Get.isRegistered<KhatmahController>()) {
         Get.delete<KhatmahController>(force: true);
@@ -168,13 +172,15 @@ void main() {
     final int readBefore = controller.khatmat.first.readPages.length;
 
     await pumpReader(tester, 50);
-    // نقلب لصفحة ٥١ كمان، وبعدها نرجع.
+    // نقلب لصفحة ٥١ كمان، وبعدها نرجع. (مفيش pumpAndSettle: القارئ فيه
+    // حاجات بتفضل شغالة فالتقليب ما بيستقرّش.)
     await tester.fling(
         find.byType(PageView).first, const Offset(-400, 0), 1200);
-    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 600)));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(controller.khatmat.first.lastSeenPage, isNull,
         reason: 'موقع الختمة ما بيتحركش من قراءة سورة برّه الختمة');
@@ -183,20 +189,6 @@ void main() {
     expect(controller.khatmat.first.readPages.contains(51), isFalse);
     expect(controller.khatmat.first.readPages.length, readBefore);
     expect(controller.khatmat.first.todayWardEnd, wardEnd);
-  });
-
-  testWidgets('/mushaf من غير رقم: بيفتح آخر صفحة وقف عليها من غير قفل',
-      (tester) async {
-    await seed(tester, wardToday());
-    await tester.runAsync(() async {
-      await Hive.box('settings').put('last_quran_page', 60);
-    });
-
-    await pumpReader(tester, 1, resume: true);
-
-    final pageView = tester.widget<PageView>(find.byType(PageView).first);
-    expect(pageView.childrenDelegate.estimatedChildCount, 604);
-    expect(find.textContaining('صفحة 60'), findsOneWidget);
   });
 
   testWidgets('«متابعة آخر قراءة» (صفحة ٦٠): بتفتح ٦٠ مش حد الورد',
