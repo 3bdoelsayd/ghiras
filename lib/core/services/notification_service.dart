@@ -48,6 +48,25 @@ class NotificationService extends GetxService {
 
   /// محاولة تانية جوه نفس الجلسة (بعد فشل التهيئة). بتتنادى لما المستخدم
   /// يفتح إعدادات الإشعارات أو يدوس «فعّل الإشعارات».
+  /// جدول صلوات النهاردة موجود فعلاً؟ بيتسأل بعد أول frame عشان ما نعيدش
+  /// جدولة كل الإشعارات مع كل فتح للتطبيق.
+  Future<bool> hasScheduleForToday() async {
+    if (!_ready) return false;
+    try {
+      final pending = await _notificationsPlugin.pendingNotificationRequests();
+      final ids = pending.map((p) => p.id).toSet();
+      final now = DateTime.now();
+      final int dayOfYear = now.difference(DateTime(now.year, 1, 1)).inDays + 1;
+      for (int prayerIndex = 0; prayerIndex < 5; prayerIndex++) {
+        final int id = (dayOfYear * 100) + (now.month * 10) + prayerIndex;
+        if (!ids.contains(id)) return false;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> retryInit() async {
     if (_ready || _running) return;
     if (_initCompleter.isCompleted) _initCompleter = Completer<void>();
