@@ -169,6 +169,9 @@ void main() {
 
   testWidgets('قراءة سورة من الفهرس ما بتلمسش الختمة', (tester) async {
     await seed(tester, wardToday());
+    await tester.runAsync(() async {
+      await Hive.box('settings').put(KhatmahController.pagesTotalKey, 41);
+    });
     final int readBefore = controller.khatmat.first.readPages.length;
 
     await pumpReader(tester, 50);
@@ -189,6 +192,14 @@ void main() {
     expect(controller.khatmat.first.readPages.contains(51), isFalse);
     expect(controller.khatmat.first.readPages.length, readBefore);
     expect(controller.khatmat.first.todayWardEnd, wardEnd);
+
+    // وعدّاد «صفحات مقروءة» بيزيد بالصفحة اللي اتقلبت (٥١)، والختمة زي ما هي.
+    expect(Hive.box('settings').get(KhatmahController.pagesTotalKey), 42,
+        reason: 'القراءة الحرة بتتسجل في الإحصائيات');
+
+    // ونفس الصفحة تاني في نفس اليوم ما بتتعدّش مرتين.
+    expect(controller.noteFreeReadingPage(51), isFalse);
+    expect(Hive.box('settings').get(KhatmahController.pagesTotalKey), 42);
   });
 
   testWidgets('«متابعة آخر قراءة» (صفحة ٦٠): بتفتح ٦٠ مش حد الورد',
