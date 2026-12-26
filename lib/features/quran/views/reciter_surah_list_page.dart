@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
@@ -10,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:quran/quran.dart' as quran;
 
 import '../../../core/helpers/hive_helper.dart';
+import '../../../shared/widgets/reciter_photo.dart';
 import '../../../core/models/reciter.dart';
 import '../../../core/models/moshaf.dart';
 import '../logic/player_bloc/player_bloc_bloc.dart';
@@ -84,7 +83,6 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
     _initPath();
     _loadFavorites();
     _initSurahNames();
-    _storePhotoUrl();
   }
 
   @override
@@ -157,19 +155,6 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
       .replaceAll('\u0625', '\u0627')
       .replaceAll('\u0649', '\u064A')
       .replaceAll('\u0629', '\u0647');
-
-  Future<void> _storePhotoUrl() async {
-    if (getValue("${widget.reciter.name} photo url") != null) return;
-    try {
-      final url =
-          'https://www.googleapis.com/customsearch/v1?key=AIzaSyCR7ttKFGB4dG5MDJI3ygqiESjpWmKePrY&cx=f7b7aaf5b2f0e47e0&q=القارئ ${widget.reciter.name}&searchType=image';
-      final res = await Dio().get(url);
-      if (res.statusCode == 200 && res.data["items"] != null) {
-        updateValue("${widget.reciter.name} photo url", res.data["items"][0]['link']);
-        if (mounted) setState(() {});
-      }
-    } catch (_) {}
-  }
 
   List get _displayList {
     if (filteredSurahs.isNotEmpty) return filteredSurahs;
@@ -267,12 +252,17 @@ class _RecitersSurahListPageState extends State<RecitersSurahListPage> {
                     ],
                   ),
                 ),
-                CircleAvatar(
-                  radius: _wide ? 20 : 18.r,
-                  backgroundColor: Colors.white24,
-                  backgroundImage: CachedNetworkImageProvider(
-                    getValue("${widget.reciter.name} photo url") ??
-                        "https://ghiras.app/logo.png",
+                ClipOval(
+                  child: SizedBox.square(
+                    dimension: 2 * (_wide ? 20 : 18.r),
+                    child: ColoredBox(
+                      color: Colors.white24,
+                      child: ReciterPhoto(
+                        cachedUrl: getValue("${widget.reciter.name} photo url"),
+                        placeholder: ReciterPhotoPlaceholder(
+                            color: Colors.white, size: _wide ? 20 : 18.r),
+                      ),
+                    ),
                   ),
                 ),
               ],

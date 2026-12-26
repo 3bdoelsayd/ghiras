@@ -33,6 +33,7 @@ dependencies:
   animate_do: ^3.3.4
   fluttericon: ^2.0.0
   cached_network_image: ^3.4.1
+  flutter_cache_manager: ^3.4.1
   back_button_interceptor: ^7.0.1
   azlistview: ^2.0.0
   animations: ^2.0.11
